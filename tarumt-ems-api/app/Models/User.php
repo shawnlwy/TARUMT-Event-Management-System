@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Models;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
+
+class User extends Authenticatable
+{
+    use HasApiTokens, Notifiable;
+
+    protected $fillable = [
+        'role_id', 'university_id', 'full_name', 'email',
+        'password', 'phone', 'faculty', 'profile_photo_url', 'status', 'last_login_at'
+    ];
+
+    protected $hidden = ['password', 'remember_token'];
+
+    protected function casts(): array
+    {
+        return ['password' => 'hashed', 'last_login_at' => 'datetime'];
+    }
+
+    public function role() { return $this->belongsTo(Role::class); }
+    public function organizedEvents() { return $this->hasMany(Event::class, 'organizer_id'); }
+    public function registrations() { return $this->hasMany(EventRegistration::class); }
+    public function feedbackSubmissions() { return $this->hasMany(FeedbackSubmission::class); }
+}

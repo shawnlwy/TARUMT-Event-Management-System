@@ -1,0 +1,15 @@
+<?php
+
+namespace App\Models;
+use Illuminate\Database\Eloquent\Model;
+
+class FeedbackSubmission extends Model
+{
+    public $timestamps = false;
+    protected $fillable = ['form_id', 'user_id', 'overall_rating', 'comments', 'submitted_at'];
+    protected $casts = ['submitted_at' => 'datetime'];
+
+    public function form() { return $this->belongsTo(FeedbackForm::class, 'form_id'); }
+    public function user() { return $this->belongsTo(User::class); }
+    public function answers() { return $this->hasMany(FeedbackAnswer::class, 'submission_id'); }
+}
