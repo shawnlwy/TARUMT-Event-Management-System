@@ -7,7 +7,9 @@ use App\Http\Requests\StoreEventRequest;
 use App\Http\Requests\UpdateEventRequest;
 use App\Models\Event;
 use App\Models\EventCategory;
+use App\Models\EventSchedule;
 use App\Services\EventManagementService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 
 class EventController extends Controller
@@ -24,37 +26,150 @@ class EventController extends Controller
     }
 
     /**
-     * Public: Browse published events (supports ?category_id= and ?search=).
-     * GET /api/events
+     * 1. PUBLIC / NORMAL USERS: Published events only (with search, filters & pagination).
+     * GET /api/events?search=...&category_id=...&requires_registration=...&date_from=...&date_to=...&per_page=10
      */
     public function index(Request $request)
     {
         $query = Event::with(['category', 'organizer:id,full_name,faculty', 'schedules'])
             ->where('status', 'published');
 
-        if ($request->filled('category_id')) {
-            $query->where('category_id', $request->category_id);
-        }
+        $this->applyFilters($query, $request);
 
-        if ($request->filled('search')) {
-            $query->where('title', 'like', '%' . $request->search . '%');
-        }
-
-        return response()->json($query->latest('published_at')->paginate(10));
+        return response()->json(
+            $query->latest('published_at')->paginate($request->integer('per_page', 10))
+        );
     }
 
     /**
-     * Organizer: List only events created by the logged-in user.
-     * GET /api/my-events
+     * 2. ORGANIZER ("My Events"): All events owned by the logged-in organizer (any status).
+     * GET /api/my-events?status=draft&search=...
      */
     public function myEvents(Request $request)
     {
-        $events = Event::with(['category', 'schedules', 'approvals.admin:id,full_name'])
-            ->where('organizer_id', $request->user()->id)
-            ->latest()
+        $query = Event::with(['category', 'schedules', 'approvals.admin:id,full_name'])
+            ->where('organizer_id', $request->user()->id);
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+
+        $this->applyFilters($query, $request);
+
+        return response()->json(
+            $query->latest()->paginate($request->integer('per_page', 10))
+        );
+    }
+
+    /**
+     * 3. ORGANIZER ("Upcoming Campus / Competitor Events"):
+     * Shows upcoming 'approved' and 'published' events from OTHER organizers for clash avoidance & planning.
+     * GET /api/organizer/upcoming-events?search=...&category_id=...
+     */
+    public function upcomingCampusEvents(Request $request)
+    {
+        $query = Event::with(['category', 'organizer:id,full_name,faculty', 'schedules'])
+            ->whereIn('status', ['approved', 'published'])
+            ->where('organizer_id', '!=', $request->user()->id)
+            ->whereHas('schedules', function ($q) {
+                $q->where('end_datetime', '>=', now());
+            });
+
+        $this->applyFilters($query, $request);
+
+        return response()->json(
+            $query->latest()->paginate($request->integer('per_page', 10))
+        );
+    }
+
+    /**
+     * 4. ORGANIZER & ADMIN ("Date-Range Schedule Explorer"):
+     * Returns a map of every date in the range that has at least one approved/published event (skips empty dates).
+     * GET /api/events/calendar?start_date=2026-12-01&end_date=2026-12-31
+     */
+    public function eventsByDateRange(Request $request)
+    {
+        $validated = $request->validate([
+            'start_date' => 'required|date',
+            'end_date'   => 'required|date|after_or_equal:start_date',
+        ]);
+
+        $start = Carbon::parse($validated['start_date'])->startOfDay();
+        $end   = Carbon::parse($validated['end_date'])->endOfDay();
+
+        // Fetch all schedules within range belonging to approved or published events
+        $schedules = EventSchedule::with(['event.category', 'event.organizer:id,full_name,faculty'])
+            ->whereBetween('start_datetime', [$start, $end])
+            ->whereHas('event', function ($q) {
+                $q->whereIn('status', ['approved', 'published']);
+            })
+            ->orderBy('start_datetime')
             ->get();
 
-        return response()->json(['data' => $events]);
+        // Group by date (YYYY-MM-DD); dates with 0 events are naturally excluded (never null/empty)
+        $groupedByDate = [];
+
+        foreach ($schedules as $schedule) {
+            $dateKey = Carbon::parse($schedule->start_datetime)->toDateString();
+
+            // Avoid duplicating the same event on the same date if it has 2 sessions that day
+            $eventId = $schedule->event->id;
+            if (!isset($groupedByDate[$dateKey][$eventId])) {
+                $groupedByDate[$dateKey][$eventId] = [
+                    'event'    => $schedule->event,
+                    'sessions' => [],
+                ];
+            }
+
+            $groupedByDate[$dateKey][$eventId]['sessions'][] = [
+                'id'             => $schedule->id,
+                'session_title'  => $schedule->session_title,
+                'start_datetime' => $schedule->start_datetime,
+                'end_datetime'   => $schedule->end_datetime,
+                'notes'          => $schedule->notes,
+            ];
+        }
+
+        // Convert inner associative event maps to clean indexed arrays
+        $result = collect($groupedByDate)->map(fn ($events) => array_values($events));
+
+        return response()->json([
+            'range' => [
+                'start_date' => $start->toDateString(),
+                'end_date'   => $end->toDateString(),
+            ],
+            'dates' => $result, // Only non-empty dates are returned
+        ]);
+    }
+
+    /**
+     * 5. ADMIN ("Master Event Directory"):
+     * View EVERY event across ALL statuses (draft, pending_approval, revision_requested, approved, published, cancelled)
+     * with full organizer, schedule, and approval history details.
+     * GET /api/admin/events?status=...&organizer_id=...&search=...
+     */
+    public function adminIndex(Request $request)
+    {
+        $query = Event::with([
+            'category',
+            'organizer:id,full_name,university_id,email,faculty',
+            'schedules',
+            'approvals.admin:id,full_name',
+        ]);
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+
+        if ($request->filled('organizer_id')) {
+            $query->where('organizer_id', $request->organizer_id);
+        }
+
+        $this->applyFilters($query, $request);
+
+        return response()->json(
+            $query->latest()->paginate($request->integer('per_page', 15))
+        );
     }
 
     /**
@@ -152,5 +267,41 @@ class EventController extends Controller
             'message' => 'Event has been cancelled.',
             'event'   => $event->fresh(),
         ]);
+    }
+
+    private function applyFilters($query, Request $request)
+    {
+        // 1. Search by title or description
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                ->orWhere('description', 'like', "%{$search}%");
+            });
+        }
+
+        // 2. Filter by category
+        if ($request->filled('category_id')) {
+            $query->where('category_id', $request->category_id);
+        }
+
+        // 3. Filter by walk-in vs ticketed (?requires_registration=1 or 0)
+        if ($request->has('requires_registration') && $request->requires_registration !== '') {
+            $query->where('requires_registration', filter_var($request->requires_registration, FILTER_VALIDATE_BOOLEAN));
+        }
+
+        // 4. Filter by schedule date range (?date_from=2026-12-01&date_to=2026-12-31)
+        if ($request->filled('date_from') || $request->filled('date_to')) {
+            $query->whereHas('schedules', function ($q) use ($request) {
+                if ($request->filled('date_from')) {
+                    $q->whereDate('start_datetime', '>=', $request->date_from);
+                }
+                if ($request->filled('date_to')) {
+                    $q->whereDate('start_datetime', '<=', $request->date_to);
+                }
+            });
+        }
+
+        return $query;
     }
 }
