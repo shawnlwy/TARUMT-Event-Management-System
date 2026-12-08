@@ -8,34 +8,30 @@ use Illuminate\Http\Request;
 
 class EventApprovalController extends Controller
 {
-    /**
-     * Organizer submits a draft/revised event for Admin approval.
-     * PATCH /api/events/{id}/submit
-     */
     public function submit(Request $request, int $id)
     {
         $event = Event::findOrFail($id);
 
-        // Ensure only the event's creator can submit it
-        if ($request->user()->id !== $event->organizer_id) {
-            return response()->json(['message' => 'Unauthorized: You do not own this event.'], 403);
+        if (!$event->canBeManagedBy($request->user())) {
+            return response()->json(['message' => 'Unauthorized: You do not have permission to submit this event.'], 403);
         }
 
         $event->state()->submit();
 
         return response()->json([
             'message' => 'Event proposal submitted for admin approval.',
-            'event'   => $event->fresh(['schedules', 'category']),
+            'event'   => $event->fresh(['schedules', 'category', 'series']),
         ]);
     }
 
-    /**
-     * Admin lists all events waiting for approval.
-     * GET /api/admin/events/pending
-     */
     public function pendingList()
     {
-        $events = Event::with(['organizer:id,full_name,university_id,faculty', 'category', 'schedules'])
+        $events = Event::with([
+            'organizer:id,full_name,university_id,faculty',
+            'category',
+            'series:id,name,status',
+            'schedules',
+        ])
             ->where('status', 'pending_approval')
             ->latest()
             ->get();
@@ -43,10 +39,6 @@ class EventApprovalController extends Controller
         return response()->json(['data' => $events]);
     }
 
-    /**
-     * Admin approves, rejects, or requests revision on a proposal.
-     * PATCH /api/admin/events/{id}/review
-     */
     public function review(Request $request, int $id)
     {
         $validated = $request->validate([
@@ -56,7 +48,6 @@ class EventApprovalController extends Controller
 
         $event = Event::findOrFail($id);
 
-        // Delegates transition & EventApproval logging to PendingApprovalState
         $event->state()->review(
             $validated['decision'],
             $validated['remarks'] ?? null,
@@ -65,7 +56,7 @@ class EventApprovalController extends Controller
 
         return response()->json([
             'message' => "Event has been {$validated['decision']}.",
-            'event'   => $event->fresh(['approvals.admin:id,full_name', 'schedules']),
+            'event'   => $event->fresh(['approvals.admin:id,full_name', 'series', 'schedules']),
         ]);
     }
 }

@@ -27,6 +27,7 @@ class UpdateEventRequest extends FormRequest
             'schedules.*.start_datetime' => 'required|date|after:now',
             'schedules.*.end_datetime'   => 'required|date|after:schedules.*.start_datetime',
             'schedules.*.notes'          => 'nullable|string|max:500',
+            'edition_label'              => 'sometimes|nullable|string|max:50',
         ];
     }
 }

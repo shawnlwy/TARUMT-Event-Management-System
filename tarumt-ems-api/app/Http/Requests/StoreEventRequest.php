@@ -15,6 +15,10 @@ class StoreEventRequest extends FormRequest
     {
         return [
             'category_id'                => 'required|exists:event_categories,id',
+            'series_id'                  => 'nullable|exists:event_series,id',
+            'new_series_name'            => 'nullable|string|max:150|unique:event_series,name',
+            'new_series_description'     => 'nullable|string|max:1000',
+            'edition_label'              => 'nullable|string|max:50',
             'title'                      => 'required|string|max:200',
             'description'                => 'required|string|min:20',
             'banner_url'                 => 'nullable|url|max:255',
@@ -27,6 +31,8 @@ class StoreEventRequest extends FormRequest
             'schedules.*.start_datetime' => 'required|date|after:now',
             'schedules.*.end_datetime'   => 'required|date|after:schedules.*.start_datetime',
             'schedules.*.notes'          => 'nullable|string|max:500',
+            'previous_event_id'      => 'nullable|exists:events,id',
+            'previous_edition_label' => 'nullable|string|max:50',
         ];
     }
 

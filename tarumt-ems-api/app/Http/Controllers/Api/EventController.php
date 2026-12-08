@@ -31,7 +31,7 @@ class EventController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Event::with(['category', 'organizer:id,full_name,faculty', 'schedules'])
+        $query = Event::with(['category', 'organizer:id,full_name,faculty', 'schedules', 'series:id,name,status,owner_id'])
             ->where('status', 'published');
 
         $this->applyFilters($query, $request);
@@ -47,8 +47,13 @@ class EventController extends Controller
      */
     public function myEvents(Request $request)
     {
-        $query = Event::with(['category', 'schedules', 'approvals.admin:id,full_name'])
-            ->where('organizer_id', $request->user()->id);
+        $userId = $request->user()->id;
+
+        $query = Event::with(['category', 'series:id,name,status,owner_id', 'schedules', 'approvals.admin:id,full_name'])
+            ->where(function ($q) use ($userId) {
+                $q->where('organizer_id', $userId)
+                ->orWhereHas('series', fn ($sq) => $sq->where('owner_id', $userId));
+            });
 
         if ($request->filled('status')) {
             $query->where('status', $request->status);
@@ -155,6 +160,7 @@ class EventController extends Controller
             'organizer:id,full_name,university_id,email,faculty',
             'schedules',
             'approvals.admin:id,full_name',
+            'series:id,name,status,owner_id'
         ]);
 
         if ($request->filled('status')) {
@@ -183,6 +189,7 @@ class EventController extends Controller
             'organizer:id,full_name,university_id,faculty',
             'schedules',
             'approvals.admin:id,full_name',
+            'series:id,name,status,owner_id'
         ])->findOrFail($id);
 
         return response()->json(['event' => $event]);
@@ -196,7 +203,7 @@ class EventController extends Controller
     {
         $event = $this->eventService->createEvent(
             $request->validated(),
-            $request->user()->id
+            $request->user()
         );
 
         return response()->json([
@@ -213,7 +220,7 @@ class EventController extends Controller
     {
         $event = Event::findOrFail($id);
 
-        if ($request->user()->id !== $event->organizer_id) {
+        if (!$event->canBeManagedBy($request->user())) {
             return response()->json(['message' => 'Unauthorized: You do not own this event.'], 403);
         }
 
@@ -233,7 +240,7 @@ class EventController extends Controller
     {
         $event = Event::findOrFail($id);
 
-        if ($request->user()->id !== $event->organizer_id) {
+        if (!$event->canBeManagedBy($request->user())) {
             return response()->json(['message' => 'Unauthorized: You do not own this event.'], 403);
         }
 
@@ -257,7 +264,7 @@ class EventController extends Controller
 
         $event = Event::findOrFail($id);
 
-        if ($request->user()->id !== $event->organizer_id) {
+        if (!$event->canBeManagedBy($request->user())) {
             return response()->json(['message' => 'Unauthorized: You do not own this event.'], 403);
         }
 

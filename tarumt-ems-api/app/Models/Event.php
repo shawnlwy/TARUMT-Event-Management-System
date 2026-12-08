@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 class Event extends Model
 {
     protected $fillable = [
-        'organizer_id', 'category_id', 'title', 'description',
+        'organizer_id', 'series_id', 'category_id', 'title', 'edition_label', 'description',
         'banner_url', 'requires_registration', 'max_capacity', 'registration_deadline',
         'status', 'cancellation_reason', 'published_at'
     ];
@@ -29,6 +29,7 @@ class Event extends Model
     public function resourceAllocations() { return $this->hasMany(EventResourceAllocation::class); }
     public function registrations() { return $this->hasMany(EventRegistration::class); }
     public function feedbackForm() { return $this->hasOne(FeedbackForm::class); }
+    public function series() { return $this->belongsTo(EventSeries::class, 'series_id'); }
     public function state(): EventState
     {
         return match ($this->status) {
@@ -38,5 +39,20 @@ class Event extends Model
         'published'                   => new PublishedState($this),
         default                       => new class($this) extends EventState {},
         };
+    }
+
+/**
+ * Who can edit, check, or manage this specific event edition:
+ * 1. The organizer who owns this edition (co-organizer or owner)
+ * 2. The parent Series Owner (retains full oversight across all editions)
+ * 3. System Admin
+ */
+    public function canBeManagedBy(User $user): bool
+    {
+        if ($user->id === $this->organizer_id || $user->role?->name === 'admin') {
+            return true;
+        }
+
+        return $this->series !== null && $user->id === $this->series->owner_id;
     }
 }

@@ -30,6 +30,11 @@ class PendingApprovalState extends EventState
                 'status'              => $nextStatus,
                 'cancellation_reason' => $decision === 'rejected' ? $remarks : null,
             ]);
+
+            // 3. One-time Series approval: approve the parent series automatically on first event approval
+            if ($decision === 'approved' && $this->event->series && $this->event->series->status === 'pending') {
+                $this->event->series->update(['status' => 'approved']);
+            }
         });
     }
 }
