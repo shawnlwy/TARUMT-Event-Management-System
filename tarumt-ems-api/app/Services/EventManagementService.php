@@ -87,10 +87,12 @@ class EventManagementService
 
             foreach ($data['schedules'] as $session) {
                 $event->schedules()->create([
-                    'session_title'  => $session['session_title'],
-                    'start_datetime' => $session['start_datetime'],
-                    'end_datetime'   => $session['end_datetime'],
-                    'notes'          => $session['notes'] ?? null,
+                    'session_title'         => $session['session_title'],
+                    'setup_start_datetime'  => $session['setup_start_datetime'] ?? null,
+                    'start_datetime'        => $session['start_datetime'],
+                    'end_datetime'          => $session['end_datetime'],
+                    'teardown_end_datetime' => $session['teardown_end_datetime'] ?? null,
+                    'notes'                 => $session['notes'] ?? null,
                 ]);
             }
 
@@ -115,10 +117,12 @@ class EventManagementService
 
                 foreach ($data['schedules'] as $session) {
                     $event->schedules()->create([
-                        'session_title'  => $session['session_title'],
-                        'start_datetime' => $session['start_datetime'],
-                        'end_datetime'   => $session['end_datetime'],
-                        'notes'          => $session['notes'] ?? null,
+                        'session_title'         => $session['session_title'],
+                        'setup_start_datetime'  => $session['setup_start_datetime'] ?? null,
+                        'start_datetime'        => $session['start_datetime'],
+                        'end_datetime'          => $session['end_datetime'],
+                        'teardown_end_datetime' => $session['teardown_end_datetime'] ?? null,
+                        'notes'                 => $session['notes'] ?? null,
                     ]);
                 }
             }

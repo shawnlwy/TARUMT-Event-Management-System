@@ -24,8 +24,10 @@ class UpdateEventRequest extends FormRequest
             'submit_now'                 => 'sometimes|boolean',
             'schedules'                  => 'required|array|min:1',
             'schedules.*.session_title'  => 'required|string|max:150',
-            'schedules.*.start_datetime' => 'required|date|after:now',
-            'schedules.*.end_datetime'   => 'required|date|after:schedules.*.start_datetime',
+            'schedules.*.setup_start_datetime'  => 'nullable|date|before_or_equal:schedules.*.start_datetime',
+            'schedules.*.start_datetime'        => 'required|date|after:now',
+            'schedules.*.end_datetime'          => 'required|date|after:schedules.*.start_datetime',
+            'schedules.*.teardown_end_datetime' => 'nullable|date|after_or_equal:schedules.*.end_datetime',
             'schedules.*.notes'          => 'nullable|string|max:500',
             'edition_label'              => 'sometimes|nullable|string|max:50',
         ];
