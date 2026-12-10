@@ -35,4 +35,8 @@ return [
         ],
     ],
 
+    'event_registration' => [
+        'summary_url' => env('EVENT_REGISTRATION_SUMMARY_URL'),
+    ],
+
 ];

@@ -1,0 +1,36 @@
+<?php
+
+namespace App\Mail;
+
+use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Content;
+use Illuminate\Mail\Mailables\Envelope;
+
+class RegistrationOtpMail extends Mailable
+{
+    public function __construct(
+        public string $fullName,
+        public string $otp,
+        public int $expiryMinutes = 5
+    ) {}
+
+    public function envelope(): Envelope
+    {
+        return new Envelope(
+            subject: 'TAR UMT EMS - Registration Verification Code',
+        );
+    }
+
+    public function content(): Content
+    {
+        return new Content(
+            view: 'emails.registration-otp',
+            text: 'emails.registration-otp-text',
+        );
+    }
+
+    public function attachments(): array
+    {
+        return [];
+    }
+}

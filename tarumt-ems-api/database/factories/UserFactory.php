@@ -2,8 +2,8 @@
 
 namespace Database\Factories;
 
-use App\Models\User;
 use App\Models\Role;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -35,7 +35,7 @@ class UserFactory extends Factory
                 'FOBE',
                 'FCCI',
                 'FSSH',
-                'FOAS'
+                'FOAS',
             ]),
 
             'status' => 'active',
@@ -45,7 +45,7 @@ class UserFactory extends Factory
 
     public function organizer(): static
     {
-        return $this->state(fn(array $attributes) => [
+        return $this->state(fn (array $attributes) => [
             'role_id' => Role::where('name', 'organizer')
                 ->firstOrFail()->id,
         ]);

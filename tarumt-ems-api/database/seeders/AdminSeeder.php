@@ -2,17 +2,16 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
-use Illuminate\Database\Seeder;
 use App\Models\Role;
-use Illuminate\Foundation\Auth\User;
+use App\Models\User;
+use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
 class AdminSeeder extends Seeder
 {
     public function run(): void
     {
-        if (!app()->environment('local', 'testing')) {
+        if (! app()->environment('local', 'testing')) {
             throw new \RuntimeException(
                 'AdminSeeder is only for local testing.'
             );
@@ -23,7 +22,7 @@ class AdminSeeder extends Seeder
 
         $password = env('SEED_ADMIN_PASSWORD');
 
-        if (!is_string($password) || strlen($password) < 12) {
+        if (! is_string($password) || strlen($password) < 12) {
             throw new \RuntimeException(
                 'Set a strong SEED_ADMIN_PASSWORD in .env.'
             );
