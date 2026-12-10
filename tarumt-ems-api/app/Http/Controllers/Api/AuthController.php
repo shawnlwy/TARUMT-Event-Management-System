@@ -32,6 +32,15 @@ class AuthController extends Controller
             ]);
         }
 
+        if (Auth::user()->status !== 'active') {
+            $status = Auth::user()->status;
+            Auth::logout();
+
+            throw ValidationException::withMessages([
+                'email' => ["This account is {$status}. Contact an administrator for access."],
+            ]);
+        }
+
         $request->session()->regenerate();
 
         return Auth::user()->load('role');

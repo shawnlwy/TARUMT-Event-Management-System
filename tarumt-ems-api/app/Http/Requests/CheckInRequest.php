@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
  * Validates check-in input server-side instead of trusting the client, which
@@ -22,11 +23,21 @@ class CheckInRequest extends FormRequest
 
     public function rules(): array
     {
+        $eventId = $this->route('event')?->id;
+
         return [
             'method' => ['required', 'in:qr_scan,manual'],
             'qr_token' => ['required_if:method,qr_scan', 'string', 'size:64'],
             'registration_id' => ['required_if:method,manual', 'integer', 'exists:event_registrations,id'],
-            'schedule_id' => ['nullable', 'integer', 'exists:event_schedules,id'],
+            // Scoped to this event's own sessions — without the `where`, a
+            // valid schedule_id belonging to a *different* event would pass
+            // validation and silently mislabel which session someone
+            // attended.
+            'schedule_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('event_schedules', 'id')->where('event_id', $eventId),
+            ],
         ];
     }
 }

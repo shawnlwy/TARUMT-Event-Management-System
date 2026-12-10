@@ -13,6 +13,11 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->statefulApi();
+        $middleware->alias([
+            'account.active' => \App\Http\Middleware\EnsureAccountIsActive::class,
+            'role' => \App\Http\Middleware\EnsureUserHasRole::class,
+            'service' => \App\Http\Middleware\AuthenticateService::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

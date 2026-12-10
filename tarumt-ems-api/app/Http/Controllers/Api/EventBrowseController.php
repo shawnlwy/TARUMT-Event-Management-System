@@ -5,55 +5,152 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Models\EventRegistration;
+use App\Models\EventStaff;
+use App\Services\Registration\RegistrationService;
 use Illuminate\Http\Request;
 
 /**
- * Read-only event listing used by Module 4's "browse events to register
- * for" screen.
+ * Read-only event listing/detail used by Module 4's "browse events to
+ * register for" screens.
  *
- * Deliberately minimal and read-only — full event CRUD/approval belongs to
- * Module 2 (Event Planning & Approval). This exists only so the
- * registration UI has something to list and link "Register" against.
+ * Deliberately read-only — full event CRUD/approval belongs to Module 2
+ * (Event Planning & Approval), venues to Module 3. This only *reads* what
+ * those modules store so an attendee can decide whether to register:
+ * when, where, who's running it, how many seats are left, and whether
+ * registration is still open.
  */
 class EventBrowseController extends Controller
 {
+    public function __construct(private RegistrationService $registrations)
+    {
+    }
+
     public function index(Request $request)
     {
         $userId = $request->user()?->id;
 
         $events = Event::query()
             ->where('status', 'published')
-            ->withCount(['registrations as registered_count' => fn ($q) => $q->where('status', 'registered')])
-            ->withCount(['registrations as waitlisted_count' => fn ($q) => $q->where('status', 'waitlisted')])
-            ->with('category')
-            ->orderBy('published_at', 'desc')
+            ->withCount([
+                'registrations as registered_count' => fn ($q) => $q->where('status', 'registered'),
+                'registrations as waitlisted_count' => fn ($q) => $q->where('status', 'waitlisted'),
+            ])
+            ->with(['category', 'schedules' => fn ($q) => $q->orderBy('start_datetime')])
             ->get();
 
+        $events->each(function (Event $event) {
+            $this->decorate($event);
+            unset($event->schedules); // only the derived summary is needed in the list
+        });
+
+        // Soonest first; events with no date yet go last.
+        $events = $events->sortBy(fn (Event $e) => $e->next_session_at?->timestamp ?? PHP_INT_MAX)->values();
+
         if ($userId) {
-            $myStatusByEvent = EventRegistration::whereIn('event_id', $events->pluck('id'))
+            $mine = EventRegistration::whereIn('event_id', $events->pluck('id'))
                 ->where('user_id', $userId)
                 ->where('status', '!=', 'cancelled')
-                ->pluck('status', 'event_id');
+                ->get(['id', 'event_id', 'status', 'waitlist_position'])
+                ->keyBy('event_id');
 
-            $events->each(fn (Event $event) => $event->my_status = $myStatusByEvent->get($event->id));
+            $events->each(function (Event $event) use ($mine) {
+                $event->my_status = $mine->get($event->id)?->status;
+                $event->my_registration_id = $mine->get($event->id)?->id;
+                $event->my_waitlist_position = $mine->get($event->id)?->waitlist_position;
+            });
         }
 
         return $events;
     }
 
-    public function show(Event $event)
+    public function show(Request $request, Event $event)
     {
+        $user = $request->user();
+
+        $myRegistration = $user
+            ? EventRegistration::where('event_id', $event->id)->where('user_id', $user->id)->first()
+            : null;
+
+        // A draft/pending-approval event is Module 2's work in progress, not
+        // public yet — visible only to the organizer who owns it, an admin,
+        // or someone who already has a registration against it.
+        $canView = $event->status === 'published'
+            || $myRegistration !== null
+            || ($user && $event->canBeManagedBy($user));
+
+        abort_unless($canView, 404);
+
         $event->loadCount([
             'registrations as registered_count' => fn ($q) => $q->where('status', 'registered'),
             'registrations as waitlisted_count' => fn ($q) => $q->where('status', 'waitlisted'),
-        ])->load('category', 'schedules');
+        ])->load([
+            'category',
+            'organizer:id,full_name,email,faculty',
+            'schedules' => fn ($q) => $q->orderBy('start_datetime'),
+            'venueBookings' => fn ($q) => $q->where('status', 'approved')->with('venue:id,name,block_location'),
+        ]);
 
-        $event->my_registration = request()->user()
-            ? EventRegistration::where('event_id', $event->id)
-                ->where('user_id', request()->user()->id)
-                ->first()
+        $this->decorate($event);
+
+        // The page is public; the organiser's email is for people who have
+        // signed in (an attendee who needs to reach them), not for anyone —
+        // or any scraper — that opens the link.
+        if (! $user) {
+            $event->organizer?->makeHidden('email');
+        }
+
+        $event->venue = $event->venueBookings->first()?->venue;
+        unset($event->venueBookings);
+
+        $event->my_registration = $myRegistration?->only([
+            'id', 'status', 'waitlist_position', 'registered_at',
+        ]);
+        $event->is_organizer = $user && $event->isRunBy($user);
+        // Module 4 Event Staff: where this staff member's application stands.
+        $event->my_staff_application = $user
+            ? EventStaff::where('event_id', $event->id)->where('user_id', $user->id)->first(['id', 'status', 'message', 'decided_at'])
             : null;
+        $event->cancellable_until = $this->registrations->cancellableUntil($event);
+        $event->cancellation_cutoff_hours = RegistrationService::CANCELLATION_CUTOFF_HOURS;
+        $event->queue_frozen = $this->registrations->queueFrozen($event);
 
         return $event;
+    }
+
+    /** Derived fields the attendee actually cares about. */
+    private function decorate(Event $event): void
+    {
+        $first = $event->schedules->first();
+        $last = $event->schedules->sortByDesc('end_datetime')->first();
+
+        $event->next_session_at = $first?->start_datetime;
+        $event->ends_at = $last?->end_datetime;
+        $event->session_count = $event->schedules->count();
+
+        // No limit is null (Module 2) or 0 (older rows).
+        $event->seats_left = ! $event->max_capacity
+            ? null
+            : max(0, $event->max_capacity - $event->registered_count);
+
+        // Registration really closes at whichever comes first: the
+        // organiser's deadline, or the event actually starting.
+        $deadline = $event->registration_deadline;
+        $start = $first?->start_datetime;
+        $event->registration_closes_at = match (true) {
+            $deadline && $start => $deadline->lt($start) ? $deadline : $start,
+            default => $deadline ?? $start,
+        };
+
+        $event->registration_state = match (true) {
+            $event->status === 'cancelled' => 'cancelled',
+            $last && $last->end_datetime->isPast() => 'ended',
+            $first && $first->start_datetime->isPast() => 'started',
+            $event->status !== 'published' => 'closed',
+            // Module 2's "open to all" events take no registrations.
+            $event->requires_registration === false => 'not_needed',
+            $event->registration_deadline && $event->registration_deadline->isPast() => 'closed',
+            $event->seats_left === 0 || $event->waitlisted_count > 0 => 'waitlist',
+            default => 'open',
+        };
     }
 }

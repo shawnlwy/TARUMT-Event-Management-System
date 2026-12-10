@@ -11,6 +11,7 @@ const AuthContext = createContext(null)
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [lockedMessage, setLockedMessage] = useState(null)
 
   useEffect(() => {
     client
@@ -20,10 +21,21 @@ export function AuthProvider({ children }) {
       .finally(() => setLoading(false))
   }, [])
 
+  useEffect(() => {
+    function handleLocked(event) {
+      setUser(null)
+      setLockedMessage(event.detail ?? 'Your account no longer has access.')
+    }
+
+    window.addEventListener('account-locked', handleLocked)
+    return () => window.removeEventListener('account-locked', handleLocked)
+  }, [])
+
   const login = useCallback(async (email, password) => {
     await bootstrapCsrfCookie()
     const res = await client.post('/api/login', { email, password })
     setUser(res.data)
+    setLockedMessage(null)
     return res.data
   }, [])
 
@@ -33,7 +45,7 @@ export function AuthProvider({ children }) {
   }, [])
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, lockedMessage }}>
       {children}
     </AuthContext.Provider>
   )

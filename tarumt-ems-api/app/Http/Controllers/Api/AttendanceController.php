@@ -47,7 +47,50 @@ class AttendanceController extends Controller
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
-        return $log->load('registration.user:id,full_name,university_id');
+        // Name, ID, faculty and photo: what door staff need to confirm the
+        // person holding the phone is the person the ticket belongs to.
+        return $log->load('registration.user:id,full_name,university_id,faculty,profile_photo_url', 'schedule:id,session_title');
+    }
+
+    /**
+     * GET /api/events/{event}/check-in-stats?schedule_id= — live "18 of 25
+     * checked in" for the door, for one session (or the whole event when it
+     * has no sessions).
+     */
+    public function stats(Request $request, Event $event)
+    {
+        abort_unless($this->policy->viewAttendance($request->user(), $event), 403);
+
+        $scheduleId = $request->integer('schedule_id') ?: null;
+        abort_if($scheduleId && ! $event->schedules()->whereKey($scheduleId)->exists(), 404);
+
+        $registered = $event->registrations()->where('status', 'registered')->pluck('id');
+
+        return [
+            'registered' => $registered->count(),
+            'checked_in' => AttendanceLog::whereIn('registration_id', $registered)
+                ->when($scheduleId, fn ($q) => $q->where('schedule_id', $scheduleId), fn ($q) => $q->whereNull('schedule_id'))
+                ->count(),
+        ];
+    }
+
+    /**
+     * DELETE /api/events/{event}/attendance/{attendanceLog} — undo a check-in
+     * recorded by mistake. The event's organizer only; written to the audit
+     * file (AttendanceService::undo).
+     */
+    public function undo(Request $request, Event $event, AttendanceLog $attendanceLog)
+    {
+        abort_unless($this->policy->undoCheckIn($request->user(), $event), 403);
+        // The log must belong to *this* event — no reaching another
+        // event's records through this one's URL.
+        abort_unless($attendanceLog->registration?->event_id === $event->id, 404);
+
+        $data = $request->validate(['reason' => ['nullable', 'string', 'max:200']]);
+
+        $this->attendance->undo($attendanceLog, $request->user(), isset($data['reason']) ? trim(strip_tags($data['reason'])) : null);
+
+        return response()->json(['message' => 'Check-in undone.']);
     }
 
     /** GET /api/events/{event}/attendance */
@@ -57,8 +100,9 @@ class AttendanceController extends Controller
 
         return AttendanceLog::query()
             ->whereHas('registration', fn ($q) => $q->where('event_id', $event->id))
-            ->with(['registration.user:id,full_name,university_id', 'scanner:id,full_name'])
+            ->with(['registration.user:id,full_name,university_id', 'scanner:id,full_name', 'schedule:id,session_title,start_datetime'])
             ->orderByDesc('checked_in_at')
-            ->get();
+            ->get()
+            ->each(fn (AttendanceLog $log) => $log->setAttribute('minutes_late', $log->minutesLate()));
     }
 }

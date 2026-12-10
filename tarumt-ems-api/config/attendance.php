@@ -1,0 +1,22 @@
+<?php
+
+return [
+    /*
+    | How early before a session starts its check-in desk opens. 30 minutes
+    | matches how campus events actually open their doors. A local demo can
+    | widen it (e.g. CHECKIN_OPENS_BEFORE_MINUTES=4320 for three days) so
+    | scanning can be tried before the seeded events' real dates.
+    */
+    'opens_before_minutes' => (int) env('CHECKIN_OPENS_BEFORE_MINUTES', 30),
+
+    /*
+    | A check-in this many minutes after its session started counts as late.
+    | The few minutes of grace keep the queue at the door from being flagged.
+    */
+    'late_after_minutes' => (int) env('CHECKIN_LATE_AFTER_MINUTES', 5),
+
+    /*
+    | Append-only record of undone check-ins (who undid what, when, why).
+    */
+    'audit_log' => env('ATTENDANCE_AUDIT_LOG', storage_path('logs/attendance-audit.log')),
+];

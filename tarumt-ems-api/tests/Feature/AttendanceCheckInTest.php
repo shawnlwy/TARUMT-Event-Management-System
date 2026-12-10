@@ -14,10 +14,10 @@ class AttendanceCheckInTest extends TestCase
 
     private function registerStudent(Event $event): array
     {
-        $student = User::factory()->role('student')->create();
+        $student = User::factory()->role('member')->create();
 
         $registration = $this->actingAs($student)
-            ->postJson("/api/events/{$event->id}/register")
+            ->postJson("/api/events/{$event->id}/register", $this->registrationPayload())
             ->json();
 
         return [$student, $registration];
@@ -107,7 +107,7 @@ class AttendanceCheckInTest extends TestCase
     public function test_a_random_student_cannot_check_in_other_participants(): void
     {
         $event = Event::factory()->create();
-        $outsider = User::factory()->role('student')->create();
+        $outsider = User::factory()->role('member')->create();
         [, $registration] = $this->registerStudent($event);
 
         $response = $this->actingAs($outsider)->postJson("/api/events/{$event->id}/check-in", [

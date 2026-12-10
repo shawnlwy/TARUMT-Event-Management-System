@@ -13,47 +13,58 @@ use Illuminate\Support\Str;
  */
 class UserFactory extends Factory
 {
-    /**
-     * The current password being used by the factory.
-     */
-    protected static ?string $password;
+    protected $model = User::class;
 
-    /**
-     * Define the model's default state.
-     *
-     * Matches the project's actual `users` schema (role_id, university_id,
-     * full_name, password) rather than the stock Laravel columns.
-     *
-     * @return array<string, mixed>
-     */
     public function definition(): array
     {
         return [
-            'role_id' => Role::firstOrCreate(['name' => 'student'], ['description' => 'Student'])->id,
-            'university_id' => strtoupper(Str::random(2)).fake()->unique()->numerify('##########'),
+            'role_id' => Role::where('name', 'member')
+                ->firstOrFail()->id,
+
+            'university_id' => fake()->unique()
+                ->bothify('WY########'),
+
             'full_name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
-            'password' => static::$password ??= Hash::make('password'),
-            'phone' => fake()->numerify('01#-#######'),
-            'faculty' => fake()->randomElement(['FOCS', 'FOBE', 'FOE', 'FOSS']),
+            'password' => Hash::make(Str::random(32)),
+            'phone' => null,
+
+            'faculty' => fake()->randomElement([
+                'FOCS',
+                'FAFB',
+                'FOBE',
+                'FCCI',
+                'FSSH',
+                'FOAS',
+            ]),
+
             'status' => 'active',
             'remember_token' => Str::random(10),
         ];
     }
 
+    public function organizer(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role_id' => Role::where('name', 'organizer')
+                ->firstOrFail()->id,
+        ]);
+    }
+
+    // --- Module 4 additions (tests and demo seeders) ---------------------
+
     /**
-     * Indicate that the user has a specific role by name.
+     * Give the user one of Module 1's roles by name: member, organizer or
+     * admin. The roles must already be seeded (RoleSeeder).
      */
     public function role(string $roleName): static
     {
         return $this->state(fn (array $attributes) => [
-            'role_id' => Role::firstOrCreate(['name' => $roleName], ['description' => ucfirst($roleName)])->id,
+            'role_id' => Role::where('name', $roleName)
+                ->firstOrFail()->id,
         ]);
     }
 
-    /**
-     * Indicate that the user account is suspended.
-     */
     public function suspended(): static
     {
         return $this->state(fn (array $attributes) => [

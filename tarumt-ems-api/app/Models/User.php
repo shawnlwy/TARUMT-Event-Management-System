@@ -1,6 +1,7 @@
 <?php
 
 namespace App\Models;
+
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -12,7 +13,7 @@ class User extends Authenticatable
 
     protected $fillable = [
         'role_id', 'university_id', 'full_name', 'email',
-        'password', 'phone', 'faculty', 'profile_photo_url', 'status', 'last_login_at'
+        'password', 'phone', 'faculty', 'profile_photo_url', 'status', 'last_login_at',
     ];
 
     protected $hidden = ['password', 'remember_token'];
@@ -22,17 +23,31 @@ class User extends Authenticatable
         return ['password' => 'hashed', 'last_login_at' => 'datetime'];
     }
 
-    public function role() { return $this->belongsTo(Role::class); }
+    public function role()
+    {
+        return $this->belongsTo(Role::class);
+    }
 
-    /**
-     * True when this user's role matches the given name (e.g. 'admin').
-     * Loads the role relation lazily if not already loaded.
-     */
+    public function organizedEvents()
+    {
+        return $this->hasMany(Event::class, 'organizer_id');
+    }
+
+    public function registrations()
+    {
+        return $this->hasMany(EventRegistration::class);
+    }
+
+    public function feedbackSubmissions()
+    {
+        return $this->hasMany(FeedbackSubmission::class);
+    }
+
+    // --- Module 4 addition -------------------------------------------------
+
+    /** True when this user's role is the given one (admin, member, organizer). */
     public function hasRole(string $name): bool
     {
         return $this->role?->name === $name;
     }
-    public function organizedEvents() { return $this->hasMany(Event::class, 'organizer_id'); }
-    public function registrations() { return $this->hasMany(EventRegistration::class); }
-    public function feedbackSubmissions() { return $this->hasMany(FeedbackSubmission::class); }
 }

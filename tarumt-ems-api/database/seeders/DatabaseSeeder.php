@@ -9,14 +9,15 @@ class DatabaseSeeder extends Seeder
 {
     use WithoutModelEvents;
 
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
-        $this->call([
-            RoleSeeder::class,
-            Module4DemoSeeder::class,
-        ]);
+        $this->call(RoleSeeder::class);
+
+        if (app()->environment('local', 'testing')) {
+            $this->call(AdminSeeder::class);
+
+            // Module 4 demo data: organizer, members, events, registrations.
+            $this->call(Module4DemoSeeder::class);
+        }
     }
 }

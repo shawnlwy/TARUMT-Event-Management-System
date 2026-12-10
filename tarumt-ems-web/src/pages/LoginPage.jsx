@@ -1,10 +1,18 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Alert, Button, Col, Form, Row, Spinner } from 'react-bootstrap'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { homeFor } from '../lib/roles'
 
 export default function LoginPage() {
-  const { login } = useAuth()
+  const { login, lockedMessage } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  // Only same-app paths are honoured — never an absolute URL — so a crafted
+  // link can't bounce someone off-site after they sign in (open redirect).
+  const from = typeof location.state?.from === 'string' && location.state.from.startsWith('/') && !location.state.from.startsWith('//')
+    ? location.state.from
+    : null
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState(null)
@@ -15,13 +23,20 @@ export default function LoginPage() {
     setError(null)
     setSubmitting(true)
     try {
-      await login(email, password)
-      navigate('/events')
+      const signedIn = await login(email, password)
+      // Back to where they were heading, otherwise their role's home page.
+      navigate(from ?? homeFor(signedIn), { replace: true })
     } catch (err) {
+      // A suspended/inactive account gets a specific message from the API
+      // (see AuthController::login) — show that instead of a generic
+      // "wrong password" message, which would be actively misleading here.
+      const specificMessage = err.response?.data?.errors?.email?.[0]
+
       setError(
-        err.response?.status === 422 || err.response?.status === 401
-          ? 'Those credentials were not recognised.'
-          : 'Could not sign in — please try again.',
+        specificMessage ??
+          (err.response?.status === 422 || err.response?.status === 401
+            ? 'Those credentials were not recognised.'
+            : 'Could not sign in — please try again.'),
       )
     } finally {
       setSubmitting(false)
@@ -29,38 +44,66 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="page page-narrow">
-      <h1>Sign in</h1>
-      <p className="muted">
-        Demo accounts (seeded by <code>Module4DemoSeeder</code>): any student
-        email from the seeder output, or <code>organizer@tarumt.edu.my</code>,
-        password <code>password</code>.
-      </p>
-      <form className="card form" onSubmit={handleSubmit}>
-        <label>
-          Email
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            autoFocus
-          />
-        </label>
-        <label>
-          Password
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-        </label>
-        {error && <p className="error">{error}</p>}
-        <button type="submit" disabled={submitting}>
-          {submitting ? 'Signing in…' : 'Sign in'}
-        </button>
-      </form>
-    </div>
+    <Row className="justify-content-center">
+      <Col xs={12} sm={9} md={6} lg={4}>
+        <div className="text-center mb-4">
+          <img src="/logo-icon.png" alt="TAR UMT EMS" width="64" height="64" />
+          <h1 className="h3 mt-2 mb-0">Sign in</h1>
+        </div>
+
+        <div className="panel">
+            {lockedMessage && (
+              <Alert variant="warning" className="small">
+                {lockedMessage}
+              </Alert>
+            )}
+
+            <Alert variant="secondary" className="small">
+              Demo accounts (seeded by <code>Module4DemoSeeder</code>): any seeded
+              member email (such as <code>staff@tarumt.edu.my</code>), or <code>organizer@tarumt.edu.my</code> — password{' '}
+              <code>password</code>.
+            </Alert>
+
+            <Form onSubmit={handleSubmit}>
+              <Form.Group className="mb-3" controlId="loginEmail">
+                <Form.Label>Email</Form.Label>
+                <Form.Control
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  autoFocus
+                />
+              </Form.Group>
+              <Form.Group className="mb-3" controlId="loginPassword">
+                <Form.Label>Password</Form.Label>
+                <Form.Control
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+              </Form.Group>
+
+              {error && (
+                <Alert variant="danger" className="py-2">
+                  {error}
+                </Alert>
+              )}
+
+              <Button type="submit" className="w-100 btn-brand" disabled={submitting}>
+                {submitting ? (
+                  <>
+                    <Spinner size="sm" animation="border" className="me-2" />
+                    Signing in…
+                  </>
+                ) : (
+                  'Sign in'
+                )}
+              </Button>
+            </Form>
+        </div>
+      </Col>
+    </Row>
   )
 }

@@ -1,101 +1,159 @@
-import { Fragment, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Alert, Button, Form } from 'react-bootstrap'
+import { Link, useSearchParams } from 'react-router-dom'
 import client from '../api/client'
+import AppliedFilters from '../components/AppliedFilters'
+import EmptyState from '../components/EmptyState'
+import EventCover from '../components/EventCover'
+import PageHeader from '../components/PageHeader'
+import PageLoading from '../components/PageLoading'
 import StatusBadge from '../components/StatusBadge'
+import { dateParts, formatDateTime } from '../lib/format'
 
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
+const STATUS_TABS = [
+  { key: '', label: 'All' },
+  { key: 'registered', label: 'Confirmed' },
+  { key: 'waitlisted', label: 'In the queue' },
+  { key: 'cancelled', label: 'Cancelled' },
+]
+
+/** Sort order: whatever needs action first, then by date. */
+const PRIORITY = { registered: 1, waitlisted: 2, cancelled: 3 }
+
+function startOf(r) {
+  const s = r.event.schedules?.[0]?.start_datetime
+  return s ? new Date(s).getTime() : null
+}
+function endOf(r) {
+  const ends = (r.event.schedules ?? []).map((s) => new Date(s.end_datetime).getTime())
+  return ends.length ? Math.max(...ends) : null
+}
 
 export default function MyRegistrationsPage() {
   const [registrations, setRegistrations] = useState([])
   const [loading, setLoading] = useState(true)
-  const [qrOpenFor, setQrOpenFor] = useState(null)
-  const [busyId, setBusyId] = useState(null)
+  const [error, setError] = useState(null)
+  const [params, setParams] = useSearchParams()
+  const query = params.get('q') ?? ''
+  const status = params.get('status') ?? ''
+  const time = params.get('time') ?? 'upcoming'
 
-  function fetchRegistrations() {
-    return client.get('/api/my/registrations').then((res) => setRegistrations(res.data))
-  }
-
-  function reload() {
-    setLoading(true)
-    return fetchRegistrations().finally(() => setLoading(false))
+  function setParam(key, value, fallback = '') {
+    setParams((p) => {
+      const next = new URLSearchParams(p)
+      if (value && value !== fallback) next.set(key, value)
+      else next.delete(key)
+      return next
+    }, { replace: true })
   }
 
   useEffect(() => {
-    fetchRegistrations().finally(() => setLoading(false))
+    client
+      .get('/api/my/registrations')
+      .then((res) => setRegistrations(res.data))
+      .catch(() => setError("Your registrations couldn't be loaded. Refresh to try again."))
+      .finally(() => setLoading(false))
   }, [])
 
-  async function cancel(registration) {
-    if (!window.confirm(`Cancel your registration for "${registration.event.title}"?`)) return
-    setBusyId(registration.id)
-    try {
-      await client.delete(`/api/registrations/${registration.id}`)
-      await reload()
-    } finally {
-      setBusyId(null)
-    }
-  }
+  if (loading) return <PageLoading />
 
-  if (loading) return <p className="page-loading">Loading your registrations…</p>
+  // eslint-disable-next-line react-hooks/purity
+  const now = Date.now()
+  const isPast = (r) => (endOf(r) ?? Infinity) < now
+  const inTime = registrations.filter((r) => (time === 'all' ? true : time === 'past' ? isPast(r) : !isPast(r)))
+  const needle = query.trim().toLowerCase()
+  const visible = inTime
+    .filter((r) => !status || r.status === status)
+    .filter((r) => !needle || r.event.title.toLowerCase().includes(needle) || r.event.category?.name.toLowerCase().includes(needle))
+    .sort((a, b) => PRIORITY[a.status] - PRIORITY[b.status] || (startOf(a) ?? Infinity) - (startOf(b) ?? Infinity))
+
+  const chips = [
+    needle && { key: 'q', label: `“${query.trim()}”`, onRemove: () => setParam('q', '') },
+    status && { key: 'status', label: STATUS_TABS.find((t) => t.key === status).label, onRemove: () => setParam('status', '') },
+  ].filter(Boolean)
 
   return (
-    <div className="page">
-      <h1>My registrations</h1>
-      {registrations.length === 0 && <p className="muted">You haven't registered for anything yet.</p>}
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Event</th>
-            <th>Status</th>
-            <th>Registered at</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {registrations.map((r) => (
-            <Fragment key={r.id}>
-              <tr>
-                <td>{r.event.title}</td>
-                <td>
-                  <StatusBadge status={r.status} />
-                  {r.status === 'waitlisted' && ` (#${r.waitlist_position})`}
-                </td>
-                <td>{new Date(r.registered_at).toLocaleString()}</td>
-                <td className="actions">
-                  {r.status !== 'cancelled' && (
-                    <>
-                      <button
-                        className="link-button"
-                        onClick={() => setQrOpenFor(qrOpenFor === r.id ? null : r.id)}
-                      >
-                        {qrOpenFor === r.id ? 'Hide QR' : 'View QR'}
-                      </button>
-                      <button
-                        className="link-button danger"
-                        disabled={busyId === r.id}
-                        onClick={() => cancel(r)}
-                      >
-                        Cancel
-                      </button>
-                    </>
-                  )}
-                </td>
-              </tr>
-              {qrOpenFor === r.id && (
-                <tr>
-                  <td colSpan={4} className="qr-row">
-                    <img
-                      src={`${API_URL}/api/registrations/${r.id}/qr-code`}
-                      alt={`QR code for ${r.event.title}`}
-                      width={180}
-                      height={180}
-                    />
-                    <p className="muted">Show this at check-in.</p>
-                  </td>
-                </tr>
-              )}
-            </Fragment>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <>
+      <PageHeader title="My registrations" subtitle="Your tickets and your place in any waiting lists." />
+
+      {error && <Alert variant="danger">{error}</Alert>}
+
+
+      {registrations.length === 0 && !error ? (
+        <EmptyState action={<Button as={Link} to="/events" className="btn-brand">Browse events</Button>}>
+          You haven't registered for any events yet.
+        </EmptyState>
+      ) : (
+        <>
+          <div className="filter-bar" role="search">
+            <Form.Group controlId="regSearch" className="filter-search">
+              <Form.Label>Search</Form.Label>
+              <Form.Control type="search" placeholder="Event name or category" value={query} onChange={(e) => setParam('q', e.target.value)} />
+            </Form.Group>
+            <Form.Group controlId="regTime" className="filter-select">
+              <Form.Label>Showing</Form.Label>
+              <Form.Select value={time} onChange={(e) => setParam('time', e.target.value, 'upcoming')}>
+                <option value="upcoming">Upcoming ({registrations.filter((r) => !isPast(r)).length})</option>
+                <option value="past">Past ({registrations.filter(isPast).length})</option>
+                <option value="all">All ({registrations.length})</option>
+              </Form.Select>
+            </Form.Group>
+          </div>
+
+          <div className="segmented mb-3" role="group" aria-label="Filter by status">
+            {STATUS_TABS.map((t) => (
+              <button key={t.key || 'all'} type="button" aria-pressed={status === t.key} onClick={() => setParam('status', t.key)}>
+                {t.label}
+                <span className="count">{t.key ? inTime.filter((r) => r.status === t.key).length : inTime.length}</span>
+              </button>
+            ))}
+          </div>
+
+          <AppliedFilters chips={chips} onClearAll={() => setParams(time !== 'upcoming' ? { time } : {}, { replace: true })} count={visible.length} total={inTime.length} noun="registration" />
+
+          {visible.length === 0 ? (
+            <EmptyState
+              compact
+              action={time !== 'all' && <Button size="sm" variant="outline-light" onClick={() => setParam('time', 'all', 'upcoming')}>Include past events</Button>}
+            >
+              Nothing here{time === 'upcoming' ? ' coming up' : ''} with these filters.
+            </EmptyState>
+          ) : (
+            <div className="d-flex flex-column gap-2">
+              {visible.map((r) => <RegistrationRow key={r.id} registration={r} past={isPast(r)} />)}
+            </div>
+          )}
+        </>
+      )}
+    </>
+  )
+}
+
+function RegistrationRow({ registration: r, past }) {
+  const first = r.event.schedules?.[0]
+  const date = dateParts(first?.start_datetime)
+  const attendedCount = new Set((r.attendance_logs ?? []).map((l) => l.schedule_id)).size
+  const sessionCount = r.event.schedules?.length ?? 0
+
+  return (
+    <Link to={`/my/registrations/${r.id}`} className={`ticket-row ticket-row-sm text-reset text-decoration-none ${r.status === 'cancelled' || past ? 'is-muted' : ''}`}>
+      <div className="ticket-date">
+        {date ? (<><span className="month">{date.month}</span><span className="day">{date.day}</span></>) : <span className="month">TBA</span>}
+      </div>
+      <EventCover event={r.event} variant="thumb" />
+      <div className="ticket-body">
+        <h3 className="mb-1">{r.event.title}</h3>
+        <p className="small text-secondary mb-0">
+          {first ? formatDateTime(first.start_datetime) : 'Date to be announced'}
+          {r.status === 'registered' && sessionCount > 0 && (past || attendedCount > 0) && ` · attended ${attendedCount} of ${sessionCount}`}
+          {r.status === 'waitlisted' && !past && ` · ${r.waitlist_position - 1} ahead of you`}
+        </p>
+      </div>
+      <div className="ticket-stub">
+        {past && r.status === 'waitlisted'
+          ? <span className="badge rounded-pill text-bg-secondary">No seat</span>
+          : <StatusBadge status={r.status} position={r.waitlist_position} />}
+      </div>
+    </Link>
   )
 }
