@@ -110,6 +110,10 @@ class AttendanceService
         $hasSchedules = $event->schedules()->exists();
 
         if ($hasSchedules) {
+            // With only one session there's nothing to choose: use it.
+            if ($scheduleId === null && $event->schedules()->count() === 1) {
+                $scheduleId = $event->schedules()->value('id');
+            }
             if ($scheduleId === null) {
                 throw new CheckInFailedException('This event has multiple sessions — choose a session before checking participants in.');
             }

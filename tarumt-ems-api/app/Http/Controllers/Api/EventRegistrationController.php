@@ -147,7 +147,10 @@ class EventRegistrationController extends Controller
             ->with(['category', 'schedules' => fn ($q) => $q->orderBy('start_datetime')])
             ->get()
             ->map(function (Event $event) {
+                // Confirmed seats that checked in, the same count the
+                // attendance report uses, so it can never exceed the seats.
                 $event->checked_in_count = EventRegistration::where('event_id', $event->id)
+                    ->where('status', 'registered')
                     ->whereHas('attendanceLogs')->count();
                 $event->next_session_at = $event->schedules->first()?->start_datetime;
                 $event->ends_at = $event->schedules->max('end_datetime');

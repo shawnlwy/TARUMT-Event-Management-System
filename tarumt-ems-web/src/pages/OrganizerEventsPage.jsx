@@ -19,6 +19,8 @@ const PHASES = [
 ]
 
 function phaseOf(e, now) {
+  // A cancelled event is over, whatever its dates say.
+  if (e.status === 'cancelled') return 'past'
   const start = e.next_session_at ? new Date(e.next_session_at).getTime() : null
   const end = e.ends_at ? new Date(e.ends_at).getTime() : null
   if (start && end && now >= start && now <= end) return 'live'
@@ -171,7 +173,8 @@ function OrganizerEventRow({ event: e, phase, readOnly }) {
           <Button as={Link} to={`/events/${e.id}`} variant="outline-light" className="w-100" size="sm">View event</Button>
         ) : (<>
         <Button as={Link} to={`/events/${e.id}/participants`} className="btn-brand w-100" size="sm">{readOnly ? 'View participants' : 'Participants'}</Button>
-        {!readOnly && <Button as={Link} to={`/events/${e.id}/check-in`} variant="outline-light" className="w-100" size="sm"><i className="bi bi-qr-code-scan me-1" />Check-in</Button>}
+        {/* Only a published event takes check-ins (not a draft or a cancelled one). */}
+        {!readOnly && e.status === 'published' && <Button as={Link} to={`/events/${e.id}/check-in`} variant="outline-light" className="w-100" size="sm"><i className="bi bi-qr-code-scan me-1" />Check-in</Button>}
         <Button as={Link} to={`/events/${e.id}/report`} variant="outline-light" className="w-100" size="sm"><i className="bi bi-bar-chart me-1" />Report</Button>
         </>)}
       </div>

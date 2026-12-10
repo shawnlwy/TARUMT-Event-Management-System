@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { Alert, Button, Col, Form, Row, Spinner } from 'react-bootstrap'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { homeFor } from '../lib/roles'
 
 export default function LoginPage() {
-  const { login, lockedMessage } = useAuth()
+  const { user, loading, login, lockedMessage } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   // Only same-app paths are honoured — never an absolute URL — so a crafted
@@ -17,6 +17,9 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+
+  // Already signed in: nothing to do here, so go to their home page.
+  if (!loading && user) return <Navigate to={homeFor(user)} replace />
 
   async function handleSubmit(e) {
     e.preventDefault()

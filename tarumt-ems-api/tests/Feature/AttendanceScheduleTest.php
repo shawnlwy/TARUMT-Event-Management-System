@@ -45,7 +45,7 @@ class AttendanceScheduleTest extends TestCase
         $response->assertJsonFragment(['id' => $morning->id, 'session_title' => 'Morning']);
     }
 
-    public function test_check_in_without_a_session_is_rejected_when_event_has_sessions(): void
+    public function test_check_in_without_a_session_is_rejected_when_event_has_several(): void
     {
         $event = Event::factory()->create();
         EventSchedule::create([
@@ -53,6 +53,12 @@ class AttendanceScheduleTest extends TestCase
             'session_title' => 'Morning',
             'start_datetime' => now()->addDay()->setTime(9, 0),
             'end_datetime' => now()->addDay()->setTime(12, 0),
+        ]);
+        EventSchedule::create([
+            'event_id' => $event->id,
+            'session_title' => 'Afternoon',
+            'start_datetime' => now()->addDay()->setTime(14, 0),
+            'end_datetime' => now()->addDay()->setTime(17, 0),
         ]);
         $organizer = User::find($event->organizer_id);
         [, $registration] = $this->registerStudent($event);
@@ -200,5 +206,27 @@ class AttendanceScheduleTest extends TestCase
 
         $response->assertOk();
         $response->assertJsonPath('is_multi_session', false);
+    }
+
+    public function test_an_event_with_one_session_checks_in_without_naming_it(): void
+    {
+        $event = Event::factory()->create();
+        EventSchedule::where('event_id', $event->id)->delete();
+        $only = EventSchedule::create([
+            'event_id' => $event->id,
+            'session_title' => 'Main',
+            'start_datetime' => now()->addDay()->setTime(9, 0),
+            'end_datetime' => now()->addDay()->setTime(12, 0),
+        ]);
+        $organizer = User::find($event->organizer_id);
+        [, $registration] = $this->registerStudent($event);
+
+        $this->travelTo($only->start_datetime);
+        $this->actingAs($organizer)->postJson("/api/events/{$event->id}/check-in", [
+            'method' => 'qr_scan',
+            'qr_token' => $registration['qr_token'],
+        ])->assertCreated();
+
+        $this->assertSame($only->id, \App\Models\AttendanceLog::where('registration_id', $registration['id'])->value('schedule_id'));
     }
 }

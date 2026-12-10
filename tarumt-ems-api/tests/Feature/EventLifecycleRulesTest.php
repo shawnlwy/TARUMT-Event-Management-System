@@ -206,4 +206,23 @@ class EventLifecycleRulesTest extends TestCase
         ))->toMail($seated);
         $this->assertStringContainsString('The speaker is unwell.', implode(' ', $mail->introLines));
     }
+
+    public function test_my_events_counts_check_ins_of_confirmed_seats_only(): void
+    {
+        $event = Event::factory()->create(['max_capacity' => 5]);
+        $organizer = User::find($event->organizer_id);
+        foreach (range(1, 2) as $i) {
+            $id = $this->actingAs(User::factory()->role('member')->create())->postJson("/api/events/{$event->id}/register")->json('id');
+            \App\Models\AttendanceLog::create([
+                'registration_id' => $id, 'schedule_id' => null,
+                'checked_in_by' => $organizer->id, 'check_in_method' => 'manual', 'checked_in_at' => now(),
+            ]);
+        }
+        // A stray check-in left on a row that is no longer a confirmed seat.
+        EventRegistration::where('event_id', $event->id)->orderBy('id')->first()->update(['status' => 'waitlisted', 'waitlist_position' => 1]);
+
+        $this->actingAs($organizer)->getJson('/api/organizer/events')
+            ->assertJsonPath('0.registered_count', 1)
+            ->assertJsonPath('0.checked_in_count', 1);
+    }
 }

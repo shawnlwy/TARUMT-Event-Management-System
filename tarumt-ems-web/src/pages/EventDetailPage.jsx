@@ -321,7 +321,7 @@ function StaffHelpPanel({ event, onChanged }) {
       {(!status || status === 'withdrawn') && (running ? (
         <Form onSubmit={apply}>
           <p className="small text-secondary">
-            Staff can help at the door. If the organiser approves you, you can check attendees in at this event.
+            Offer to help at the door. If the organiser approves you, you become event staff and can check attendees in at this event.
           </p>
           <Form.Group controlId="staffMessage" className="mb-2">
             <Form.Label className="small">Note to the organiser <span className="text-secondary">(optional)</span></Form.Label>
