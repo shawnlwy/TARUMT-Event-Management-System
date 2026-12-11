@@ -101,7 +101,36 @@
 .m5-event-groups {
   display: flex;
   flex-direction: column;
-  gap: 1.1rem;
+  gap: 1.25rem;
+}
+
+.m5-section-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.m5-section-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 0.25rem 0.55rem;
+  border-radius: 6px;
+  display: inline-block;
+  align-self: flex-start;
+}
+
+.m5-section-upcoming {
+  background: rgba(217, 164, 65, 0.16);
+  color: #f4c96b;
+  border: 1px solid rgba(217, 164, 65, 0.3);
+}
+
+.m5-section-completed {
+  background: rgba(96, 165, 250, 0.14);
+  color: #93c5fd;
+  border: 1px solid rgba(96, 165, 250, 0.28);
 }
 
 .m5-month-group {

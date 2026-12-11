@@ -16,11 +16,11 @@ import AnalyticsReportPanel from '../components/AnalyticsReportPanel';
 import StarRating from '../components/StarRating';
 import '../styles/module5.css';
 
-function groupEventsByYearMonth(items) {
+function groupEventsByYearMonth(items, ascending = true) {
   const sorted = [...items].sort((a, b) => {
-    const ta = a.event?.event_date ? new Date(a.event.event_date).getTime() : 0;
-    const tb = b.event?.event_date ? new Date(b.event.event_date).getTime() : 0;
-    return tb - ta;
+    const ta = a.event?.event_date ? new Date(a.event.event_date).getTime() : Number.MAX_SAFE_INTEGER;
+    const tb = b.event?.event_date ? new Date(b.event.event_date).getTime() : Number.MAX_SAFE_INTEGER;
+    return ascending ? ta - tb : tb - ta;
   });
 
   const groups = [];
@@ -134,8 +134,44 @@ export default function FeedbackEvaluationPage() {
       ? items
       : items.filter((item) => (item.event?.status || '').toLowerCase() === statusFilter);
 
+  // Build ordered sidebar sections:
+  // - In "All": Upcoming / Published (non-completed) on top (current -> future), Completed at the bottom.
+  // - In a specific status filter: single section ordered current -> future.
+  const sidebarSections = (() => {
+    if (statusFilter === 'all') {
+      const activeEvents = filteredItems.filter((i) => (i.event?.status || '').toLowerCase() !== 'completed');
+      const completedEvents = filteredItems.filter((i) => (i.event?.status || '').toLowerCase() === 'completed');
+      const sections = [];
+      if (activeEvents.length > 0) {
+        sections.push({
+          key: 'upcoming',
+          title: 'Upcoming / Published',
+          groups: groupEventsByYearMonth(activeEvents, true),
+        });
+      }
+      if (completedEvents.length > 0) {
+        sections.push({
+          key: 'completed',
+          title: 'Completed',
+          groups: groupEventsByYearMonth(completedEvents, true),
+        });
+      }
+      return sections;
+    }
+
+    return [
+      {
+        key: statusFilter,
+        title: null,
+        groups: groupEventsByYearMonth(filteredItems, true),
+      },
+    ];
+  })();
+
+  const orderedFilteredItems = sidebarSections.flatMap((sec) => sec.groups.flatMap((g) => g.items));
+
   const selectedItem =
-    filteredItems.find((i) => i.event.id === selectedEventId) || filteredItems[0] || null;
+    orderedFilteredItems.find((i) => i.event.id === selectedEventId) || orderedFilteredItems[0] || null;
   const routeEventNotInvolved =
     !loadingEvents && routeEventId && !items.some((i) => i.event.id === Number(routeEventId));
 
@@ -221,110 +257,119 @@ export default function FeedbackEvaluationPage() {
               </div>
             ) : (
               <div className="m5-event-groups">
-                {groupEventsByYearMonth(filteredItems).map((group) => (
-                <div key={group.key} className="m5-month-group">
-                  <div className="m5-month-header">
-                    <span>{group.label}</span>
-                    <span className="m5-month-count">{group.items.length}</span>
-                  </div>
+                {sidebarSections.map((section) => (
+                  <div key={section.key} className="m5-section-block">
+                    {section.title && (
+                      <div className={`m5-section-label m5-section-${section.key}`}>
+                        {section.title}
+                      </div>
+                    )}
+                    {section.groups.map((group) => (
+                      <div key={`${section.key}-${group.key}`} className="m5-month-group">
+                        <div className="m5-month-header">
+                          <span>{group.label}</span>
+                          <span className="m5-month-count">{group.items.length}</span>
+                        </div>
 
-                  <div className="m5-event-list">
-                    {group.items.map((item) => {
-                      const isSelected = selectedItem?.event.id === item.event.id;
-                      const elig = item.eligibility || {};
-                      const dateParts = formatCardDateParts(item.event.event_date);
-                      return (
-                        <button
-                          key={item.event.id}
-                          type="button"
-                          className={`m5-event-card ${isSelected ? 'm5-event-card-active' : ''}`}
-                          onClick={() => setSelectedEventId(item.event.id)}
-                        >
-                          <div className="m5-event-card-layout">
-                            <div className="m5-date-stub">
-                              <span className="m5-date-month">{dateParts.monthShort}</span>
-                              <span className="m5-date-day">{dateParts.day}</span>
-                            </div>
-
-                            <div className="m5-event-card-body">
-                              <div className="row-between">
-                                {!isManager ? (
-                                  <span className={`badge ${elig.is_event_staff ? 'badge-role' : 'badge-success'}`}>
-                                    {elig.is_event_staff ? 'Event Staff' : 'Participant'}
-                                  </span>
-                                ) : (
-                                  <span
-                                    className={`badge ${
-                                      item.event.status === 'completed' ? 'badge-info' : 'badge-warning'
-                                    }`}
-                                  >
-                                    {item.event.status === 'completed' ? 'Completed' : item.event.status}
-                                  </span>
-                                )}
-
-                                {!isManager && !elig.is_event_staff && (
-                                  <span className={`badge ${elig.attended ? 'badge-info' : 'badge-warning'}`}>
-                                    {elig.attended ? 'QR Scanned ✓' : 'QR Not Scanned'}
-                                  </span>
-                                )}
-
-                                {!isManager && elig.is_event_staff && (
-                                  <span className={`badge ${elig.event_ended ? 'badge-info' : 'badge-warning'}`}>
-                                    {elig.event_ended ? 'Event Ended' : item.event.status}
-                                  </span>
-                                )}
-
-                                {isManager &&
-                                  (() => {
-                                    const expired = Boolean(
-                                      item.feedback_form &&
-                                        (item.feedback_form.is_expired ||
-                                          (item.feedback_form.closes_at &&
-                                            new Date(item.feedback_form.closes_at).getTime() <= Date.now()))
-                                    );
-                                    const open = Boolean(item.feedback_form?.is_open) && !expired;
-                                    return (
-                                      <span
-                                        className={`badge ${
-                                          item.feedback_form
-                                            ? open
-                                              ? 'badge-success'
-                                              : expired
-                                              ? 'badge-warning'
-                                              : 'badge-muted'
-                                            : 'badge-muted'
-                                        }`}
-                                      >
-                                        {item.feedback_form ? (open ? 'Form Open' : expired ? 'Expired' : 'Closed') : 'No Form'}
-                                      </span>
-                                    );
-                                  })()}
-                              </div>
-
-                              <div className="m5-event-title">{item.event.title}</div>
-                              <div className="m5-event-date-line">{dateParts.full}</div>
-
-                              <div className="row-between mt-xs">
-                                {item.rating_stats && item.rating_stats.total_responses > 0 ? (
-                                  <div className="row gap-xs">
-                                    <StarRating value={item.rating_stats.average_rating} readOnly size="sm" />
-                                    <small className="muted">
-                                      {item.rating_stats.average_rating} ({item.rating_stats.total_responses})
-                                    </small>
+                        <div className="m5-event-list">
+                          {group.items.map((item) => {
+                            const isSelected = selectedItem?.event.id === item.event.id;
+                            const elig = item.eligibility || {};
+                            const dateParts = formatCardDateParts(item.event.event_date);
+                            return (
+                              <button
+                                key={item.event.id}
+                                type="button"
+                                className={`m5-event-card ${isSelected ? 'm5-event-card-active' : ''}`}
+                                onClick={() => setSelectedEventId(item.event.id)}
+                              >
+                                <div className="m5-event-card-layout">
+                                  <div className="m5-date-stub">
+                                    <span className="m5-date-month">{dateParts.monthShort}</span>
+                                    <span className="m5-date-day">{dateParts.day}</span>
                                   </div>
-                                ) : (
-                                  <small className="muted">No ratings yet</small>
-                                )}
-                                {item.has_submitted && <span className="badge badge-success">Submitted</span>}
-                              </div>
-                            </div>
-                          </div>
-                        </button>
-                      );
-                    })}
+
+                                  <div className="m5-event-card-body">
+                                    <div className="row-between">
+                                      {!isManager ? (
+                                        <span className={`badge ${elig.is_event_staff ? 'badge-role' : 'badge-success'}`}>
+                                          {elig.is_event_staff ? 'Event Staff' : 'Participant'}
+                                        </span>
+                                      ) : (
+                                        <span
+                                          className={`badge ${
+                                            item.event.status === 'completed' ? 'badge-info' : 'badge-warning'
+                                          }`}
+                                        >
+                                          {item.event.status === 'completed' ? 'Completed' : item.event.status}
+                                        </span>
+                                      )}
+
+                                      {!isManager && !elig.is_event_staff && (
+                                        <span className={`badge ${elig.attended ? 'badge-info' : 'badge-warning'}`}>
+                                          {elig.attended ? 'QR Scanned ✓' : 'QR Not Scanned'}
+                                        </span>
+                                      )}
+
+                                      {!isManager && elig.is_event_staff && (
+                                        <span className={`badge ${elig.event_ended ? 'badge-info' : 'badge-warning'}`}>
+                                          {elig.event_ended ? 'Event Ended' : item.event.status}
+                                        </span>
+                                      )}
+
+                                      {isManager &&
+                                        (() => {
+                                          const expired = Boolean(
+                                            item.feedback_form &&
+                                              (item.feedback_form.is_expired ||
+                                                (item.feedback_form.closes_at &&
+                                                  new Date(item.feedback_form.closes_at).getTime() <= Date.now()))
+                                          );
+                                          const open = Boolean(item.feedback_form?.is_open) && !expired;
+                                          return (
+                                            <span
+                                              className={`badge ${
+                                                item.feedback_form
+                                                  ? open
+                                                    ? 'badge-success'
+                                                    : expired
+                                                    ? 'badge-warning'
+                                                    : 'badge-muted'
+                                                  : 'badge-muted'
+                                              }`}
+                                            >
+                                              {item.feedback_form ? (open ? 'Form Open' : expired ? 'Expired' : 'Closed') : 'No Form'}
+                                            </span>
+                                          );
+                                        })()}
+                                    </div>
+
+                                    <div className="m5-event-title">{item.event.title}</div>
+                                    <div className="m5-event-date-line">{dateParts.full}</div>
+
+                                    <div className="row-between mt-xs">
+                                      {item.rating_stats && item.rating_stats.total_responses > 0 ? (
+                                        <div className="row gap-xs">
+                                          <StarRating value={item.rating_stats.average_rating} readOnly size="sm" />
+                                          <small className="muted">
+                                            {item.rating_stats.average_rating} ({item.rating_stats.total_responses})
+                                          </small>
+                                        </div>
+                                      ) : (
+                                        <small className="muted">No ratings yet</small>
+                                      )}
+                                      {item.has_submitted && <span className="badge badge-success">Submitted</span>}
+                                    </div>
+                                  </div>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                </div>
-              ))}
+                ))}
               </div>
             )}
           </aside>
