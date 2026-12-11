@@ -205,8 +205,11 @@ class FeedbackModuleSeeder extends Seeder
         }
 
         // 6. Seed Approved Event Staff (Module 4 event_staff table) for staff1 & staff2 on Event 1 & Event 2
+        //    plus Module 4's upcoming published event so staff2 can also see the post-event lock!
+        $publishedEvent = Event::where('status', 'published')->first();
         if (Schema::hasTable('event_staff')) {
-            foreach ([$event1, $event2] as $evt) {
+            $staffEvents = array_filter([$event1, $event2, $publishedEvent]);
+            foreach ($staffEvents as $evt) {
                 foreach ([$staff1, $staff2] as $staffMember) {
                     DB::table('event_staff')->updateOrInsert(
                         ['event_id' => $evt->id, 'user_id' => $staffMember->id],

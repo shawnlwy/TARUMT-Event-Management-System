@@ -3,10 +3,9 @@
  * Module: Module 5 - Event Feedback & Evaluation Module
  * Functions: 3. Feedback Submission, 4. Event Rating Management
  * Rules:
- *   - Only open after event status is 'completed'.
- *   - Student (Participant) evaluates the Event ('event').
- *   - Staff evaluates the Organizer ('organizer').
- *   - Organizer cannot submit feedback/evaluation; can only manage & review.
+ *   - Member Participant: can submit Event Feedback ('event') ONLY after QR attendance is scanned.
+ *   - Member Staff (approved event_staff): can submit Organizer Evaluation ('organizer') ONLY after event ends.
+ *   - Organizer / Admin: cannot submit feedback/evaluation.
  */
 
 import { useEffect, useState } from 'react';
@@ -20,12 +19,11 @@ export default function FeedbackSubmissionPanel({ selectedItem, currentUser, onR
   const hasSubmitted = selectedItem?.has_submitted;
 
   const role = (typeof currentUser?.role === 'string' ? currentUser.role : currentUser?.role?.name || '').toLowerCase();
-  const evaluationType =
-    eligibility?.evaluation_type || (eligibility?.is_event_staff || role === 'staff' ? 'organizer' : role === 'member' || role === 'student' ? 'event' : null);
-  const isOrganizerEval = evaluationType === 'organizer';
+  const isOrganizerEval = Boolean(eligibility?.is_event_staff || eligibility?.evaluation_type === 'organizer');
+  const evaluationType = isOrganizerEval ? 'organizer' : 'event';
 
   const applicableQuestions = (form?.questions || []).filter(
-    (q) => (q.target_type || 'event') === (evaluationType || 'event')
+    (q) => (q.target_type || 'event') === evaluationType
   );
 
   const [overallRating, setOverallRating] = useState(5);
@@ -52,7 +50,7 @@ export default function FeedbackSubmissionPanel({ selectedItem, currentUser, onR
     setNotice(null);
     setObserverResult(null);
     loadMyHistory();
-  }, [form?.id, currentUser?.id]);
+  }, [form?.id, event?.id, currentUser?.id]);
 
   const setAnswerValue = (questionId, field, value) => {
     setAnswers((prev) => ({
@@ -147,43 +145,46 @@ export default function FeedbackSubmissionPanel({ selectedItem, currentUser, onR
 
       <div className="card">
         {!event ? (
-          <p className="muted">Select an event from the left sidebar.</p>
+          <p className="muted">Select one of your involved events from the left sidebar.</p>
         ) : role === 'organizer' || role === 'admin' ? (
           <div className="alert alert-warning">
-            <strong>{role === 'organizer' ? 'Organizers Cannot Submit Feedback or Evaluations:' : 'Admin Account:'}</strong>{' '}
-            {eligibility?.reason ||
-              'Organizers cannot submit feedback or evaluations. Please switch to "Manage Form & Questions" or "Analytics, Observer & Report" to review your event evaluations.'}
-          </div>
-        ) : event.status !== 'completed' ? (
-          <div className="alert alert-warning">
-            <strong>Event Not Completed Yet ({event.status}):</strong> Feedback and evaluation can only be submitted
-            after <strong>{event.title}</strong> has ended.
+            <strong>Review Only:</strong>{' '}
+            {eligibility?.reason || 'Organizers cannot submit feedback or evaluations.'}
           </div>
         ) : !form ? (
-          <p className="muted">
-            No feedback form has been published for <strong>{event.title}</strong> yet.
-          </p>
+          <div className="alert alert-warning">
+            No feedback form has been created for <strong>{event.title}</strong> by the organizer yet.
+          </div>
         ) : (
           <>
             <div className="card-header">
               <div>
                 <div className="row gap-sm mb-xs">
                   <span className={`badge ${isOrganizerEval ? 'badge-role' : 'badge-success'}`}>
-                    {isOrganizerEval ? 'Staff → Organizer Evaluation' : 'Participant → Event Feedback'}
+                    {isOrganizerEval ? 'Member Staff → Organizer Evaluation' : 'Member Participant → Event Feedback'}
                   </span>
                   <span className={`badge ${form.is_open ? 'badge-success' : 'badge-muted'}`}>
-                    {form.is_open ? 'Open' : 'Closed'}
+                    {form.is_open ? 'Form Open' : 'Closed'}
                   </span>
-                  {eligibility?.attended && <span className="badge badge-info">QR Attendance Verified</span>}
+                  {!isOrganizerEval && (
+                    <span className={`badge ${eligibility?.attended ? 'badge-info' : 'badge-warning'}`}>
+                      {eligibility?.attended ? 'QR Attendance Scanned ✓' : 'QR Not Scanned Yet'}
+                    </span>
+                  )}
+                  {isOrganizerEval && (
+                    <span className={`badge ${eligibility?.event_ended ? 'badge-info' : 'badge-warning'}`}>
+                      {eligibility?.event_ended ? 'Event Ended ✓' : `Event ${event.status}`}
+                    </span>
+                  )}
                 </div>
                 <h3>
                   {isOrganizerEval
-                    ? `Evaluate Event Organizer: ${event.organizer_name || 'Organizer'}`
+                    ? `Evaluate Organizer: ${event.organizer_name || 'Organizer'}`
                     : form.title}
                 </h3>
                 <p className="muted">
                   {isOrganizerEval
-                    ? `Staff evaluation of organizer performance for "${event.title}".`
+                    ? `Event Staff evaluation of organizer performance for "${event.title}".`
                     : form.description || event.title}
                 </p>
               </div>
@@ -198,7 +199,10 @@ export default function FeedbackSubmissionPanel({ selectedItem, currentUser, onR
               <div className="alert alert-warning">This feedback form is closed and no longer accepting responses.</div>
             ) : !canSubmit ? (
               <div className="alert alert-warning">
-                {eligibility?.reason || 'You are not eligible to submit feedback for this event.'}
+                <strong>
+                  {isOrganizerEval ? 'Event Has Not Ended Yet:' : 'QR Attendance Scan Required:'}
+                </strong>{' '}
+                {eligibility?.reason}
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="stack">
@@ -208,7 +212,7 @@ export default function FeedbackSubmissionPanel({ selectedItem, currentUser, onR
                       ? `Overall Rating for Organizer (${event.organizer_name}) *`
                       : 'Overall Event Rating *'}
                   </label>
-                  <div className="row gap-md">
+                  <div className="row gap-md mt-xs">
                     <StarRating value={overallRating} onChange={setOverallRating} size="lg" />
                     <span className="rating-label">
                       <strong>{overallRating} / 5</strong>{' '}
@@ -303,7 +307,7 @@ export default function FeedbackSubmissionPanel({ selectedItem, currentUser, onR
           {myHistory.length === 0 ? (
             <p className="muted">You haven&apos;t submitted any feedback or evaluations yet.</p>
           ) : (
-            <div className="stack-sm">
+            <div className="stack-sm mt-xs">
               {myHistory.map((sub) => (
                 <div key={sub.id} className="history-item">
                   <div className="row-between">

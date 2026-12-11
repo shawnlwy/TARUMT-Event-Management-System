@@ -2,6 +2,8 @@
  * Author: [Your Full Name]
  * Module: Module 5 - Event Feedback & Evaluation Module
  * Description: Integrated Module 5 page mounted inside Module 4's Layout, Router, and Sanctum AuthContext.
+ *              - Members only see events they are registered for (Participant) or approved as staff for (Event Staff).
+ *              - Organizers only see their own events to manage forms and review analytics/evaluations.
  */
 
 import { useEffect, useState } from 'react';
@@ -39,10 +41,12 @@ export default function FeedbackEvaluationPage() {
         if (preferredId && list.some((i) => i.event.id === preferredId)) {
           setSelectedEventId(preferredId);
         } else {
-          // Prefer a completed event with a feedback form first
-          const completed = list.find((i) => i.event.status === 'completed' && i.feedback_form);
-          setSelectedEventId((completed || list[0]).event.id);
+          const eligibleFirst = list.find((i) => i.eligibility?.eligible && i.feedback_form);
+          const withForm = list.find((i) => i.feedback_form);
+          setSelectedEventId((eligibleFirst || withForm || list[0]).event.id);
         }
+      } else {
+        setSelectedEventId(null);
       }
     } catch (err) {
       setLoadError(err.response?.data?.message || 'Failed to load events and feedback forms.');
@@ -59,6 +63,8 @@ export default function FeedbackEvaluationPage() {
   }, [user?.id, routeEventId]);
 
   const selectedItem = items.find((i) => i.event.id === selectedEventId) || items[0] || null;
+  const routeEventNotInvolved =
+    !loadingEvents && routeEventId && !items.some((i) => i.event.id === Number(routeEventId));
 
   return (
     <div className="m5-page">
@@ -66,8 +72,9 @@ export default function FeedbackEvaluationPage() {
         <div>
           <h2 className="m5-heading">Event Feedback &amp; Evaluation</h2>
           <p className="m5-muted">
-            Post-event evaluation module · Participants evaluate completed events · Approved event staff evaluate the
-            organizer · Organizers review analytics &amp; reports
+            {isManager
+              ? 'Manage feedback forms and review Participant Event Feedback & Staff Organizer Evaluations for your events.'
+              : 'Only events you are involved in as a registered participant (after QR check-in) or approved event staff (after event ends) appear here.'}
           </p>
         </div>
         <Link to="/events" className="btn btn-outline-secondary btn-sm">
@@ -75,23 +82,45 @@ export default function FeedbackEvaluationPage() {
         </Link>
       </div>
 
-      {loadError && <div className="m5-alert m5-alert-error">{loadError}</div>}
+      {loadError && <div className="m5-alert m5-alert-error mb-3">{loadError}</div>}
 
-      <div className="m5-workspace">
-        <aside className="m5-sidebar no-print">
-          <div className="m5-sidebar-header">
-            <h3 className="m5-subheading">Events ({items.length})</h3>
-            <button type="button" className="m5-btn m5-btn-sm" onClick={loadForms} disabled={loadingEvents}>
-              {loadingEvents ? '…' : '↻'}
-            </button>
+      {routeEventNotInvolved && (
+        <div className="alert alert-warning mb-3">
+          You are not registered as a participant or approved as event staff for Event #{routeEventId}. Only events you
+          are involved in appear below.
+        </div>
+      )}
+
+      {!loadingEvents && items.length === 0 ? (
+        <div className="card">
+          <h3>No Events Available for Feedback &amp; Evaluation</h3>
+          <p className="muted mt-xs">
+            {isManager
+              ? 'You do not have any events assigned to manage yet.'
+              : 'You are not currently registered as a participant or approved as event staff for any event.'}
+          </p>
+          <div className="mt-sm">
+            <Link to="/events" className="btn btn-primary">
+              Browse Events
+            </Link>
           </div>
+        </div>
+      ) : (
+        <div className="m5-workspace">
+          <aside className="m5-sidebar no-print">
+            <div className="m5-sidebar-header">
+              <h3 className="m5-subheading">
+                {isManager ? `My Events (${items.length})` : `My Involved Events (${items.length})`}
+              </h3>
+              <button type="button" className="m5-btn m5-btn-sm" onClick={loadForms} disabled={loadingEvents}>
+                {loadingEvents ? '…' : '↻'}
+              </button>
+            </div>
 
-          {items.length === 0 ? (
-            <p className="m5-muted">No events found.</p>
-          ) : (
             <div className="m5-event-list">
               {items.map((item) => {
                 const isSelected = selectedItem?.event.id === item.event.id;
+                const elig = item.eligibility || {};
                 return (
                   <button
                     key={item.event.id}
@@ -100,88 +129,110 @@ export default function FeedbackEvaluationPage() {
                     onClick={() => setSelectedEventId(item.event.id)}
                   >
                     <div className="row-between">
-                      <span
-                        className={`badge ${
-                          item.event.status === 'completed' ? 'badge-info' : 'badge-warning'
-                        }`}
-                      >
-                        {item.event.status === 'completed' ? 'Completed' : item.event.status}
-                      </span>
-                      {item.eligibility?.is_event_staff && (
-                        <span className="badge badge-role">Event Staff</span>
-                      )}
-                      {item.feedback_form ? (
-                        <span
-                          className={`badge ${item.feedback_form.is_open ? 'badge-success' : 'badge-muted'}`}
-                        >
-                          {item.feedback_form.is_open ? 'Form Open' : 'Closed'}
+                      {!isManager ? (
+                        <span className={`badge ${elig.is_event_staff ? 'badge-role' : 'badge-success'}`}>
+                          {elig.is_event_staff ? 'Event Staff' : 'Participant'}
                         </span>
                       ) : (
-                        <span className="badge badge-muted">No Form</span>
+                        <span
+                          className={`badge ${
+                            item.event.status === 'completed' ? 'badge-info' : 'badge-warning'
+                          }`}
+                        >
+                          {item.event.status === 'completed' ? 'Completed' : item.event.status}
+                        </span>
+                      )}
+
+                      {!isManager && !elig.is_event_staff && (
+                        <span className={`badge ${elig.attended ? 'badge-info' : 'badge-warning'}`}>
+                          {elig.attended ? 'QR Scanned ✓' : 'QR Not Scanned'}
+                        </span>
+                      )}
+
+                      {!isManager && elig.is_event_staff && (
+                        <span className={`badge ${elig.event_ended ? 'badge-info' : 'badge-warning'}`}>
+                          {elig.event_ended ? 'Event Ended' : item.event.status}
+                        </span>
+                      )}
+
+                      {isManager && (
+                        <span
+                          className={`badge ${
+                            item.feedback_form
+                              ? item.feedback_form.is_open
+                                ? 'badge-success'
+                                : 'badge-muted'
+                              : 'badge-muted'
+                          }`}
+                        >
+                          {item.feedback_form ? (item.feedback_form.is_open ? 'Form Open' : 'Closed') : 'No Form'}
+                        </span>
                       )}
                     </div>
+
                     <div className="m5-event-title">{item.event.title}</div>
-                    {item.rating_stats && item.rating_stats.total_responses > 0 ? (
-                      <div className="row gap-xs mt-xs">
-                        <StarRating value={item.rating_stats.average_rating} readOnly size="sm" />
-                        <small className="muted">
-                          {item.rating_stats.average_rating} ({item.rating_stats.total_responses})
-                        </small>
-                      </div>
-                    ) : (
-                      <small className="muted">No ratings yet</small>
-                    )}
+
+                    <div className="row-between mt-xs">
+                      {item.rating_stats && item.rating_stats.total_responses > 0 ? (
+                        <div className="row gap-xs">
+                          <StarRating value={item.rating_stats.average_rating} readOnly size="sm" />
+                          <small className="muted">
+                            {item.rating_stats.average_rating} ({item.rating_stats.total_responses})
+                          </small>
+                        </div>
+                      ) : (
+                        <small className="muted">No ratings yet</small>
+                      )}
+                      {item.has_submitted && <span className="badge badge-success">Submitted</span>}
+                    </div>
                   </button>
                 );
               })}
             </div>
-          )}
-        </aside>
+          </aside>
 
-        <section className="m5-main">
-          <nav className="tabs no-print">
-            <button
-              type="button"
-              className={`tab-btn ${activeTab === 'submit' ? 'tab-active' : ''}`}
-              onClick={() => setActiveTab('submit')}
-            >
-              Submit Feedback &amp; Rating
-            </button>
-            <button
-              type="button"
-              className={`tab-btn ${activeTab === 'builder' ? 'tab-active' : ''}`}
-              onClick={() => setActiveTab('builder')}
-            >
-              Manage Form &amp; Questions
-            </button>
-            <button
-              type="button"
-              className={`tab-btn ${activeTab === 'analytics' ? 'tab-active' : ''}`}
-              onClick={() => setActiveTab('analytics')}
-            >
-              Analytics, Observer &amp; Report
-            </button>
-          </nav>
+          <section className="m5-main">
+            {isManager && (
+              <nav className="tabs no-print">
+                <button
+                  type="button"
+                  className={`tab-btn ${activeTab === 'analytics' ? 'tab-active' : ''}`}
+                  onClick={() => setActiveTab('analytics')}
+                >
+                  Analytics, Observer &amp; Report
+                </button>
+                <button
+                  type="button"
+                  className={`tab-btn ${activeTab === 'builder' ? 'tab-active' : ''}`}
+                  onClick={() => setActiveTab('builder')}
+                >
+                  Manage Form &amp; Questions
+                </button>
+              </nav>
+            )}
 
-          {activeTab === 'submit' && (
-            <FeedbackSubmissionPanel
-              selectedItem={selectedItem}
-              currentUser={user}
-              onRefresh={loadForms}
-            />
-          )}
-          {activeTab === 'builder' && (
-            <FormBuilderPanel selectedItem={selectedItem} onRefresh={loadForms} />
-          )}
-          {activeTab === 'analytics' && (
-            <AnalyticsReportPanel
-              selectedItem={selectedItem}
-              currentUser={user}
-              onRefresh={loadForms}
-            />
-          )}
-        </section>
-      </div>
+            {!isManager && (
+              <FeedbackSubmissionPanel
+                selectedItem={selectedItem}
+                currentUser={user}
+                onRefresh={loadForms}
+              />
+            )}
+
+            {isManager && activeTab === 'builder' && (
+              <FormBuilderPanel selectedItem={selectedItem} onRefresh={loadForms} />
+            )}
+
+            {isManager && activeTab === 'analytics' && (
+              <AnalyticsReportPanel
+                selectedItem={selectedItem}
+                currentUser={user}
+                onRefresh={loadForms}
+              />
+            )}
+          </section>
+        </div>
+      )}
     </div>
   );
 }

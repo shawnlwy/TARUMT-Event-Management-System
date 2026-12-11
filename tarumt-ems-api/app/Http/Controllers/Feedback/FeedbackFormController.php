@@ -13,11 +13,14 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Feedback\StoreFeedbackFormRequest;
 use App\Http\Requests\Feedback\UpdateFeedbackFormRequest;
 use App\Models\Event;
+use App\Models\EventRegistration;
 use App\Models\FeedbackForm;
 use App\Models\FeedbackSubmission;
 use App\Services\Feedback\FeedbackAuthorizationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class FeedbackFormController extends Controller
 {
@@ -26,21 +29,44 @@ class FeedbackFormController extends Controller
     }
 
     /**
-     * List all events alongside their feedback form status, rating overview, and current user eligibility.
+     * List ONLY the events relevant to the authenticated user:
+     * - Admin: all events
+     * - Organizer: only events they organize
+     * - Member: only events where they are registered as a participant OR approved as event staff
      */
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
         $user?->loadMissing('role');
+        $roleName = strtolower((string) ($user?->role?->name ?? ''));
 
-        $events = Event::query()
+        $query = Event::query()
             ->with([
                 'category:id,name',
                 'organizer:id,university_id,full_name',
                 'feedbackForm.questions',
-            ])
-            ->orderByDesc('id')
-            ->get();
+            ]);
+
+        if ($roleName === 'organizer') {
+            $query->where('organizer_id', $user->id);
+        } elseif ($roleName !== 'admin') {
+            $registeredEventIds = EventRegistration::query()
+                ->where('user_id', $user->id)
+                ->where('status', 'registered')
+                ->pluck('event_id');
+
+            $staffEventIds = Schema::hasTable('event_staff')
+                ? DB::table('event_staff')
+                    ->where('user_id', $user->id)
+                    ->where('status', 'approved')
+                    ->pluck('event_id')
+                : collect();
+
+            $involvedIds = $registeredEventIds->merge($staffEventIds)->unique()->values();
+            $query->whereIn('id', $involvedIds);
+        }
+
+        $events = $query->orderByDesc('id')->get();
 
         $data = $events->map(function (Event $event) use ($user) {
             $form = $event->feedbackForm;
@@ -131,6 +157,13 @@ class FeedbackFormController extends Controller
 
         $user = $request->user();
         $user?->loadMissing('role');
+
+        if ($user && !$this->authService->isInvolvedInEvent($user, $form->event)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Forbidden: You are not registered as a participant or approved as staff for this event.',
+            ], 403);
+        }
 
         return response()->json([
             'status' => 'success',
