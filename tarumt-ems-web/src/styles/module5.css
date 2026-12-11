@@ -335,18 +335,89 @@
 .m5-page .question-list { display: flex; flex-direction: column; gap: 0.65rem; }
 .m5-page .question-item {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
+  flex-direction: column;
+  gap: 0.75rem;
   padding: 0.85rem 0.95rem;
   border: 1px solid var(--line, rgba(237, 232, 219, 0.1));
   border-radius: 8px;
   background: var(--surface-raised, #1c212b);
+  transition: border-color 0.15s;
+}
+
+.m5-page .question-item-editing {
+  border-color: var(--brand, #e3b341);
+  box-shadow: 0 0 0 2px rgba(227, 179, 65, 0.18);
+}
+
+.m5-page .question-item-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
 }
 
 .m5-page .question-main {
   flex: 1;
   min-width: 0;
+}
+
+.m5-page .question-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+}
+
+.m5-page .question-title-row .order-pill {
+  flex-shrink: 0;
+  margin-top: 0.12rem;
+}
+
+.m5-page .inline-edit-form {
+  border-top: 1px solid var(--line, rgba(237, 232, 219, 0.12));
+  padding-top: 0.85rem;
+}
+
+.m5-page .add-question-panel {
+  margin-top: 0.95rem;
+  padding: 1rem;
+  border: 1px solid var(--brand, #e3b341);
+  border-radius: 8px;
+  background: var(--surface-raised, #1c212b);
+}
+
+.m5-page .add-question-footer {
+  display: flex;
+  justify-content: center;
+  margin-top: 0.95rem;
+}
+
+.m5-page .btn-add-question {
+  min-width: 38px;
+  height: 36px;
+  font-size: 1.1rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.m5-page .btn-add-circle {
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  padding: 0;
+  font-size: 1.45rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--brand, #e3b341);
+  color: var(--brand-ink, #241c08);
+  border-color: var(--brand, #e3b341);
+}
+
+.m5-page .btn-add-circle:hover:not(:disabled) {
+  filter: brightness(1.08);
 }
 
 .m5-page .question-actions {
@@ -377,7 +448,7 @@
 }
 
 @media (max-width: 640px) {
-  .m5-page .question-item {
+  .m5-page .question-item-top {
     flex-direction: column;
     align-items: stretch;
   }

@@ -24,12 +24,21 @@ export default function FormBuilderPanel({ selectedItem, onRefresh }) {
   const [formDesc, setFormDesc] = useState('');
   const [closesAt, setClosesAt] = useState('');
 
-  const [qTargetType, setQTargetType] = useState('event');
-  const [qText, setQText] = useState('');
-  const [qType, setQType] = useState('rating');
-  const [qOptions, setQOptions] = useState('Excellent, Good, Average, Poor');
-  const [qRequired, setQRequired] = useState(true);
+  // Inline Edit state for an existing question
   const [editingQId, setEditingQId] = useState(null);
+  const [editTargetType, setEditTargetType] = useState('event');
+  const [editText, setEditText] = useState('');
+  const [editType, setEditType] = useState('rating');
+  const [editOptions, setEditOptions] = useState('');
+  const [editRequired, setEditRequired] = useState(true);
+
+  // Collapsible Add New Question state (toggled by + button)
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [newTargetType, setNewTargetType] = useState('event');
+  const [newText, setNewText] = useState('');
+  const [newType, setNewType] = useState('rating');
+  const [newOptions, setNewOptions] = useState('Excellent, Good, Average, Poor');
+  const [newRequired, setNewRequired] = useState(true);
 
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
@@ -37,6 +46,7 @@ export default function FormBuilderPanel({ selectedItem, onRefresh }) {
   useEffect(() => {
     setNotice(null);
     setEditingQId(null);
+    setShowAddForm(false);
     if (form) {
       setFormTitle(form.title || '');
       setFormDesc(form.description || '');
@@ -117,54 +127,87 @@ export default function FormBuilderPanel({ selectedItem, onRefresh }) {
     }
   };
 
-  const handleSaveQuestion = async (e) => {
+  const openInlineEdit = (q) => {
+    if (editingQId === q.id) {
+      setEditingQId(null);
+      return;
+    }
+    setShowAddForm(false);
+    setEditingQId(q.id);
+    setEditTargetType(q.target_type || 'event');
+    setEditText(q.question_text);
+    setEditType(q.question_type);
+    setEditRequired(Boolean(q.is_required));
+    setEditOptions(Array.isArray(q.options_json) ? q.options_json.join(', ') : 'Excellent, Good, Average, Poor');
+  };
+
+  const handleUpdateQuestion = async (e) => {
+    e.preventDefault();
+    if (!editingQId) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const payload = {
+        target_type: editTargetType,
+        question_text: editText,
+        question_type: editType,
+        is_required: editRequired,
+        options_json:
+          editType === 'multiple_choice'
+            ? editOptions
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean)
+            : null,
+      };
+      await feedbackApi.updateQuestion(editingQId, payload);
+      setNotice({ type: 'success', text: 'Question updated.' });
+      setEditingQId(null);
+      await onRefresh();
+    } catch (err) {
+      const errs = err.response?.data?.errors;
+      const firstErr = errs ? Object.values(errs).flat()[0] : null;
+      setNotice({ type: 'error', text: firstErr || err.response?.data?.message || 'Failed to update question.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAddQuestion = async (e) => {
     e.preventDefault();
     if (!form) return;
     setBusy(true);
     setNotice(null);
     try {
       const payload = {
-        target_type: qTargetType,
-        question_text: qText,
-        question_type: qType,
-        is_required: qRequired,
+        target_type: newTargetType,
+        question_text: newText,
+        question_type: newType,
+        is_required: newRequired,
         options_json:
-          qType === 'multiple_choice'
-            ? qOptions
+          newType === 'multiple_choice'
+            ? newOptions
                 .split(',')
                 .map((s) => s.trim())
                 .filter(Boolean)
             : null,
       };
-      if (editingQId) {
-        await feedbackApi.updateQuestion(editingQId, payload);
-        setNotice({ type: 'success', text: 'Question updated.' });
-      } else {
-        await feedbackApi.addQuestion(form.id, payload);
-        setNotice({ type: 'success', text: 'Question added to form.' });
-      }
-      setQTargetType('event');
-      setQText('');
-      setQType('rating');
-      setQRequired(true);
-      setEditingQId(null);
+      await feedbackApi.addQuestion(form.id, payload);
+      setNotice({ type: 'success', text: 'Question added to form.' });
+      setNewTargetType('event');
+      setNewText('');
+      setNewType('rating');
+      setNewOptions('Excellent, Good, Average, Poor');
+      setNewRequired(true);
+      setShowAddForm(false);
       await onRefresh();
     } catch (err) {
       const errs = err.response?.data?.errors;
       const firstErr = errs ? Object.values(errs).flat()[0] : null;
-      setNotice({ type: 'error', text: firstErr || err.response?.data?.message || 'Failed to save question.' });
+      setNotice({ type: 'error', text: firstErr || err.response?.data?.message || 'Failed to add question.' });
     } finally {
       setBusy(false);
     }
-  };
-
-  const handleEditQuestion = (q) => {
-    setEditingQId(q.id);
-    setQTargetType(q.target_type || 'event');
-    setQText(q.question_text);
-    setQType(q.question_type);
-    setQRequired(Boolean(q.is_required));
-    setQOptions(Array.isArray(q.options_json) ? q.options_json.join(', ') : '');
   };
 
   const handleDeleteQuestion = async (questionId) => {
@@ -172,6 +215,7 @@ export default function FormBuilderPanel({ selectedItem, onRefresh }) {
     setBusy(true);
     try {
       await feedbackApi.deleteQuestion(questionId);
+      if (editingQId === questionId) setEditingQId(null);
       setNotice({ type: 'success', text: 'Question removed.' });
       await onRefresh();
     } catch (err) {
@@ -200,6 +244,11 @@ export default function FormBuilderPanel({ selectedItem, onRefresh }) {
     }
   };
 
+  const toggleAddForm = () => {
+    setEditingQId(null);
+    setShowAddForm((prev) => !prev);
+  };
+
   return (
     <div className="stack">
       {notice && <div className={`alert alert-${notice.type}`}>{notice.text}</div>}
@@ -210,23 +259,30 @@ export default function FormBuilderPanel({ selectedItem, onRefresh }) {
             <h3>{form ? 'Feedback Form Settings' : 'Create Feedback Form'}</h3>
             <p className="muted">Event: {event.title}</p>
           </div>
-          {form && (() => {
-            const isExpired = Boolean(form.is_expired || (form.closes_at && new Date(form.closes_at).getTime() <= Date.now()));
-            const effectivelyOpen = Boolean(form.is_open) && !isExpired;
-            return (
-              <div className="row gap-sm">
-                <span className={`badge ${effectivelyOpen ? 'badge-success' : isExpired ? 'badge-warning' : 'badge-muted'}`}>
-                  {effectivelyOpen ? 'Open for Submissions' : isExpired ? 'Closed (Deadline Passed)' : 'Closed'}
-                </span>
-                <button type="button" className="btn btn-secondary" disabled={busy} onClick={handleToggleStatus}>
-                  {form.is_open ? 'Close Form' : 'Reopen Form'}
-                </button>
-                <button type="button" className="btn btn-danger-outline" disabled={busy} onClick={handleDeleteForm}>
-                  Delete Form
-                </button>
-              </div>
-            );
-          })()}
+          {form &&
+            (() => {
+              const isExpired = Boolean(
+                form.is_expired || (form.closes_at && new Date(form.closes_at).getTime() <= Date.now())
+              );
+              const effectivelyOpen = Boolean(form.is_open) && !isExpired;
+              return (
+                <div className="row gap-sm">
+                  <span
+                    className={`badge ${
+                      effectivelyOpen ? 'badge-success' : isExpired ? 'badge-warning' : 'badge-muted'
+                    }`}
+                  >
+                    {effectivelyOpen ? 'Open for Submissions' : isExpired ? 'Closed (Deadline Passed)' : 'Closed'}
+                  </span>
+                  <button type="button" className="btn btn-secondary" disabled={busy} onClick={handleToggleStatus}>
+                    {form.is_open ? 'Close Form' : 'Reopen Form'}
+                  </button>
+                  <button type="button" className="btn btn-danger-outline" disabled={busy} onClick={handleDeleteForm}>
+                    Delete Form
+                  </button>
+                </div>
+              );
+            })()}
         </div>
 
         <form onSubmit={handleSaveForm} className="form-grid">
@@ -244,7 +300,9 @@ export default function FormBuilderPanel({ selectedItem, onRefresh }) {
           <label className="field">
             <span>Closes At (Optional)</span>
             <input type="datetime-local" value={closesAt} onChange={(e) => setClosesAt(e.target.value)} />
-            <small className="muted">Automatic deadline — submissions lock after this date &amp; time (leave blank for no deadline).</small>
+            <small className="muted">
+              Automatic deadline — submissions lock after this date &amp; time (leave blank for no deadline).
+            </small>
           </label>
           <label className="field full-width">
             <span>Description</span>
@@ -265,140 +323,238 @@ export default function FormBuilderPanel({ selectedItem, onRefresh }) {
               <h3>Feedback Questions ({form.questions?.length || 0})</h3>
               <p className="muted">Add rating scales (1–5), multiple-choice, or open-ended text questions.</p>
             </div>
+            <button
+              type="button"
+              className={`btn btn-add-question ${showAddForm ? 'btn-secondary' : 'btn-primary'}`}
+              disabled={busy}
+              onClick={toggleAddForm}
+              title={showAddForm ? 'Close Add Question Form' : 'Add New Question'}
+            >
+              {showAddForm ? '× Close' : '+'}
+            </button>
           </div>
 
           <div className="question-list">
             {(form.questions || []).length === 0 && (
-              <p className="muted">No custom questions yet. Add your first question below.</p>
+              <p className="muted">No custom questions yet. Click the + button to add your first question.</p>
             )}
-            {(form.questions || []).map((q, idx) => (
-              <div key={q.id} className="question-item">
-                <div className="question-main">
-                  <div className="row gap-sm">
-                    <span className="order-pill">Q{idx + 1}</span>
-                    <strong>{q.question_text}</strong>
+            {(form.questions || []).map((q, idx) => {
+              const isEditing = editingQId === q.id;
+              return (
+                <div key={q.id} className={`question-item ${isEditing ? 'question-item-editing' : ''}`}>
+                  <div className="question-item-top">
+                    <div className="question-main">
+                      <div className="question-title-row">
+                        <span className="order-pill">Q{idx + 1}</span>
+                        <strong>{q.question_text}</strong>
+                      </div>
+                      <div className="row gap-sm mt-xs">
+                        <span
+                          className={`badge ${
+                            (q.target_type || 'event') === 'organizer' ? 'badge-role' : 'badge-success'
+                          }`}
+                        >
+                          {(q.target_type || 'event') === 'organizer'
+                            ? 'For Staff → Evaluate Organizer'
+                            : 'For Participants → Evaluate Event'}
+                        </span>
+                        <span className="badge badge-info">{q.question_type}</span>
+                        {q.is_required ? (
+                          <span className="badge badge-warning">Required</span>
+                        ) : (
+                          <span className="badge badge-muted">Optional</span>
+                        )}
+                        {q.question_type === 'multiple_choice' && Array.isArray(q.options_json) && (
+                          <span className="muted">Options: {q.options_json.join(' · ')}</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="question-actions">
+                      <button
+                        type="button"
+                        className="btn btn-sm q-btn-icon"
+                        disabled={busy || idx === 0}
+                        onClick={() => handleMoveQuestion(idx, -1)}
+                        title="Move Up"
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm q-btn-icon"
+                        disabled={busy || idx === form.questions.length - 1}
+                        onClick={() => handleMoveQuestion(idx, 1)}
+                        title="Move Down"
+                      >
+                        ↓
+                      </button>
+                      <button
+                        type="button"
+                        className={`btn btn-sm q-btn-text ${isEditing ? 'btn-primary' : ''}`}
+                        disabled={busy}
+                        onClick={() => openInlineEdit(q)}
+                      >
+                        {isEditing ? 'Close' : 'Edit'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-danger-outline q-btn-text"
+                        disabled={busy}
+                        onClick={() => handleDeleteQuestion(q.id)}
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </div>
-                  <div className="row gap-sm mt-xs">
-                    <span className={`badge ${(q.target_type || 'event') === 'organizer' ? 'badge-role' : 'badge-success'}`}>
-                      {(q.target_type || 'event') === 'organizer' ? 'For Staff → Evaluate Organizer' : 'For Participants → Evaluate Event'}
-                    </span>
-                    <span className="badge badge-info">{q.question_type}</span>
-                    {q.is_required ? (
-                      <span className="badge badge-warning">Required</span>
-                    ) : (
-                      <span className="badge badge-muted">Optional</span>
-                    )}
-                    {q.question_type === 'multiple_choice' && Array.isArray(q.options_json) && (
-                      <span className="muted">Options: {q.options_json.join(' · ')}</span>
-                    )}
-                  </div>
+
+                  {isEditing && (
+                    <form onSubmit={handleUpdateQuestion} className="inline-edit-form form-grid">
+                      <label className="field full-width">
+                        <span>Question Text *</span>
+                        <input
+                          type="text"
+                          required
+                          minLength={3}
+                          maxLength={500}
+                          value={editText}
+                          onChange={(e) => setEditText(e.target.value)}
+                        />
+                      </label>
+                      <label className="field">
+                        <span>Target Audience / Evaluation Type</span>
+                        <select value={editTargetType} onChange={(e) => setEditTargetType(e.target.value)}>
+                          <option value="event">Event Feedback (for Participants / Students)</option>
+                          <option value="organizer">Organizer Evaluation (for Staff)</option>
+                        </select>
+                      </label>
+                      <label className="field">
+                        <span>Question Type</span>
+                        <select value={editType} onChange={(e) => setEditType(e.target.value)}>
+                          <option value="rating">Rating (1–5 Stars)</option>
+                          <option value="multiple_choice">Multiple Choice</option>
+                          <option value="text">Open-Ended Text</option>
+                        </select>
+                      </label>
+                      {editType === 'multiple_choice' && (
+                        <label className="field full-width">
+                          <span>Options (comma-separated, at least 2) *</span>
+                          <input
+                            type="text"
+                            required
+                            value={editOptions}
+                            onChange={(e) => setEditOptions(e.target.value)}
+                            placeholder="Option A, Option B, Option C"
+                          />
+                        </label>
+                      )}
+                      <label className="field checkbox-field full-width">
+                        <input
+                          type="checkbox"
+                          checked={editRequired}
+                          onChange={(e) => setEditRequired(e.target.checked)}
+                        />
+                        <span>Required Question</span>
+                      </label>
+                      <div className="full-width row gap-sm">
+                        <button type="submit" className="btn btn-primary" disabled={busy}>
+                          Save Question
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          disabled={busy}
+                          onClick={() => setEditingQId(null)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  )}
                 </div>
-                <div className="question-actions">
-                  <button
-                    type="button"
-                    className="btn btn-sm q-btn-icon"
-                    disabled={busy || idx === 0}
-                    onClick={() => handleMoveQuestion(idx, -1)}
-                    title="Move Up"
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm q-btn-icon"
-                    disabled={busy || idx === form.questions.length - 1}
-                    onClick={() => handleMoveQuestion(idx, 1)}
-                    title="Move Down"
-                  >
-                    ↓
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm q-btn-text"
-                    disabled={busy}
-                    onClick={() => handleEditQuestion(q)}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-danger-outline q-btn-text"
-                    disabled={busy}
-                    onClick={() => handleDeleteQuestion(q.id)}
-                  >
-                    Delete
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
-          <hr className="divider" />
-
-          <form onSubmit={handleSaveQuestion} className="form-grid">
-            <h4 className="full-width">{editingQId ? 'Edit Question' : 'Add New Question'}</h4>
-            <label className="field full-width">
-              <span>Question Text *</span>
-              <input
-                type="text"
-                required
-                minLength={3}
-                maxLength={500}
-                placeholder="e.g., How satisfied were you with the event venue?"
-                value={qText}
-                onChange={(e) => setQText(e.target.value)}
-              />
-            </label>
-            <label className="field">
-              <span>Target Audience / Evaluation Type</span>
-              <select value={qTargetType} onChange={(e) => setQTargetType(e.target.value)}>
-                <option value="event">Event Feedback (for Participants / Students)</option>
-                <option value="organizer">Organizer Evaluation (for Staff)</option>
-              </select>
-            </label>
-            <label className="field">
-              <span>Question Type</span>
-              <select value={qType} onChange={(e) => setQType(e.target.value)}>
-                <option value="rating">Rating (1–5 Stars)</option>
-                <option value="multiple_choice">Multiple Choice</option>
-                <option value="text">Open-Ended Text</option>
-              </select>
-            </label>
-            <label className="field checkbox-field">
-              <input type="checkbox" checked={qRequired} onChange={(e) => setQRequired(e.target.checked)} />
-              <span>Required Question</span>
-            </label>
-            {qType === 'multiple_choice' && (
+          {showAddForm ? (
+            <form onSubmit={handleAddQuestion} className="add-question-panel form-grid">
+              <h4 className="full-width">Add New Question</h4>
               <label className="field full-width">
-                <span>Options (comma-separated, at least 2) *</span>
+                <span>Question Text *</span>
                 <input
                   type="text"
                   required
-                  value={qOptions}
-                  onChange={(e) => setQOptions(e.target.value)}
-                  placeholder="Option A, Option B, Option C"
+                  minLength={3}
+                  maxLength={500}
+                  placeholder="e.g., How satisfied were you with the event venue?"
+                  value={newText}
+                  onChange={(e) => setNewText(e.target.value)}
+                  autoFocus
                 />
               </label>
-            )}
-            <div className="full-width row gap-sm">
-              <button type="submit" className="btn btn-primary" disabled={busy}>
-                {editingQId ? 'Update Question' : 'Add Question'}
-              </button>
-              {editingQId && (
+              <label className="field">
+                <span>Target Audience / Evaluation Type</span>
+                <select value={newTargetType} onChange={(e) => setNewTargetType(e.target.value)}>
+                  <option value="event">Event Feedback (for Participants / Students)</option>
+                  <option value="organizer">Organizer Evaluation (for Staff)</option>
+                </select>
+              </label>
+              <label className="field">
+                <span>Question Type</span>
+                <select value={newType} onChange={(e) => setNewType(e.target.value)}>
+                  <option value="rating">Rating (1–5 Stars)</option>
+                  <option value="multiple_choice">Multiple Choice</option>
+                  <option value="text">Open-Ended Text</option>
+                </select>
+              </label>
+              {newType === 'multiple_choice' && (
+                <label className="field full-width">
+                  <span>Options (comma-separated, at least 2) *</span>
+                  <input
+                    type="text"
+                    required
+                    value={newOptions}
+                    onChange={(e) => setNewOptions(e.target.value)}
+                    placeholder="Option A, Option B, Option C"
+                  />
+                </label>
+              )}
+              <label className="field checkbox-field full-width">
+                <input
+                  type="checkbox"
+                  checked={newRequired}
+                  onChange={(e) => setNewRequired(e.target.checked)}
+                />
+                <span>Required Question</span>
+              </label>
+              <div className="full-width row gap-sm">
+                <button type="submit" className="btn btn-primary" disabled={busy}>
+                  Add Question
+                </button>
                 <button
                   type="button"
                   className="btn btn-secondary"
-                  onClick={() => {
-                    setEditingQId(null);
-                    setQText('');
-                    setQType('rating');
-                  }}
+                  disabled={busy}
+                  onClick={() => setShowAddForm(false)}
                 >
-                  Cancel Edit
+                  Cancel
                 </button>
-              )}
+              </div>
+            </form>
+          ) : (
+            <div className="add-question-footer">
+              <button
+                type="button"
+                className="btn btn-add-circle"
+                disabled={busy}
+                onClick={toggleAddForm}
+                title="Add New Question"
+                aria-label="Add New Question"
+              >
+                +
+              </button>
             </div>
-          </form>
+          )}
         </div>
       )}
     </div>
