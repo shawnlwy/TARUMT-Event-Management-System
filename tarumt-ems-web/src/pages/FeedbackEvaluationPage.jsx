@@ -69,6 +69,7 @@ export default function FeedbackEvaluationPage() {
   const isManager = roleName === 'organizer' || roleName === 'admin';
 
   const [items, setItems] = useState([]);
+  const [statusFilter, setStatusFilter] = useState('all');
   const [selectedEventId, setSelectedEventId] = useState(routeEventId ? Number(routeEventId) : null);
   const [activeTab, setActiveTab] = useState(isManager ? 'analytics' : 'submit');
   const [loadingEvents, setLoadingEvents] = useState(false);
@@ -107,7 +108,34 @@ export default function FeedbackEvaluationPage() {
     }
   }, [user?.id, routeEventId]);
 
-  const selectedItem = items.find((i) => i.event.id === selectedEventId) || items[0] || null;
+  const statusOptions = (() => {
+    const counts = new Map();
+    for (const item of items) {
+      const st = (item.event?.status || 'unknown').toLowerCase();
+      counts.set(st, (counts.get(st) || 0) + 1);
+    }
+    const preferredOrder = ['completed', 'published', 'approved', 'pending_approval', 'revision_requested', 'draft', 'cancelled'];
+    const ordered = [
+      ...preferredOrder.filter((s) => counts.has(s)),
+      ...[...counts.keys()].filter((s) => !preferredOrder.includes(s)),
+    ];
+    return [
+      { value: 'all', label: 'All', count: items.length },
+      ...ordered.map((s) => ({
+        value: s,
+        label: s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+        count: counts.get(s),
+      })),
+    ];
+  })();
+
+  const filteredItems =
+    statusFilter === 'all'
+      ? items
+      : items.filter((item) => (item.event?.status || '').toLowerCase() === statusFilter);
+
+  const selectedItem =
+    filteredItems.find((i) => i.event.id === selectedEventId) || filteredItems[0] || null;
   const routeEventNotInvolved =
     !loadingEvents && routeEventId && !items.some((i) => i.event.id === Number(routeEventId));
 
@@ -155,15 +183,45 @@ export default function FeedbackEvaluationPage() {
           <aside className="m5-sidebar no-print">
             <div className="m5-sidebar-header">
               <h3 className="m5-subheading">
-                {isManager ? `My Events (${items.length})` : `My Involved Events (${items.length})`}
+                {isManager
+                  ? `My Events (${filteredItems.length})`
+                  : `My Involved Events (${filteredItems.length})`}
               </h3>
               <button type="button" className="m5-btn m5-btn-sm" onClick={loadForms} disabled={loadingEvents}>
                 {loadingEvents ? '…' : '↻'}
               </button>
             </div>
 
-            <div className="m5-event-groups">
-              {groupEventsByYearMonth(items).map((group) => (
+            {statusOptions.length > 2 && (
+              <div className="m5-status-filters" role="group" aria-label="Filter events by status">
+                {statusOptions.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    className={`m5-filter-pill ${statusFilter === opt.value ? 'm5-filter-pill-active' : ''}`}
+                    onClick={() => setStatusFilter(opt.value)}
+                  >
+                    <span>{opt.label}</span>
+                    <span className="m5-filter-count">{opt.count}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {filteredItems.length === 0 ? (
+              <div className="card">
+                <p className="muted">No events match this status filter.</p>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-secondary mt-xs"
+                  onClick={() => setStatusFilter('all')}
+                >
+                  Show All Events
+                </button>
+              </div>
+            ) : (
+              <div className="m5-event-groups">
+                {groupEventsByYearMonth(filteredItems).map((group) => (
                 <div key={group.key} className="m5-month-group">
                   <div className="m5-month-header">
                     <span>{group.label}</span>
@@ -267,7 +325,8 @@ export default function FeedbackEvaluationPage() {
                   </div>
                 </div>
               ))}
-            </div>
+              </div>
+            )}
           </aside>
 
           <section className="m5-main">
