@@ -1,7 +1,8 @@
 /**
  * Author: [Your Full Name]
  * Module: Module 5 - Event Feedback & Evaluation Module
- * Description: System-wide Admin Chart Analytics Dashboard comparing all Events and all Organizers.
+ * Description: System-wide Admin Home Chart Analytics Dashboard comparing Top 3 Events & Organizers
+ *              (with Show More toggles) and separated Low Ratings (<= 2 stars) for Events vs. Organizers.
  */
 
 import { useEffect, useState } from 'react';
@@ -81,6 +82,11 @@ export default function AdminAnalyticsDashboard({ compactHeader = false }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  const [showAllOrganizers, setShowAllOrganizers] = useState(false);
+  const [showAllEvents, setShowAllEvents] = useState(false);
+  const [showAllLowEvents, setShowAllLowEvents] = useState(false);
+  const [showAllLowOrganizers, setShowAllLowOrganizers] = useState(false);
+
   const loadOverview = async () => {
     setLoading(true);
     setError(null);
@@ -116,31 +122,44 @@ export default function AdminAnalyticsDashboard({ compactHeader = false }) {
 
   if (!data) return null;
 
-  const { totals, status_breakdown, event_rating_distribution, organizer_rating_distribution, event_performance, organizer_performance } = data;
+  const {
+    totals,
+    status_breakdown,
+    event_rating_distribution,
+    organizer_rating_distribution,
+    event_performance,
+    organizer_performance,
+    low_event_rating_list = [],
+    low_organizer_rating_list = [],
+  } = data;
 
-  const top3Organizers = [...organizer_performance]
-    .sort((a, b) =>
-      (b.staff_organizer_avg - a.staff_organizer_avg) ||
-      (b.participant_event_avg - a.participant_event_avg) ||
-      (b.staff_evaluation_count - a.staff_evaluation_count)
-    )
-    .slice(0, 3);
+  const rankedOrganizers = [...organizer_performance].sort(
+    (a, b) =>
+      b.staff_organizer_avg - a.staff_organizer_avg ||
+      b.participant_event_avg - a.participant_event_avg ||
+      b.staff_evaluation_count - a.staff_evaluation_count
+  );
+  const visibleOrganizers = showAllOrganizers ? rankedOrganizers : rankedOrganizers.slice(0, 3);
 
-  const top3Events = [...event_performance]
+  const rankedEvents = [...event_performance]
     .filter((e) => e.total_responses > 0 || e.status === 'completed')
-    .sort((a, b) =>
-      (b.event_avg_rating - a.event_avg_rating) ||
-      (b.organizer_avg_rating - a.organizer_avg_rating) ||
-      (b.total_responses - a.total_responses)
-    )
-    .slice(0, 3);
+    .sort(
+      (a, b) =>
+        b.event_avg_rating - a.event_avg_rating ||
+        b.organizer_avg_rating - a.organizer_avg_rating ||
+        b.total_responses - a.total_responses
+    );
+  const visibleEvents = showAllEvents ? rankedEvents : rankedEvents.slice(0, 3);
+
+  const visibleLowEvents = showAllLowEvents ? low_event_rating_list : low_event_rating_list.slice(0, 3);
+  const visibleLowOrganizers = showAllLowOrganizers ? low_organizer_rating_list : low_organizer_rating_list.slice(0, 3);
 
   return (
     <section className="m5-page m5-admin-overview">
       <div className="card-header mb-3">
         <div>
           <h3 className={compactHeader ? 'm5-subheading' : 'm5-heading'}>
-            Admin Analytics — Events &amp; Organizers Overview
+            Admin Home — Events &amp; Organizers Analytics
           </h3>
           <p className="m5-muted">
             Live performance charts across all {totals.total_events} university events and {totals.total_organizers}{' '}
@@ -152,25 +171,13 @@ export default function AdminAnalyticsDashboard({ compactHeader = false }) {
             {loading ? 'Refreshing…' : '↻ Refresh Charts'}
           </button>
           <Link to="/feedback" className="btn btn-primary btn-sm">
-            Open Full Feedback &amp; Evaluation →
+            Open Feedback &amp; Evaluation →
           </Link>
         </div>
       </div>
 
-      {/* KPI Cards */}
+      {/* KPI Cards (Events & Organizers + Separated Low Ratings for Event vs Organizer) */}
       <div className="kpi-grid mb-3">
-        <div className="kpi-card">
-          <span className="kpi-label">Overall Event Rating</span>
-          <div className="kpi-value">{totals.overall_event_avg} / 5</div>
-          <StarRating value={totals.overall_event_avg} readOnly size="sm" />
-          <small className="muted">{totals.total_event_feedbacks} participant feedback(s)</small>
-        </div>
-        <div className="kpi-card">
-          <span className="kpi-label">Overall Organizer Rating</span>
-          <div className="kpi-value">{totals.overall_organizer_avg} / 5</div>
-          <StarRating value={totals.overall_organizer_avg} readOnly size="sm" />
-          <small className="muted">{totals.total_organizer_evaluations} staff evaluation(s)</small>
-        </div>
         <div className="kpi-card">
           <span className="kpi-label">Events &amp; Organizers</span>
           <div className="kpi-value">{totals.total_events}</div>
@@ -180,19 +187,24 @@ export default function AdminAnalyticsDashboard({ compactHeader = false }) {
           </small>
         </div>
         <div className="kpi-card">
-          <span className="kpi-label">Low Ratings (≤ 2★)</span>
-          <div className="kpi-value">{totals.total_low_ratings}</div>
-          <small className="muted">Flagged across all evaluated events</small>
+          <span className="kpi-label">Low Ratings — Event (≤ 2★)</span>
+          <div className="kpi-value">{totals.low_event_ratings ?? low_event_rating_list.length}</div>
+          <small className="muted">From participant Event Feedback ({totals.total_event_feedbacks} total)</small>
+        </div>
+        <div className="kpi-card">
+          <span className="kpi-label">Low Ratings — Organizer (≤ 2★)</span>
+          <div className="kpi-value">{totals.low_organizer_ratings ?? low_organizer_rating_list.length}</div>
+          <small className="muted">From staff Organizer Evaluations ({totals.total_organizer_evaluations} total)</small>
         </div>
       </div>
 
-      {/* Row 1: Organizer Performance Chart + Event Performance Chart */}
+      {/* Row 1: Top 3 Organizer Performance Chart + Top 3 Event Rating Comparison Chart (with Show More) */}
       <div className="two-col mb-3">
         <div className="card">
           <div className="card-header">
             <div>
-              <h3>Top 3 Organizers Performance Chart</h3>
-              <p className="muted">Top 3 organizers ranked by Staff Organizer Rating &amp; Participant Event Rating</p>
+              <h3>{showAllOrganizers ? 'All Organizers Performance Chart' : 'Top 3 Organizers Performance Chart'}</h3>
+              <p className="muted">Ranked by Staff Organizer Rating &amp; Participant Event Rating</p>
             </div>
           </div>
 
@@ -206,7 +218,7 @@ export default function AdminAnalyticsDashboard({ compactHeader = false }) {
           </div>
 
           <div className="stack-sm">
-            {top3Organizers.map((org, idx) => (
+            {visibleOrganizers.map((org, idx) => (
               <div key={org.organizer_id} className="m5-perf-row">
                 <div className="row-between">
                   <div className="row gap-xs">
@@ -252,13 +264,25 @@ export default function AdminAnalyticsDashboard({ compactHeader = false }) {
               </div>
             ))}
           </div>
+
+          {rankedOrganizers.length > 3 && (
+            <div className="mt-sm">
+              <button
+                type="button"
+                className="btn btn-sm btn-secondary"
+                onClick={() => setShowAllOrganizers((v) => !v)}
+              >
+                {showAllOrganizers ? 'Show Top 3 Only' : `Show More (${rankedOrganizers.length - 3} more)`}
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="card">
           <div className="card-header">
             <div>
-              <h3>Top 3 Events Rating Comparison Chart</h3>
-              <p className="muted">Top 3 rated events — click any event to open its full Feedback &amp; Evaluation report</p>
+              <h3>{showAllEvents ? 'All Events Rating Comparison Chart' : 'Top 3 Events Rating Comparison Chart'}</h3>
+              <p className="muted">Click any event to open its full Feedback &amp; Evaluation report</p>
             </div>
           </div>
 
@@ -272,7 +296,7 @@ export default function AdminAnalyticsDashboard({ compactHeader = false }) {
           </div>
 
           <div className="stack-sm">
-            {top3Events.map((ev, idx) => (
+            {visibleEvents.map((ev, idx) => (
               <Link key={ev.event_id} to={`/events/${ev.event_id}/feedback`} className="m5-perf-row m5-perf-link">
                 <div className="row-between">
                   <div className="row gap-xs">
@@ -313,10 +337,115 @@ export default function AdminAnalyticsDashboard({ compactHeader = false }) {
               </Link>
             ))}
           </div>
+
+          {rankedEvents.length > 3 && (
+            <div className="mt-sm">
+              <button
+                type="button"
+                className="btn btn-sm btn-secondary"
+                onClick={() => setShowAllEvents((v) => !v)}
+              >
+                {showAllEvents ? 'Show Top 3 Only' : `Show More (${rankedEvents.length - 3} more)`}
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Row 2: Event Status Donut Chart + 1-5 Star Distribution Comparison */}
+      {/* Row 2: Separated Low Ratings (<= 2 stars) for Events vs Organizers (Top 3 + Show More) */}
+      <div className="two-col mb-3">
+        <div className="card">
+          <div className="card-header">
+            <div>
+              <h3>Low Ratings — Events (≤ 2★)</h3>
+              <p className="muted">Flagged participant Event Feedback needing attention</p>
+            </div>
+            <span className="badge badge-warning">{low_event_rating_list.length} flagged</span>
+          </div>
+
+          {visibleLowEvents.length === 0 ? (
+            <p className="muted">No low-rated event feedback recorded.</p>
+          ) : (
+            <div className="stack-xs">
+              {visibleLowEvents.map((item) => (
+                <Link
+                  key={item.submission_id}
+                  to={`/events/${item.event_id}/feedback`}
+                  className="alert-item m5-perf-link"
+                >
+                  <div className="row-between">
+                    <strong>{item.event_title}</strong>
+                    <StarRating value={item.overall_rating} readOnly size="sm" />
+                  </div>
+                  <div className="muted mt-xs">
+                    By {item.member_name} · Organizer: {item.organizer_name}
+                  </div>
+                  {item.comments && <p className="mt-xs">&ldquo;{item.comments}&rdquo;</p>}
+                </Link>
+              ))}
+            </div>
+          )}
+
+          {low_event_rating_list.length > 3 && (
+            <div className="mt-sm">
+              <button
+                type="button"
+                className="btn btn-sm btn-secondary"
+                onClick={() => setShowAllLowEvents((v) => !v)}
+              >
+                {showAllLowEvents ? 'Show Top 3 Only' : `Show More (${low_event_rating_list.length - 3} more)`}
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="card">
+          <div className="card-header">
+            <div>
+              <h3>Low Ratings — Organizers (≤ 2★)</h3>
+              <p className="muted">Flagged staff Organizer Evaluations needing review</p>
+            </div>
+            <span className="badge badge-warning">{low_organizer_rating_list.length} flagged</span>
+          </div>
+
+          {visibleLowOrganizers.length === 0 ? (
+            <p className="muted">No low-rated organizer evaluations recorded.</p>
+          ) : (
+            <div className="stack-xs">
+              {visibleLowOrganizers.map((item) => (
+                <Link
+                  key={item.submission_id}
+                  to={`/events/${item.event_id}/feedback`}
+                  className="alert-item m5-perf-link"
+                >
+                  <div className="row-between">
+                    <strong>{item.organizer_name}</strong>
+                    <StarRating value={item.overall_rating} readOnly size="sm" />
+                  </div>
+                  <div className="muted mt-xs">
+                    Event: {item.event_title} · Evaluated by {item.member_name}
+                  </div>
+                  {item.comments && <p className="mt-xs">&ldquo;{item.comments}&rdquo;</p>}
+                </Link>
+              ))}
+            </div>
+          )}
+
+          {low_organizer_rating_list.length > 3 && (
+            <div className="mt-sm">
+              <button
+                type="button"
+                className="btn btn-sm btn-secondary"
+                onClick={() => setShowAllLowOrganizers((v) => !v)}
+              >
+                {showAllLowOrganizers ? 'Show Top 3 Only' : `Show More (${low_organizer_rating_list.length - 3} more)`}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Row 3: Event Status Donut Chart + 1-5 Star Distribution Comparison */}
       <div className="two-col">
         <div className="card">
           <h3>Event Status Distribution</h3>

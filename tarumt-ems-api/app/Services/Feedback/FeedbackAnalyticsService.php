@@ -310,7 +310,8 @@ class FeedbackAnalyticsService
             ->get();
 
         $allSubmissions = FeedbackSubmission::query()
-            ->with(['form:id,event_id'])
+            ->with(['form:id,event_id', 'form.event:id,title,organizer_id', 'form.event.organizer:id,full_name', 'user:id,full_name,university_id'])
+            ->orderByDesc('submitted_at')
             ->get();
 
         $eventSubs = $allSubmissions->where('evaluation_type', 'event');
@@ -379,6 +380,21 @@ class FeedbackAnalyticsService
             ];
         })->sortByDesc(fn ($row) => [$row['staff_organizer_avg'], $row['participant_event_avg']])->values();
 
+        $lowEventSubs = $eventSubs->where('overall_rating', '<=', 2)->values();
+        $lowOrganizerSubs = $organizerSubs->where('overall_rating', '<=', 2)->values();
+
+        $mapLowSub = fn ($s) => [
+            'submission_id' => $s->id,
+            'event_id' => $s->form?->event_id,
+            'event_title' => $s->form?->event?->title ?? 'Unknown Event',
+            'organizer_name' => $s->form?->event?->organizer?->full_name ?? 'Unknown Organizer',
+            'member_name' => $s->user?->full_name ?? 'Member',
+            'university_id' => $s->user?->university_id,
+            'overall_rating' => (int) $s->overall_rating,
+            'comments' => $s->comments,
+            'submitted_at' => $s->submitted_at?->toIso8601String(),
+        ];
+
         return [
             'totals' => [
                 'total_events' => $events->count(),
@@ -389,8 +405,12 @@ class FeedbackAnalyticsService
                 'overall_event_avg' => $eventSummary['average_rating'],
                 'total_organizer_evaluations' => $organizerSummary['total_responses'],
                 'overall_organizer_avg' => $organizerSummary['average_rating'],
-                'total_low_ratings' => $allSubmissions->where('overall_rating', '<=', 2)->count(),
+                'total_low_ratings' => $lowEventSubs->count() + $lowOrganizerSubs->count(),
+                'low_event_ratings' => $lowEventSubs->count(),
+                'low_organizer_ratings' => $lowOrganizerSubs->count(),
             ],
+            'low_event_rating_list' => $lowEventSubs->map($mapLowSub)->all(),
+            'low_organizer_rating_list' => $lowOrganizerSubs->map($mapLowSub)->all(),
             'status_breakdown' => $statusCounts,
             'event_rating_distribution' => $eventSummary['rating_distribution'],
             'organizer_rating_distribution' => $organizerSummary['rating_distribution'],
