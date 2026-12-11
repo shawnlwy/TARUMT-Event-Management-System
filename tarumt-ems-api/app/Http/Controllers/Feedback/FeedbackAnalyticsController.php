@@ -46,7 +46,8 @@ class FeedbackAnalyticsController extends Controller
             ], 403);
         }
 
-        $analytics = $this->analyticsService->buildFormAnalytics($form);
+        $isAdmin = $this->authService->isAdmin($user);
+        $analytics = $this->analyticsService->buildFormAnalytics($form, $isAdmin);
 
         return response()->json([
             'status' => 'success',
@@ -72,7 +73,8 @@ class FeedbackAnalyticsController extends Controller
             ], 403);
         }
 
-        $csv = $this->analyticsService->buildEvaluationCsv($form);
+        $isAdmin = $this->authService->isAdmin($user);
+        $csv = $this->analyticsService->buildEvaluationCsv($form, $isAdmin);
         $filename = "tarumt_ems_evaluation_report_event_{$form->event_id}.csv";
 
         return response($csv, 200, [

@@ -2,7 +2,9 @@
  * Author: [Your Full Name]
  * Module: Module 5 - Event Feedback & Evaluation Module
  * Functions: 5. Response Management, 6. Feedback Analysis, 7. Statistics & Visualization, 8. Evaluation Report
- * Description: Organizer & Admin dashboard showing separate Participant Event Feedback and Staff Organizer Evaluation metrics.
+ * Visibility:
+ *   - Organizer: views Event Feedback (Participant) analytics, observer telemetry, responses, and reports ONLY.
+ *   - Admin: views BOTH Event Feedback (Participant) AND Staff Organizer Evaluation analytics, observer telemetry, and reports.
  */
 
 import { useEffect, useState } from 'react';
@@ -30,18 +32,22 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
     setLoading(true);
     setError(null);
     try {
-      const [analyticsRes, responsesRes, wsRes] = await Promise.all([
+      const [analyticsRes, responsesRes] = await Promise.all([
         feedbackApi.getAnalytics(form.id),
         feedbackApi.listResponses(form.id, {
-          ...(evalTypeFilter ? { evaluation_type: evalTypeFilter } : {}),
+          ...(isAdmin && evalTypeFilter ? { evaluation_type: evalTypeFilter } : {}),
           ...(ratingFilter ? { rating: ratingFilter } : {}),
           ...(searchTerm ? { search: searchTerm } : {}),
         }),
-        feedbackApi.getEventRatingWebService(event.id),
       ]);
       setAnalytics(analyticsRes.data.data);
       setResponses(responsesRes.data.data || []);
-      setWsPreview(wsRes.data);
+
+      // Load inter-module web service preview non-blockingly
+      feedbackApi
+        .getEventRatingWebService(event.id)
+        .then((wsRes) => setWsPreview(wsRes.data))
+        .catch(() => setWsPreview(null));
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load analytics.');
     } finally {
@@ -54,7 +60,7 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
     setResponses([]);
     setWsPreview(null);
     loadData();
-  }, [form?.id, canManage, ratingFilter, evalTypeFilter]);
+  }, [form?.id, canManage, ratingFilter, evalTypeFilter, isAdmin]);
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -97,8 +103,8 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
   if (!canManage) {
     return (
       <div className="card alert-warning">
-        <strong>Organizer / Admin Access Only (RBAC):</strong> Only the event organizer or an administrator can review
-        detailed event feedback, staff organizer evaluations, and evaluation reports.
+        <strong>Organizer / Admin Access Only (RBAC):</strong> Only the event organizer or an administrator can view
+        analytics, observer telemetry, and evaluation reports.
       </div>
     );
   }
@@ -106,13 +112,21 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
   if (!form) {
     return (
       <div className="card">
-        Create a feedback form for <strong>{event.title}</strong> first to collect evaluation analytics.
+        <h3>No Feedback Form Created Yet</h3>
+        <p className="muted mt-xs">
+          <strong>{event.title}</strong> does not have a feedback form yet. Switch to the{' '}
+          <strong>Manage Form &amp; Questions</strong> tab above to create one, or select an event that says{' '}
+          <strong>Form Open</strong> (such as <em>TAR UMT Full-Stack Web Security Workshop 2026</em>).
+        </p>
       </div>
     );
   }
 
+  const canViewOrganizerEval = Boolean(analytics?.can_view_organizer_evaluation && analytics?.organizer_evaluation);
   const eventQuestions = (analytics?.question_breakdown || []).filter((q) => (q.target_type || 'event') === 'event');
-  const organizerQuestions = (analytics?.question_breakdown || []).filter((q) => q.target_type === 'organizer');
+  const organizerQuestions = canViewOrganizerEval
+    ? (analytics?.question_breakdown || []).filter((q) => q.target_type === 'organizer')
+    : [];
 
   const renderQuestionList = (list) => (
     <div className="stack">
@@ -178,9 +192,14 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
       <div className="card no-print">
         <div className="card-header">
           <div>
-            <h3>Organizer Review: Event &amp; Organizer Evaluation Report</h3>
+            <h3>
+              {canViewOrganizerEval
+                ? 'Admin Review: Event Feedback & Organizer Evaluation Report'
+                : 'Organizer Review: Event Feedback Analytics & Report'}
+            </h3>
             <p className="muted">
               {event.title} ({event.status}) · Organizer: {event.organizer_name}
+              {!canViewOrganizerEval && ' · Showing Participant Event Feedback only (Staff Organizer Evaluations are Admin-only)'}
             </p>
           </div>
           <div className="row gap-sm">
@@ -202,7 +221,7 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
       ) : (
         analytics && (
           <>
-            {/* Split KPI Summary Cards */}
+            {/* KPI Summary Cards */}
             <div className="kpi-grid">
               <div className="kpi-card">
                 <span className="kpi-label">Event Rating (Participants)</span>
@@ -213,15 +232,19 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
                   <strong>{analytics.event_feedback.satisfaction_band}</strong>
                 </small>
               </div>
-              <div className="kpi-card">
-                <span className="kpi-label">Organizer Rating (Staff)</span>
-                <div className="kpi-value">{analytics.organizer_evaluation.average_rating} / 5</div>
-                <StarRating value={analytics.organizer_evaluation.average_rating} readOnly size="sm" />
-                <small className="muted">
-                  {analytics.organizer_evaluation.total_responses} staff evaluations ·{' '}
-                  <strong>{analytics.organizer_evaluation.satisfaction_band}</strong>
-                </small>
-              </div>
+
+              {canViewOrganizerEval && (
+                <div className="kpi-card">
+                  <span className="kpi-label">Organizer Rating (Staff)</span>
+                  <div className="kpi-value">{analytics.organizer_evaluation.average_rating} / 5</div>
+                  <StarRating value={analytics.organizer_evaluation.average_rating} readOnly size="sm" />
+                  <small className="muted">
+                    {analytics.organizer_evaluation.total_responses} staff evaluations ·{' '}
+                    <strong>{analytics.organizer_evaluation.satisfaction_band}</strong>
+                  </small>
+                </div>
+              )}
+
               <div className="kpi-card">
                 <span className="kpi-label">Participant Response Rate</span>
                 <div className="kpi-value">{analytics.summary.response_rate_percent}%</div>
@@ -230,6 +253,7 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
                   {analytics.summary.registered_participants} registered)
                 </small>
               </div>
+
               <div className="kpi-card">
                 <span className="kpi-label">Low-Rating Alerts (≤ 2★)</span>
                 <div className="kpi-value">{analytics.summary.low_rating_count}</div>
@@ -237,8 +261,8 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
               </div>
             </div>
 
-            {/* Split Star Distribution Charts */}
-            <div className="two-col">
+            {/* Star Distribution Charts */}
+            <div className={canViewOrganizerEval ? 'two-col' : ''}>
               <div className="card">
                 <h3>Participant Event Rating Distribution</h3>
                 <div className="chart-bars mt-sm">
@@ -259,39 +283,45 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
                 </div>
               </div>
 
-              <div className="card">
-                <h3>Staff Organizer Rating Distribution</h3>
-                <div className="chart-bars mt-sm">
-                  {analytics.organizer_evaluation.rating_distribution.map((row) => (
-                    <div key={row.rating} className="bar-row">
-                      <span className="bar-label">{row.rating} ★</span>
-                      <div className="bar-track">
-                        <div
-                          className={`bar-fill ${row.rating <= 2 ? 'bar-warn' : ''}`}
-                          style={{ width: `${row.percentage}%` }}
-                        />
+              {canViewOrganizerEval && (
+                <div className="card">
+                  <h3>Staff Organizer Rating Distribution (Admin Only)</h3>
+                  <div className="chart-bars mt-sm">
+                    {analytics.organizer_evaluation.rating_distribution.map((row) => (
+                      <div key={row.rating} className="bar-row">
+                        <span className="bar-label">{row.rating} ★</span>
+                        <div className="bar-track">
+                          <div
+                            className={`bar-fill ${row.rating <= 2 ? 'bar-warn' : ''}`}
+                            style={{ width: `${row.percentage}%` }}
+                          />
+                        </div>
+                        <span className="bar-meta">
+                          {row.count} ({row.percentage}%)
+                        </span>
                       </div>
-                      <span className="bar-meta">
-                        {row.count} ({row.percentage}%)
-                      </span>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
-            {/* Per-Question Analytics split by Audience */}
+            {/* Per-Question Analytics */}
             <div className="card">
               <h3>Participant Event Feedback Questions ({eventQuestions.length})</h3>
               <p className="muted mb-xs">Evaluates event content, speakers, and participant experience.</p>
               {renderQuestionList(eventQuestions)}
             </div>
 
-            <div className="card">
-              <h3>Staff Organizer Evaluation Questions ({organizerQuestions.length})</h3>
-              <p className="muted mb-xs">Evaluates organizer planning, coordination, and procedure compliance.</p>
-              {renderQuestionList(organizerQuestions)}
-            </div>
+            {canViewOrganizerEval && (
+              <div className="card">
+                <h3>Staff Organizer Evaluation Questions ({organizerQuestions.length})</h3>
+                <p className="muted mb-xs">
+                  Admin-only view: evaluates organizer planning, coordination, and procedure compliance.
+                </p>
+                {renderQuestionList(organizerQuestions)}
+              </div>
+            )}
 
             {/* Observer Pattern Activity Panel */}
             <div className="card observer-card">
@@ -303,7 +333,7 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
 
               <div className="two-col mt-sm">
                 <div>
-                  <h4>Low-Rating Organizer Alerts ({analytics.observer_activity.low_rating_alerts.length})</h4>
+                  <h4>Low-Rating Alerts ({analytics.observer_activity.low_rating_alerts.length})</h4>
                   {analytics.observer_activity.low_rating_alerts.length === 0 ? (
                     <p className="muted">No low-rating alerts recorded.</p>
                   ) : (
@@ -349,13 +379,19 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
             {/* Response Management Table */}
             <div className="card">
               <div className="card-header">
-                <h3>All Submitted Feedback &amp; Evaluations ({responses.length})</h3>
+                <h3>
+                  {canViewOrganizerEval
+                    ? `All Feedback & Organizer Evaluations (${responses.length})`
+                    : `Participant Event Feedback Responses (${responses.length})`}
+                </h3>
                 <form onSubmit={handleSearch} className="row gap-sm no-print">
-                  <select value={evalTypeFilter} onChange={(e) => setEvalTypeFilter(e.target.value)}>
-                    <option value="">All Evaluation Types</option>
-                    <option value="event">Event Feedback (Participants)</option>
-                    <option value="organizer">Organizer Evaluation (Staff)</option>
-                  </select>
+                  {canViewOrganizerEval && (
+                    <select value={evalTypeFilter} onChange={(e) => setEvalTypeFilter(e.target.value)}>
+                      <option value="">All Evaluation Types</option>
+                      <option value="event">Event Feedback (Participants)</option>
+                      <option value="organizer">Organizer Evaluation (Staff)</option>
+                    </select>
+                  )}
                   <select value={ratingFilter} onChange={(e) => setRatingFilter(e.target.value)}>
                     <option value="">All Ratings</option>
                     <option value="5">5 Stars</option>
@@ -450,8 +486,7 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
                   <div>
                     <h3>Inter-Module REST Web Service Preview</h3>
                     <p className="muted">
-                      Live JSON from <code>GET /api/webservices/events/{event.id}/rating-summary</code> (includes both
-                      Participant Event Rating &amp; Staff Organizer Rating)
+                      Live JSON from <code>GET /api/webservices/events/{event.id}/rating-summary</code>
                     </p>
                   </div>
                 </div>

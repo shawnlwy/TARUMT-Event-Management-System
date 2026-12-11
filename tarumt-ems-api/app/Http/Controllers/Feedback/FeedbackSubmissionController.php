@@ -220,11 +220,16 @@ class FeedbackSubmissionController extends Controller
             ], 403);
         }
 
+        $isAdmin = $this->authService->isAdmin($user);
+
         $query = FeedbackSubmission::query()
             ->where('form_id', $form->id)
             ->with(['user:id,university_id,full_name,faculty,role_id', 'user.role:id,name', 'answers.question']);
 
-        if ($request->filled('evaluation_type')) {
+        // Organizers may ONLY view Participant Event Feedback ('event'); Admins may view both 'event' and 'organizer'.
+        if (!$isAdmin) {
+            $query->where('evaluation_type', 'event');
+        } elseif ($request->filled('evaluation_type')) {
             $evalType = (string) $request->query('evaluation_type');
             if (in_array($evalType, ['event', 'organizer'], true)) {
                 $query->where('evaluation_type', $evalType);

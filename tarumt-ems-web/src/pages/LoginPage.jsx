@@ -62,11 +62,12 @@ export default function LoginPage() {
             )}
 
             <Alert variant="secondary" className="small">
-              <strong>Demo accounts</strong> (password: <code>password</code>):
+              <strong>Demo accounts:</strong>
               <ul className="mb-0 mt-1 ps-3">
-                <li><strong>Organizer:</strong> <code>organizer@tarumt.edu.my</code></li>
-                <li><strong>Participant (Member):</strong> <code>student3@tarumt.edu.my</code></li>
-                <li><strong>Approved Event Staff (Member):</strong> <code>staff@tarumt.edu.my</code> / <code>staff2@tarumt.edu.my</code></li>
+                <li><strong>Admin:</strong> <code>admin@tarc.edu.com</code> (password: <code>WeiYangTheBest</code>)</li>
+                <li><strong>Organizer:</strong> <code>organizer@tarumt.edu.my</code> (password: <code>password</code>)</li>
+                <li><strong>Participant (Member):</strong> <code>student3@tarumt.edu.my</code> (password: <code>password</code>)</li>
+                <li><strong>Approved Event Staff (Member):</strong> <code>staff@tarumt.edu.my</code> / <code>staff2@tarumt.edu.my</code> (password: <code>password</code>)</li>
               </ul>
             </Alert>
 

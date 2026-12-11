@@ -232,6 +232,7 @@ export default function FormBuilderPanel({ selectedItem, onRefresh }) {
           <label className="field">
             <span>Closes At (Optional)</span>
             <input type="datetime-local" value={closesAt} onChange={(e) => setClosesAt(e.target.value)} />
+            <small className="muted">Automatic deadline — submissions lock after this date &amp; time (leave blank for no deadline).</small>
           </label>
           <label className="field full-width">
             <span>Description</span>
@@ -280,10 +281,10 @@ export default function FormBuilderPanel({ selectedItem, onRefresh }) {
                     )}
                   </div>
                 </div>
-                <div className="row gap-xs">
+                <div className="question-actions">
                   <button
                     type="button"
-                    className="btn btn-sm"
+                    className="btn btn-sm q-btn-icon"
                     disabled={busy || idx === 0}
                     onClick={() => handleMoveQuestion(idx, -1)}
                     title="Move Up"
@@ -292,19 +293,24 @@ export default function FormBuilderPanel({ selectedItem, onRefresh }) {
                   </button>
                   <button
                     type="button"
-                    className="btn btn-sm"
+                    className="btn btn-sm q-btn-icon"
                     disabled={busy || idx === form.questions.length - 1}
                     onClick={() => handleMoveQuestion(idx, 1)}
                     title="Move Down"
                   >
                     ↓
                   </button>
-                  <button type="button" className="btn btn-sm" disabled={busy} onClick={() => handleEditQuestion(q)}>
+                  <button
+                    type="button"
+                    className="btn btn-sm q-btn-text"
+                    disabled={busy}
+                    onClick={() => handleEditQuestion(q)}
+                  >
                     Edit
                   </button>
                   <button
                     type="button"
-                    className="btn btn-sm btn-danger-outline"
+                    className="btn btn-sm btn-danger-outline q-btn-text"
                     disabled={busy}
                     onClick={() => handleDeleteQuestion(q.id)}
                   >

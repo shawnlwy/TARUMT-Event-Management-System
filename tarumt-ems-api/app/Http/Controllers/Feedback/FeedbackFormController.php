@@ -75,10 +75,7 @@ class FeedbackFormController extends Controller
             $eligibility = ['eligible' => false, 'attended' => false, 'reason' => null];
 
             if ($form) {
-                $agg = FeedbackSubmission::query()
-                    ->where('form_id', $form->id)
-                    ->selectRaw('COUNT(*) as total_responses, AVG(overall_rating) as average_rating')
-                    ->first();
+                $isAdmin = $user ? $this->authService->isAdmin($user) : false;
 
                 $eventAgg = FeedbackSubmission::query()
                     ->where('form_id', $form->id)
@@ -86,20 +83,33 @@ class FeedbackFormController extends Controller
                     ->selectRaw('COUNT(*) as total_responses, AVG(overall_rating) as average_rating')
                     ->first();
 
-                $orgAgg = FeedbackSubmission::query()
-                    ->where('form_id', $form->id)
-                    ->where('evaluation_type', 'organizer')
-                    ->selectRaw('COUNT(*) as total_responses, AVG(overall_rating) as average_rating')
-                    ->first();
+                if ($isAdmin) {
+                    $agg = FeedbackSubmission::query()
+                        ->where('form_id', $form->id)
+                        ->selectRaw('COUNT(*) as total_responses, AVG(overall_rating) as average_rating')
+                        ->first();
+                    $orgAgg = FeedbackSubmission::query()
+                        ->where('form_id', $form->id)
+                        ->where('evaluation_type', 'organizer')
+                        ->selectRaw('COUNT(*) as total_responses, AVG(overall_rating) as average_rating')
+                        ->first();
 
-                $stats = [
-                    'total_responses' => (int) ($agg->total_responses ?? 0),
-                    'average_rating' => $agg->average_rating !== null ? round((float) $agg->average_rating, 2) : 0.0,
-                    'event_responses' => (int) ($eventAgg->total_responses ?? 0),
-                    'event_average' => $eventAgg->average_rating !== null ? round((float) $eventAgg->average_rating, 2) : 0.0,
-                    'organizer_responses' => (int) ($orgAgg->total_responses ?? 0),
-                    'organizer_average' => $orgAgg->average_rating !== null ? round((float) $orgAgg->average_rating, 2) : 0.0,
-                ];
+                    $stats = [
+                        'total_responses' => (int) ($agg->total_responses ?? 0),
+                        'average_rating' => $agg->average_rating !== null ? round((float) $agg->average_rating, 2) : 0.0,
+                        'event_responses' => (int) ($eventAgg->total_responses ?? 0),
+                        'event_average' => $eventAgg->average_rating !== null ? round((float) $eventAgg->average_rating, 2) : 0.0,
+                        'organizer_responses' => (int) ($orgAgg->total_responses ?? 0),
+                        'organizer_average' => $orgAgg->average_rating !== null ? round((float) $orgAgg->average_rating, 2) : 0.0,
+                    ];
+                } else {
+                    $stats = [
+                        'total_responses' => (int) ($eventAgg->total_responses ?? 0),
+                        'average_rating' => $eventAgg->average_rating !== null ? round((float) $eventAgg->average_rating, 2) : 0.0,
+                        'event_responses' => (int) ($eventAgg->total_responses ?? 0),
+                        'event_average' => $eventAgg->average_rating !== null ? round((float) $eventAgg->average_rating, 2) : 0.0,
+                    ];
+                }
 
                 if ($user) {
                     $hasSubmitted = FeedbackSubmission::query()

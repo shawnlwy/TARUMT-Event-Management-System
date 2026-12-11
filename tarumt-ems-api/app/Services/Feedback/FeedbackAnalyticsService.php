@@ -3,8 +3,9 @@
 /**
  * Author: [Your Full Name]
  * Module: Module 5 - Event Feedback & Evaluation Module
- * Description: Aggregates overall, Participant Event Feedback, and Staff Organizer Evaluation
- *              statistics, question breakdowns, response rates, and safe CSV evaluation reports.
+ * Description: Aggregates feedback analytics, observer telemetry, and safe CSV evaluation reports.
+ *              - Organizer view ($includeOrganizerEvaluation = false): Event Feedback ('event') ONLY.
+ *              - Admin view ($includeOrganizerEvaluation = true): Both Event Feedback ('event') and Staff Organizer Evaluation ('organizer').
  */
 
 namespace App\Services\Feedback;
@@ -19,11 +20,6 @@ use Illuminate\Support\Facades\Cache;
 
 class FeedbackAnalyticsService
 {
-    /**
-     * Compute rating metrics & satisfaction band for a collection of submissions.
-     *
-     * @return array<string, mixed>
-     */
     private function summarizeSubset(Collection $subset): array
     {
         $total = $subset->count();
@@ -57,27 +53,36 @@ class FeedbackAnalyticsService
     }
 
     /**
-     * Build complete analytics & visualization data for a feedback form,
-     * split into Participant Event Feedback ('event') and Staff Organizer Evaluation ('organizer').
+     * Build analytics & observer telemetry scoped by role:
+     * - Organizer ($includeOrganizerEvaluation = false): Event Feedback ONLY.
+     * - Admin ($includeOrganizerEvaluation = true): Event Feedback + Staff Organizer Evaluation.
      *
      * @return array<string, mixed>
      */
-    public function buildFormAnalytics(FeedbackForm $form): array
+    public function buildFormAnalytics(FeedbackForm $form, bool $includeOrganizerEvaluation = false): array
     {
         $form->loadMissing(['event.category', 'event.organizer', 'questions']);
 
-        $submissions = FeedbackSubmission::query()
+        $subQuery = FeedbackSubmission::query()
             ->where('form_id', $form->id)
             ->with(['user:id,university_id,full_name,faculty,role_id', 'user.role:id,name', 'answers'])
-            ->orderByDesc('submitted_at')
-            ->get();
+            ->orderByDesc('submitted_at');
 
+        if (!$includeOrganizerEvaluation) {
+            $subQuery->where('evaluation_type', 'event');
+        }
+
+        $submissions = $subQuery->get();
         $eventSubs = $submissions->where('evaluation_type', 'event');
-        $organizerSubs = $submissions->where('evaluation_type', 'organizer');
+        $organizerSubs = $includeOrganizerEvaluation
+            ? $submissions->where('evaluation_type', 'organizer')
+            : collect();
 
         $overallSummary = $this->summarizeSubset($submissions);
         $eventSummary = $this->summarizeSubset($eventSubs);
-        $organizerSummary = $this->summarizeSubset($organizerSubs);
+        $organizerSummary = $includeOrganizerEvaluation
+            ? $this->summarizeSubset($organizerSubs)
+            : null;
 
         // Cross-module participation metrics (Module 4 tables)
         $registeredCount = EventRegistration::query()
@@ -97,16 +102,21 @@ class FeedbackAnalyticsService
             ? round(($eventSubs->count() / $denominator) * 100, 1)
             : 0.0;
 
-        // Per-question analysis (tagged with target_type: 'event' or 'organizer')
+        // Per-question analysis (filtered to 'event' only for Organizer; both for Admin)
         $questionBreakdown = [];
         foreach ($form->questions as $question) {
+            $targetType = $question->target_type ?? 'event';
+            if (!$includeOrganizerEvaluation && $targetType === 'organizer') {
+                continue;
+            }
+
             $answers = FeedbackAnswer::query()
                 ->where('question_id', $question->id)
                 ->get();
 
             $entry = [
                 'question_id' => $question->id,
-                'target_type' => $question->target_type ?? 'event',
+                'target_type' => $targetType,
                 'question_text' => $question->question_text,
                 'question_type' => $question->question_type,
                 'is_required' => $question->is_required,
@@ -151,7 +161,27 @@ class FeedbackAnalyticsService
             $questionBreakdown[] = $entry;
         }
 
+        // Filter Observer telemetry for Organizer so staff organizer evaluations are never exposed to Organizers
+        $rawAlerts = Cache::get("feedback_low_rating_alerts_{$form->id}", []);
+        $rawAudit = Cache::get("feedback_audit_log_{$form->id}", []);
+        $cachedStats = Cache::get("event_rating_stats_{$form->event_id}");
+
+        if (!$includeOrganizerEvaluation) {
+            $rawAlerts = array_values(array_filter(
+                $rawAlerts,
+                fn ($a) => ($a['evaluation_type'] ?? 'event') === 'event'
+            ));
+            $rawAudit = array_values(array_filter(
+                $rawAudit,
+                fn ($e) => ($e['evaluation_type'] ?? 'event') === 'event'
+            ));
+            if (is_array($cachedStats)) {
+                unset($cachedStats['organizer_evaluation']);
+            }
+        }
+
         return [
+            'can_view_organizer_evaluation' => $includeOrganizerEvaluation,
             'form' => [
                 'id' => $form->id,
                 'event_id' => $form->event_id,
@@ -181,29 +211,39 @@ class FeedbackAnalyticsService
             'rating_distribution' => $overallSummary['rating_distribution'],
             'question_breakdown' => $questionBreakdown,
             'observer_activity' => [
-                'cached_rating_stats' => Cache::get("event_rating_stats_{$form->event_id}"),
-                'low_rating_alerts' => Cache::get("feedback_low_rating_alerts_{$form->id}", []),
-                'audit_log' => Cache::get("feedback_audit_log_{$form->id}", []),
+                'cached_rating_stats' => $cachedStats,
+                'low_rating_alerts' => $rawAlerts,
+                'audit_log' => $rawAudit,
             ],
             'generated_at' => now()->toIso8601String(),
         ];
     }
 
     /**
-     * Build a CSV string for Evaluation Report Export with CSV formula-injection neutralization.
+     * Build CSV Evaluation Report with formula-injection neutralization and role scoping.
      */
-    public function buildEvaluationCsv(FeedbackForm $form): string
+    public function buildEvaluationCsv(FeedbackForm $form, bool $includeOrganizerEvaluation = false): string
     {
-        $analytics = $this->buildFormAnalytics($form);
-        $submissions = FeedbackSubmission::query()
+        $analytics = $this->buildFormAnalytics($form, $includeOrganizerEvaluation);
+
+        $subQuery = FeedbackSubmission::query()
             ->where('form_id', $form->id)
             ->with(['user:id,university_id,full_name,faculty,role_id', 'user.role:id,name', 'answers.question'])
-            ->orderByDesc('submitted_at')
-            ->get();
+            ->orderByDesc('submitted_at');
+
+        if (!$includeOrganizerEvaluation) {
+            $subQuery->where('evaluation_type', 'event');
+        }
+
+        $submissions = $subQuery->get();
 
         $handle = fopen('php://temp', 'r+');
 
-        fputcsv($handle, ['TAR UMT Event Management System - Event & Organizer Evaluation Report']);
+        $reportTitle = $includeOrganizerEvaluation
+            ? 'TAR UMT EMS - Admin Event Feedback & Organizer Evaluation Report'
+            : 'TAR UMT EMS - Organizer Event Feedback Report';
+
+        fputcsv($handle, [$reportTitle]);
         fputcsv($handle, ['Event Title', $this->safeCsvCell($analytics['event']['title'] ?? '')]);
         fputcsv($handle, ['Event Status', $this->safeCsvCell($analytics['event']['status'] ?? '')]);
         fputcsv($handle, ['Feedback Form', $this->safeCsvCell($analytics['form']['title'] ?? '')]);
@@ -213,8 +253,9 @@ class FeedbackAnalyticsService
 
         fputcsv($handle, ['Summary Metric', 'Value']);
         fputcsv($handle, ['Participant Event Rating (Average)', $analytics['event_feedback']['average_rating'] . ' / 5 (' . $analytics['event_feedback']['total_responses'] . ' responses)']);
-        fputcsv($handle, ['Staff Organizer Rating (Average)', $analytics['organizer_evaluation']['average_rating'] . ' / 5 (' . $analytics['organizer_evaluation']['total_responses'] . ' responses)']);
-        fputcsv($handle, ['Combined Overall Average', $analytics['summary']['average_rating'] . ' / 5']);
+        if ($includeOrganizerEvaluation && $analytics['organizer_evaluation']) {
+            fputcsv($handle, ['Staff Organizer Rating (Average)', $analytics['organizer_evaluation']['average_rating'] . ' / 5 (' . $analytics['organizer_evaluation']['total_responses'] . ' responses)']);
+        }
         fputcsv($handle, ['Participant Response Rate (%)', $analytics['summary']['response_rate_percent'] . '%']);
         fputcsv($handle, ['Low Ratings (<= 2 Stars)', $analytics['summary']['low_rating_count']]);
         fputcsv($handle, []);
@@ -254,9 +295,6 @@ class FeedbackAnalyticsService
         return $csv ?: '';
     }
 
-    /**
-     * Neutralize spreadsheet formula injection characters (=, +, -, @, tab, CR) in exported CSV cells.
-     */
     private function safeCsvCell(string $value): string
     {
         $clean = str_replace(["\r\n", "\r", "\n"], ' ', trim($value));
