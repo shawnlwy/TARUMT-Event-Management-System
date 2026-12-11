@@ -118,16 +118,18 @@ class FeedbackAnalyticsController extends Controller
         }
 
         $cached = Cache::get("event_rating_stats_{$event->id}");
-        $submissions = FeedbackSubmission::where('form_id', $form->id)->get(['overall_rating', 'evaluation_type']);
-        $total = $submissions->count();
-        $avg = $total > 0 ? round((float) $submissions->avg('overall_rating'), 2) : 0.0;
+        // Public Inter-Module Web Service only exposes Participant Event Feedback (Staff Organizer Evaluations are Admin-only)
+        $eventSubs = FeedbackSubmission::where('form_id', $form->id)
+            ->where('evaluation_type', 'event')
+            ->get(['overall_rating']);
 
-        $eventSubs = $submissions->where('evaluation_type', 'event');
-        $organizerSubs = $submissions->where('evaluation_type', 'organizer');
+        $total = $eventSubs->count();
+        $avg = $total > 0 ? round((float) $eventSubs->avg('overall_rating'), 2) : 0.0;
+        $isExpired = $form->closes_at !== null && now()->greaterThanOrEqualTo($form->closes_at);
 
         $distribution = [];
         for ($s = 5; $s >= 1; $s--) {
-            $distribution[(string) $s] = $submissions->where('overall_rating', $s)->count();
+            $distribution[(string) $s] = $eventSubs->where('overall_rating', $s)->count();
         }
 
         return response()->json([
@@ -141,17 +143,11 @@ class FeedbackAnalyticsController extends Controller
                 'category' => $event->category?->name,
                 'has_feedback_form' => true,
                 'form_id' => $form->id,
-                'is_open' => $form->is_open,
+                'is_open' => (bool) $form->is_open && !$isExpired,
+                'is_expired' => $isExpired,
+                'closes_at' => $form->closes_at?->toIso8601String(),
                 'average_rating' => $avg,
                 'total_responses' => $total,
-                'event_feedback' => [
-                    'average_rating' => $eventSubs->count() > 0 ? round((float) $eventSubs->avg('overall_rating'), 2) : 0.0,
-                    'total_responses' => $eventSubs->count(),
-                ],
-                'organizer_evaluation' => [
-                    'average_rating' => $organizerSubs->count() > 0 ? round((float) $organizerSubs->avg('overall_rating'), 2) : 0.0,
-                    'total_responses' => $organizerSubs->count(),
-                ],
                 'rating_distribution' => $distribution,
                 'observer_cache_synced' => $cached !== null,
                 'observer_last_updated' => $cached['updated_at'] ?? null,

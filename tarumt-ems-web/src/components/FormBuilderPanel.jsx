@@ -7,6 +7,14 @@
 import { useEffect, useState } from 'react';
 import { feedbackApi } from '../services/feedbackApi';
 
+function toLocalDatetimeInput(isoString) {
+  if (!isoString) return '';
+  const d = new Date(isoString);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 export default function FormBuilderPanel({ selectedItem, onRefresh }) {
   const event = selectedItem?.event;
   const form = selectedItem?.feedback_form;
@@ -32,7 +40,7 @@ export default function FormBuilderPanel({ selectedItem, onRefresh }) {
     if (form) {
       setFormTitle(form.title || '');
       setFormDesc(form.description || '');
-      setClosesAt(form.closes_at ? form.closes_at.slice(0, 16) : '');
+      setClosesAt(toLocalDatetimeInput(form.closes_at));
     } else if (event) {
       setFormTitle(`Post-Event Evaluation: ${event.title}`);
       setFormDesc('Please share your honest ratings and suggestions to help us improve future TAR UMT events.');
@@ -62,7 +70,7 @@ export default function FormBuilderPanel({ selectedItem, onRefresh }) {
         event_id: event.id,
         title: formTitle,
         description: formDesc || null,
-        closes_at: closesAt ? closesAt.replace('T', ' ') + ':00' : null,
+        closes_at: closesAt ? new Date(closesAt).toISOString() : null,
       };
       if (form) {
         await feedbackApi.updateForm(form.id, payload);
@@ -202,19 +210,23 @@ export default function FormBuilderPanel({ selectedItem, onRefresh }) {
             <h3>{form ? 'Feedback Form Settings' : 'Create Feedback Form'}</h3>
             <p className="muted">Event: {event.title}</p>
           </div>
-          {form && (
-            <div className="row gap-sm">
-              <span className={`badge ${form.is_open ? 'badge-success' : 'badge-muted'}`}>
-                {form.is_open ? 'Open for Submissions' : 'Closed'}
-              </span>
-              <button type="button" className="btn btn-secondary" disabled={busy} onClick={handleToggleStatus}>
-                {form.is_open ? 'Close Form' : 'Reopen Form'}
-              </button>
-              <button type="button" className="btn btn-danger-outline" disabled={busy} onClick={handleDeleteForm}>
-                Delete Form
-              </button>
-            </div>
-          )}
+          {form && (() => {
+            const isExpired = Boolean(form.is_expired || (form.closes_at && new Date(form.closes_at).getTime() <= Date.now()));
+            const effectivelyOpen = Boolean(form.is_open) && !isExpired;
+            return (
+              <div className="row gap-sm">
+                <span className={`badge ${effectivelyOpen ? 'badge-success' : isExpired ? 'badge-warning' : 'badge-muted'}`}>
+                  {effectivelyOpen ? 'Open for Submissions' : isExpired ? 'Closed (Deadline Passed)' : 'Closed'}
+                </span>
+                <button type="button" className="btn btn-secondary" disabled={busy} onClick={handleToggleStatus}>
+                  {form.is_open ? 'Close Form' : 'Reopen Form'}
+                </button>
+                <button type="button" className="btn btn-danger-outline" disabled={busy} onClick={handleDeleteForm}>
+                  Delete Form
+                </button>
+              </div>
+            );
+          })()}
         </div>
 
         <form onSubmit={handleSaveForm} className="form-grid">

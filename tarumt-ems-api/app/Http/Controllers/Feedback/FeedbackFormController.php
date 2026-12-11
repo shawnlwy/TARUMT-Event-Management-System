@@ -17,6 +17,7 @@ use App\Models\EventRegistration;
 use App\Models\FeedbackForm;
 use App\Models\FeedbackSubmission;
 use App\Services\Feedback\FeedbackAuthorizationService;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -75,6 +76,10 @@ class FeedbackFormController extends Controller
             $eligibility = ['eligible' => false, 'attended' => false, 'reason' => null];
 
             if ($form) {
+                $isExpired = $form->closes_at !== null && now()->greaterThanOrEqualTo($form->closes_at);
+                $form->setAttribute('is_expired', $isExpired);
+                $form->setAttribute('is_effectively_open', (bool) $form->is_open && !$isExpired);
+
                 $isAdmin = $user ? $this->authService->isAdmin($user) : false;
 
                 $eventAgg = FeedbackSubmission::query()
@@ -175,6 +180,10 @@ class FeedbackFormController extends Controller
             ], 403);
         }
 
+        $isExpired = $form->closes_at !== null && now()->greaterThanOrEqualTo($form->closes_at);
+        $form->setAttribute('is_expired', $isExpired);
+        $form->setAttribute('is_effectively_open', (bool) $form->is_open && !$isExpired);
+
         return response()->json([
             'status' => 'success',
             'data' => [
@@ -206,12 +215,16 @@ class FeedbackFormController extends Controller
             ], 403);
         }
 
+        $closesAt = !empty($validated['closes_at'])
+            ? Carbon::parse($validated['closes_at'])->utc()
+            : null;
+
         $form = FeedbackForm::create([
             'event_id' => $validated['event_id'],
             'title' => $validated['title'],
             'description' => $validated['description'] ?? null,
             'is_open' => $validated['is_open'] ?? true,
-            'closes_at' => $validated['closes_at'] ?? null,
+            'closes_at' => $closesAt,
         ]);
 
         return response()->json([
@@ -239,7 +252,13 @@ class FeedbackFormController extends Controller
             ], 403);
         }
 
-        $form->update($request->validated());
+        $validated = $request->validated();
+        if (array_key_exists('closes_at', $validated)) {
+            $validated['closes_at'] = !empty($validated['closes_at'])
+                ? Carbon::parse($validated['closes_at'])->utc()
+                : null;
+        }
+        $form->update($validated);
 
         return response()->json([
             'status' => 'success',

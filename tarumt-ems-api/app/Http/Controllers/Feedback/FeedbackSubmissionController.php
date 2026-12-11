@@ -79,7 +79,7 @@ class FeedbackSubmissionController extends Controller
             ], 403);
         }
 
-        if ($form->closes_at !== null && now()->greaterThan($form->closes_at)) {
+        if ($form->closes_at !== null && now()->greaterThanOrEqualTo($form->closes_at)) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'The submission deadline for this feedback form has passed.',

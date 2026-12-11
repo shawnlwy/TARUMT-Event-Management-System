@@ -155,19 +155,30 @@ export default function FeedbackEvaluationPage() {
                         </span>
                       )}
 
-                      {isManager && (
-                        <span
-                          className={`badge ${
-                            item.feedback_form
-                              ? item.feedback_form.is_open
-                                ? 'badge-success'
+                      {isManager && (() => {
+                        const expired = Boolean(
+                          item.feedback_form &&
+                            (item.feedback_form.is_expired ||
+                              (item.feedback_form.closes_at &&
+                                new Date(item.feedback_form.closes_at).getTime() <= Date.now()))
+                        );
+                        const open = Boolean(item.feedback_form?.is_open) && !expired;
+                        return (
+                          <span
+                            className={`badge ${
+                              item.feedback_form
+                                ? open
+                                  ? 'badge-success'
+                                  : expired
+                                  ? 'badge-warning'
+                                  : 'badge-muted'
                                 : 'badge-muted'
-                              : 'badge-muted'
-                          }`}
-                        >
-                          {item.feedback_form ? (item.feedback_form.is_open ? 'Form Open' : 'Closed') : 'No Form'}
-                        </span>
-                      )}
+                            }`}
+                          >
+                            {item.feedback_form ? (open ? 'Form Open' : expired ? 'Expired' : 'Closed') : 'No Form'}
+                          </span>
+                        );
+                      })()}
                     </div>
 
                     <div className="m5-event-title">{item.event.title}</div>

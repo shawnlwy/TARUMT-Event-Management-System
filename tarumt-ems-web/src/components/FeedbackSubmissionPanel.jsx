@@ -101,7 +101,11 @@ export default function FeedbackSubmissionPanel({ selectedItem, currentUser, onR
     }
   };
 
-  const canSubmit = form && form.is_open && !hasSubmitted && Boolean(eligibility?.eligible);
+  const isExpired = Boolean(
+    form && (form.is_expired || (form.closes_at && new Date(form.closes_at).getTime() <= Date.now()))
+  );
+  const isEffectivelyOpen = Boolean(form && form.is_open && !isExpired);
+  const canSubmit = isEffectivelyOpen && !hasSubmitted && Boolean(eligibility?.eligible);
 
   return (
     <div className="stack">
@@ -163,8 +167,8 @@ export default function FeedbackSubmissionPanel({ selectedItem, currentUser, onR
                   <span className={`badge ${isOrganizerEval ? 'badge-role' : 'badge-success'}`}>
                     {isOrganizerEval ? 'Member Staff → Organizer Evaluation' : 'Member Participant → Event Feedback'}
                   </span>
-                  <span className={`badge ${form.is_open ? 'badge-success' : 'badge-muted'}`}>
-                    {form.is_open ? 'Form Open' : 'Closed'}
+                  <span className={`badge ${isEffectivelyOpen ? 'badge-success' : isExpired ? 'badge-warning' : 'badge-muted'}`}>
+                    {isEffectivelyOpen ? 'Form Open' : isExpired ? 'Closed (Deadline Passed)' : 'Closed'}
                   </span>
                   {!isOrganizerEval && (
                     <span className={`badge ${eligibility?.attended ? 'badge-info' : 'badge-warning'}`}>
@@ -194,6 +198,11 @@ export default function FeedbackSubmissionPanel({ selectedItem, currentUser, onR
               <div className="alert alert-success">
                 You have already submitted your {isOrganizerEval ? 'organizer evaluation' : 'event feedback'} for this
                 event. (Duplicate submissions are blocked.)
+              </div>
+            ) : isExpired ? (
+              <div className="alert alert-warning">
+                <strong>Feedback Form Closed (Deadline Passed):</strong> The submission deadline (
+                {new Date(form.closes_at).toLocaleString()}) has passed, so this form is no longer accepting responses.
               </div>
             ) : !form.is_open ? (
               <div className="alert alert-warning">This feedback form is closed and no longer accepting responses.</div>
