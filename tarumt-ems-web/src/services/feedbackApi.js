@@ -44,6 +44,10 @@ export const feedbackApi = {
     await ensureCsrf();
     return client.put(`/api/feedback/forms/${formId}/questions/reorder`, { ordered_ids: orderedIds });
   },
+  syncOrganizerDefaults: async (formId) => {
+    await ensureCsrf();
+    return client.post(`/api/feedback/forms/${formId}/sync-organizer-defaults`);
+  },
   deleteQuestion: async (questionId) => {
     await ensureCsrf();
     return client.delete(`/api/feedback/questions/${questionId}`);

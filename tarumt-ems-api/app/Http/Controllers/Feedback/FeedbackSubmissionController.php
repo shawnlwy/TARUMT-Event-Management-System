@@ -71,19 +71,23 @@ class FeedbackSubmissionController extends Controller
 
         $evaluationType = $eligibility['evaluation_type']; // 'event' or 'organizer'
 
-        // 2. Check form availability & deadline
-        if (!$form->is_open) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'This feedback form is currently closed.',
-            ], 403);
-        }
+        // 2. Check form open status & deadline ONLY for Participant Event Feedback ('event').
+        //    Staff Organizer Evaluation ('organizer') is governed by event completion + approved staff status,
+        //    so an Organizer cannot block staff from evaluating them by closing or expiring their Event Feedback form.
+        if ($evaluationType === 'event') {
+            if (!$form->is_open) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'This feedback form is currently closed.',
+                ], 403);
+            }
 
-        if ($form->closes_at !== null && now()->greaterThanOrEqualTo($form->closes_at)) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'The submission deadline for this feedback form has passed.',
-            ], 403);
+            if ($form->closes_at !== null && now()->greaterThanOrEqualTo($form->closes_at)) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'The submission deadline for this feedback form has passed.',
+                ], 403);
+            }
         }
 
         // 3. Prevent duplicate submissions (mirrors DB unique constraint uq_form_user_sub)

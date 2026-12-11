@@ -129,6 +129,7 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
         Route::get('/forms/{formId}/questions', [FeedbackQuestionController::class, 'index'])->whereNumber('formId');
         Route::post('/forms/{formId}/questions', [FeedbackQuestionController::class, 'store'])->whereNumber('formId');
         Route::put('/forms/{formId}/questions/reorder', [FeedbackQuestionController::class, 'reorder'])->whereNumber('formId');
+        Route::post('/forms/{formId}/sync-organizer-defaults', [FeedbackQuestionController::class, 'syncOrganizerDefaults'])->whereNumber('formId');
         Route::put('/questions/{questionId}', [FeedbackQuestionController::class, 'update'])->whereNumber('questionId');
         Route::delete('/questions/{questionId}', [FeedbackQuestionController::class, 'destroy'])->whereNumber('questionId');
 

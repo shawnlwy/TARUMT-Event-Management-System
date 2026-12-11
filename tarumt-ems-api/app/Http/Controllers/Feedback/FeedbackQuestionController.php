@@ -15,6 +15,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Feedback\StoreFeedbackQuestionRequest;
 use App\Models\FeedbackForm;
 use App\Models\FeedbackQuestion;
+use App\Services\Feedback\DefaultOrganizerQuestionsService;
 use App\Services\Feedback\FeedbackAuthorizationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,8 +23,10 @@ use Illuminate\Support\Facades\DB;
 
 class FeedbackQuestionController extends Controller
 {
-    public function __construct(private readonly FeedbackAuthorizationService $authService)
-    {
+    public function __construct(
+        private readonly FeedbackAuthorizationService $authService,
+        private readonly DefaultOrganizerQuestionsService $defaultOrganizerQuestions
+    ) {
     }
 
     /**
@@ -235,6 +238,34 @@ class FeedbackQuestionController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Feedback question deleted successfully.',
+        ]);
+    }
+
+    /**
+     * Admin-only: Save this form's Organizer Evaluation questions as the system-wide default
+     * and synchronize them to all other feedback forms.
+     */
+    public function syncOrganizerDefaults(Request $request, int $formId): JsonResponse
+    {
+        $user = $request->user()->loadMissing('role');
+        if (!$this->authService->isAdmin($user)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Forbidden: Only administrators can update the default Organizer Evaluation questions.',
+            ], 403);
+        }
+
+        $form = FeedbackForm::find($formId);
+        if (!$form) {
+            return response()->json(['status' => 'error', 'message' => 'Feedback form not found.'], 404);
+        }
+
+        $summary = $this->defaultOrganizerQuestions->saveTemplateFromFormAndSync($form);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => "Saved {$summary['template_count']} default Organizer Evaluation question(s) and synced to {$summary['synced_forms']} other form(s).",
+            'data' => $summary,
         ]);
     }
 }

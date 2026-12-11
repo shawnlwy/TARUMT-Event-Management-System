@@ -105,7 +105,10 @@ export default function FeedbackSubmissionPanel({ selectedItem, currentUser, onR
     form && (form.is_expired || (form.closes_at && new Date(form.closes_at).getTime() <= Date.now()))
   );
   const isEffectivelyOpen = Boolean(form && form.is_open && !isExpired);
-  const canSubmit = isEffectivelyOpen && !hasSubmitted && Boolean(eligibility?.eligible);
+  // Staff Organizer Evaluation is governed by event completion + approved staff (not organizer's event-form close toggle/deadline)
+  const canSubmit = Boolean(
+    form && !hasSubmitted && eligibility?.eligible && (isOrganizerEval || isEffectivelyOpen)
+  );
 
   return (
     <div className="stack">
@@ -167,9 +170,11 @@ export default function FeedbackSubmissionPanel({ selectedItem, currentUser, onR
                   <span className={`badge ${isOrganizerEval ? 'badge-role' : 'badge-success'}`}>
                     {isOrganizerEval ? 'Member Staff → Organizer Evaluation' : 'Member Participant → Event Feedback'}
                   </span>
-                  <span className={`badge ${isEffectivelyOpen ? 'badge-success' : isExpired ? 'badge-warning' : 'badge-muted'}`}>
-                    {isEffectivelyOpen ? 'Form Open' : isExpired ? 'Closed (Deadline Passed)' : 'Closed'}
-                  </span>
+                  {!isOrganizerEval && (
+                    <span className={`badge ${isEffectivelyOpen ? 'badge-success' : isExpired ? 'badge-warning' : 'badge-muted'}`}>
+                      {isEffectivelyOpen ? 'Form Open' : isExpired ? 'Closed (Deadline Passed)' : 'Closed'}
+                    </span>
+                  )}
                   {!isOrganizerEval && (
                     <span className={`badge ${eligibility?.attended ? 'badge-info' : 'badge-warning'}`}>
                       {eligibility?.attended ? 'QR Attendance Scanned ✓' : 'QR Not Scanned Yet'}
@@ -199,12 +204,12 @@ export default function FeedbackSubmissionPanel({ selectedItem, currentUser, onR
                 You have already submitted your {isOrganizerEval ? 'organizer evaluation' : 'event feedback'} for this
                 event. (Duplicate submissions are blocked.)
               </div>
-            ) : isExpired ? (
+            ) : !isOrganizerEval && isExpired ? (
               <div className="alert alert-warning">
                 <strong>Feedback Form Closed (Deadline Passed):</strong> The submission deadline (
                 {new Date(form.closes_at).toLocaleString()}) has passed, so this form is no longer accepting responses.
               </div>
-            ) : !form.is_open ? (
+            ) : !isOrganizerEval && !form.is_open ? (
               <div className="alert alert-warning">This feedback form is closed and no longer accepting responses.</div>
             ) : !canSubmit ? (
               <div className="alert alert-warning">

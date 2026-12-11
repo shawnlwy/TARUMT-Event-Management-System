@@ -17,6 +17,7 @@ use App\Models\EventRegistration;
 use App\Models\FeedbackForm;
 use App\Models\FeedbackQuestion;
 use App\Models\FeedbackSubmission;
+use App\Services\Feedback\DefaultOrganizerQuestionsService;
 use App\Services\Feedback\FeedbackAuthorizationService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -26,8 +27,10 @@ use Illuminate\Support\Facades\Schema;
 
 class FeedbackFormController extends Controller
 {
-    public function __construct(private readonly FeedbackAuthorizationService $authService)
-    {
+    public function __construct(
+        private readonly FeedbackAuthorizationService $authService,
+        private readonly DefaultOrganizerQuestionsService $defaultOrganizerQuestions
+    ) {
     }
 
     /**
@@ -121,7 +124,21 @@ class FeedbackFormController extends Controller
             $hasSubmitted = false;
             $eligibility = ['eligible' => false, 'attended' => false, 'reason' => null];
 
+            if ($user) {
+                $eligibility = $this->authService->checkSubmissionEligibility($user, $event);
+            }
+
+            // If an approved event staff views a completed event with no form yet, auto-provision the
+            // fixed Organizer Evaluation form so staff can always evaluate the organizer after the event ends.
+            if (!$form && !empty($eligibility['is_event_staff']) && !empty($eligibility['event_ended'])) {
+                $form = $this->defaultOrganizerQuestions->ensureFormForCompletedEvent($event);
+            }
+
             if ($form) {
+                // Ensure every existing form has the fixed default Organizer Evaluation questions
+                $this->defaultOrganizerQuestions->ensureAttached($form);
+                $form->load('questions');
+
                 $isExpired = $form->closes_at !== null && now()->greaterThanOrEqualTo($form->closes_at);
                 $form->setAttribute('is_expired', $isExpired);
                 $form->setAttribute('is_effectively_open', (bool) $form->is_open && !$isExpired);
@@ -169,10 +186,6 @@ class FeedbackFormController extends Controller
                         ->where('user_id', $user->id)
                         ->exists();
                 }
-            }
-
-            if ($user) {
-                $eligibility = $this->authService->checkSubmissionEligibility($user, $event);
             }
 
             return [
@@ -275,19 +288,8 @@ class FeedbackFormController extends Controller
             'closes_at' => $closesAt,
         ]);
 
-        // Automatically attach the standard fixed Organizer Evaluation questions (managed by Admin only)
-        $order = 100;
-        foreach (self::defaultOrganizerQuestions() as $q) {
-            FeedbackQuestion::create([
-                'form_id' => $form->id,
-                'target_type' => 'organizer',
-                'question_text' => $q['question_text'],
-                'question_type' => $q['question_type'],
-                'options_json' => $q['options_json'],
-                'is_required' => $q['is_required'],
-                'display_order' => $order++,
-            ]);
-        }
+        // Automatically attach the current fixed Organizer Evaluation questions (Admin-managed)
+        $this->defaultOrganizerQuestions->ensureAttached($form);
 
         $form->load('questions');
         $this->filterQuestionsForRole($form, $user);

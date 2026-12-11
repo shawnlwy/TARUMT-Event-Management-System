@@ -251,6 +251,21 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
     setShowAddForm((prev) => !prev);
   };
 
+  const handleSyncOrganizerDefaults = async () => {
+    if (!form || !isAdmin) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await feedbackApi.syncOrganizerDefaults(form.id);
+      setNotice({ type: 'success', text: res.data.message });
+      await onRefresh();
+    } catch (err) {
+      setNotice({ type: 'error', text: err.response?.data?.message || 'Failed to sync default organizer questions.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="stack">
       {notice && <div className={`alert alert-${notice.type}`}>{notice.text}</div>}
@@ -333,15 +348,28 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
                   : 'Create and manage Participant Event Feedback questions. Staff Organizer Evaluation questions are fixed and managed by Admin only.'}
               </p>
             </div>
-            <button
-              type="button"
-              className={`btn btn-add-question ${showAddForm ? 'btn-secondary' : 'btn-primary'}`}
-              disabled={busy}
-              onClick={toggleAddForm}
-              title={showAddForm ? 'Close Add Question Form' : 'Add New Question'}
-            >
-              {showAddForm ? '× Close' : '+'}
-            </button>
+            <div className="row gap-sm">
+              {isAdmin && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={busy}
+                  onClick={handleSyncOrganizerDefaults}
+                  title="Save these Organizer Evaluation questions as the fixed default for all events"
+                >
+                  Apply Organizer Questions to All Events
+                </button>
+              )}
+              <button
+                type="button"
+                className={`btn btn-add-question ${showAddForm ? 'btn-secondary' : 'btn-primary'}`}
+                disabled={busy}
+                onClick={toggleAddForm}
+                title={showAddForm ? 'Close Add Question Form' : 'Add New Question'}
+              >
+                {showAddForm ? '× Close' : '+'}
+              </button>
+            </div>
           </div>
 
           <div className="question-list">
