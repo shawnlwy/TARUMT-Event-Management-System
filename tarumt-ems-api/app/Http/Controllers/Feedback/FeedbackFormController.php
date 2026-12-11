@@ -128,10 +128,12 @@ class FeedbackFormController extends Controller
                 $eligibility = $this->authService->checkSubmissionEligibility($user, $event);
             }
 
-            // If an approved event staff views a completed event with no form yet, auto-provision the
-            // fixed Organizer Evaluation form so staff can always evaluate the organizer after the event ends.
-            if (!$form && !empty($eligibility['is_event_staff']) && !empty($eligibility['event_ended'])) {
-                $form = $this->defaultOrganizerQuestions->ensureFormForCompletedEvent($event);
+            $isAdminUser = $user ? $this->authService->isAdmin($user) : false;
+
+            // Auto-provision the default Organizer Evaluation form (with the 3 fixed Admin-managed questions)
+            // for Admins on all events and for approved Event Staff on ended events.
+            if (!$form && ($isAdminUser || (!empty($eligibility['is_event_staff']) && !empty($eligibility['event_ended'])))) {
+                $form = $this->defaultOrganizerQuestions->ensureFormForEvent($event, false);
             }
 
             if ($form) {

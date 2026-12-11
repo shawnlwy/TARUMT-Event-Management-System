@@ -91,17 +91,19 @@ class DefaultOrganizerQuestionsService
     }
 
     /**
-     * Ensure a completed event has a feedback form with the fixed Organizer Evaluation questions
-     * so approved event staff can always evaluate the organizer once the event ends.
+     * Ensure an event has a feedback form with the fixed default Organizer Evaluation questions attached.
+     * When auto-provisioned, is_open defaults to false for Participant Event Feedback until the organizer
+     * opens it, while Admin can immediately manage Organizer Evaluation questions and approved staff
+     * can evaluate the organizer once the event has ended.
      */
-    public function ensureFormForCompletedEvent(Event $event): FeedbackForm
+    public function ensureFormForEvent(Event $event, bool $openForParticipants = false): FeedbackForm
     {
         $form = FeedbackForm::firstOrCreate(
             ['event_id' => $event->id],
             [
-                'title' => "Post-Event Evaluation: {$event->title}",
-                'description' => 'Standard TAR UMT post-event feedback and organizer evaluation form.',
-                'is_open' => true,
+                'title' => "Post-Event Feedback: {$event->title}",
+                'description' => 'Event participants evaluate the event; approved event staff evaluate the organizer.',
+                'is_open' => $openForParticipants,
                 'closes_at' => null,
             ]
         );
@@ -109,6 +111,14 @@ class DefaultOrganizerQuestionsService
         $this->ensureAttached($form);
 
         return $form->fresh()->load('questions');
+    }
+
+    /**
+     * Backwards-compatible alias for completed events.
+     */
+    public function ensureFormForCompletedEvent(Event $event): FeedbackForm
+    {
+        return $this->ensureFormForEvent($event, false);
     }
 
     /**
