@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
 
             // Module 5 demo data: completed events, feedback forms, questions, evaluations.
             $this->call(FeedbackModuleSeeder::class);
+            $this->call(MultiOrganizerDemoSeeder::class);
         }
     }
 }
