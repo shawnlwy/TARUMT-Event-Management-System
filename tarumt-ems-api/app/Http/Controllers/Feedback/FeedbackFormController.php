@@ -1,0 +1,261 @@
+<?php
+
+/**
+ * Author: [Your Full Name]
+ * Module: Module 5 - Event Feedback & Evaluation Module
+ * Function: 1. Feedback Form Management
+ * Description: Handles listing events with feedback forms and CRUD / open-close controls for forms.
+ */
+
+namespace App\Http\Controllers\Feedback;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Feedback\StoreFeedbackFormRequest;
+use App\Http\Requests\Feedback\UpdateFeedbackFormRequest;
+use App\Models\Event;
+use App\Models\FeedbackForm;
+use App\Models\FeedbackSubmission;
+use App\Services\Feedback\FeedbackAuthorizationService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class FeedbackFormController extends Controller
+{
+    public function __construct(private readonly FeedbackAuthorizationService $authService)
+    {
+    }
+
+    /**
+     * List all events alongside their feedback form status, rating overview, and current user eligibility.
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $user?->loadMissing('role');
+
+        $events = Event::query()
+            ->with([
+                'category:id,name',
+                'organizer:id,university_id,full_name',
+                'feedbackForm.questions',
+            ])
+            ->orderByDesc('id')
+            ->get();
+
+        $data = $events->map(function (Event $event) use ($user) {
+            $form = $event->feedbackForm;
+            $stats = null;
+            $hasSubmitted = false;
+            $eligibility = ['eligible' => false, 'attended' => false, 'reason' => null];
+
+            if ($form) {
+                $agg = FeedbackSubmission::query()
+                    ->where('form_id', $form->id)
+                    ->selectRaw('COUNT(*) as total_responses, AVG(overall_rating) as average_rating')
+                    ->first();
+
+                $eventAgg = FeedbackSubmission::query()
+                    ->where('form_id', $form->id)
+                    ->where('evaluation_type', 'event')
+                    ->selectRaw('COUNT(*) as total_responses, AVG(overall_rating) as average_rating')
+                    ->first();
+
+                $orgAgg = FeedbackSubmission::query()
+                    ->where('form_id', $form->id)
+                    ->where('evaluation_type', 'organizer')
+                    ->selectRaw('COUNT(*) as total_responses, AVG(overall_rating) as average_rating')
+                    ->first();
+
+                $stats = [
+                    'total_responses' => (int) ($agg->total_responses ?? 0),
+                    'average_rating' => $agg->average_rating !== null ? round((float) $agg->average_rating, 2) : 0.0,
+                    'event_responses' => (int) ($eventAgg->total_responses ?? 0),
+                    'event_average' => $eventAgg->average_rating !== null ? round((float) $eventAgg->average_rating, 2) : 0.0,
+                    'organizer_responses' => (int) ($orgAgg->total_responses ?? 0),
+                    'organizer_average' => $orgAgg->average_rating !== null ? round((float) $orgAgg->average_rating, 2) : 0.0,
+                ];
+
+                if ($user) {
+                    $hasSubmitted = FeedbackSubmission::query()
+                        ->where('form_id', $form->id)
+                        ->where('user_id', $user->id)
+                        ->exists();
+                }
+            }
+
+            if ($user) {
+                $eligibility = $this->authService->checkSubmissionEligibility($user, $event);
+            }
+
+            return [
+                'event' => [
+                    'id' => $event->id,
+                    'title' => $event->title,
+                    'description' => $event->description,
+                    'status' => $event->status,
+                    'category' => $event->category?->name,
+                    'organizer_id' => $event->organizer_id,
+                    'organizer_name' => $event->organizer?->full_name,
+                ],
+                'can_manage' => $user ? $this->authService->canManageEventFeedback($user, $event) : false,
+                'has_submitted' => $hasSubmitted,
+                'eligibility' => $eligibility,
+                'feedback_form' => $form,
+                'rating_stats' => $stats,
+            ];
+        });
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $data,
+        ]);
+    }
+
+    /**
+     * Show a single feedback form with its ordered questions and event info.
+     */
+    public function show(Request $request, int $formId): JsonResponse
+    {
+        $form = FeedbackForm::with([
+            'event.category:id,name',
+            'event.organizer:id,university_id,full_name',
+            'questions',
+        ])->find($formId);
+
+        if (!$form) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Feedback form not found.',
+            ], 404);
+        }
+
+        $user = $request->user();
+        $user?->loadMissing('role');
+
+        return response()->json([
+            'status' => 'success',
+            'data' => [
+                'form' => $form,
+                'can_manage' => $user ? $this->authService->canManageEventFeedback($user, $form->event) : false,
+                'has_submitted' => $user
+                    ? FeedbackSubmission::where('form_id', $form->id)->where('user_id', $user->id)->exists()
+                    : false,
+                'eligibility' => $user
+                    ? $this->authService->checkSubmissionEligibility($user, $form->event)
+                    : null,
+            ],
+        ]);
+    }
+
+    /**
+     * Create a feedback form for an event (Organizer of the event or Admin only).
+     */
+    public function store(StoreFeedbackFormRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
+        $event = Event::findOrFail($validated['event_id']);
+        $user = $request->user()->loadMissing('role');
+
+        if (!$this->authService->canManageEventFeedback($user, $event)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Forbidden: Only the event organizer or an admin can create a feedback form.',
+            ], 403);
+        }
+
+        $form = FeedbackForm::create([
+            'event_id' => $validated['event_id'],
+            'title' => $validated['title'],
+            'description' => $validated['description'] ?? null,
+            'is_open' => $validated['is_open'] ?? true,
+            'closes_at' => $validated['closes_at'] ?? null,
+        ]);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Feedback form created successfully.',
+            'data' => $form->load('questions'),
+        ], 201);
+    }
+
+    /**
+     * Update an existing feedback form.
+     */
+    public function update(UpdateFeedbackFormRequest $request, int $formId): JsonResponse
+    {
+        $form = FeedbackForm::with('event')->find($formId);
+        if (!$form) {
+            return response()->json(['status' => 'error', 'message' => 'Feedback form not found.'], 404);
+        }
+
+        $user = $request->user()->loadMissing('role');
+        if (!$this->authService->canManageEventFeedback($user, $form->event)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Forbidden: You are not authorized to update this feedback form.',
+            ], 403);
+        }
+
+        $form->update($request->validated());
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Feedback form updated successfully.',
+            'data' => $form->fresh()->load('questions'),
+        ]);
+    }
+
+    /**
+     * Toggle whether a feedback form is open or closed for participant submissions.
+     */
+    public function toggleStatus(Request $request, int $formId): JsonResponse
+    {
+        $form = FeedbackForm::with('event')->find($formId);
+        if (!$form) {
+            return response()->json(['status' => 'error', 'message' => 'Feedback form not found.'], 404);
+        }
+
+        $user = $request->user()->loadMissing('role');
+        if (!$this->authService->canManageEventFeedback($user, $form->event)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Forbidden: Only the event organizer or an admin can open/close this form.',
+            ], 403);
+        }
+
+        $form->is_open = !$form->is_open;
+        $form->save();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => $form->is_open ? 'Feedback form is now open.' : 'Feedback form is now closed.',
+            'data' => $form,
+        ]);
+    }
+
+    /**
+     * Delete a feedback form (cascades questions, submissions, and answers).
+     */
+    public function destroy(Request $request, int $formId): JsonResponse
+    {
+        $form = FeedbackForm::with('event')->find($formId);
+        if (!$form) {
+            return response()->json(['status' => 'error', 'message' => 'Feedback form not found.'], 404);
+        }
+
+        $user = $request->user()->loadMissing('role');
+        if (!$this->authService->canManageEventFeedback($user, $form->event)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Forbidden: You are not authorized to delete this feedback form.',
+            ], 403);
+        }
+
+        $form->delete();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Feedback form deleted successfully.',
+        ]);
+    }
+}
