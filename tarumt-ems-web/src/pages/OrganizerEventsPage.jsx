@@ -7,7 +7,6 @@ import EmptyState from '../components/EmptyState'
 import EventCover from '../components/EventCover'
 import PageHeader from '../components/PageHeader'
 import PageLoading from '../components/PageLoading'
-import AdminAnalyticsDashboard from '../components/AdminAnalyticsDashboard'
 import { useAuth } from '../context/AuthContext'
 import { dateParts, formatDateTime } from '../lib/format'
 import { roleOf } from '../lib/roles'
@@ -80,10 +79,8 @@ export default function OrganizerEventsPage() {
   return (
     <>
       {isAdmin
-        ? <PageHeader title="Admin Home — All Events & Analytics" subtitle="System-wide event & organizer evaluation charts plus seats, waiting lists, and check-ins for every event." />
+        ? <PageHeader title="All events" subtitle="Seats, waiting lists and check-ins for every event, read-only." />
         : <PageHeader title="My events" subtitle="Seats, waiting lists and check-ins for the events you organise." />}
-
-      {isAdmin && <AdminAnalyticsDashboard compactHeader />}
 
       {error && <Alert variant="danger">{error}</Alert>}
 

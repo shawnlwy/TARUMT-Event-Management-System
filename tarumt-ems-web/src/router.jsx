@@ -15,6 +15,7 @@ import RegisterEventPage from './pages/RegisterEventPage'
 import RegistrationDetailPage from './pages/RegistrationDetailPage'
 import StaffEventsPage from './pages/StaffEventsPage'
 import FeedbackEvaluationPage from './pages/FeedbackEvaluationPage'
+import AdminHomePage from './pages/AdminHomePage'
 
 export const router = createBrowserRouter([
   {
@@ -63,6 +64,11 @@ export const router = createBrowserRouter([
           {
             element: <RoleRoute roles={HELPER_ROLES} area="Helping run events" />,
             children: [{ path: 'staff/events', element: <StaffEventsPage /> }],
+          },
+          // Admin Home — system-wide Event & Organizer chart analytics.
+          {
+            element: <RoleRoute roles={['admin']} area="Admin Home Analytics" />,
+            children: [{ path: 'admin/home', element: <AdminHomePage /> }],
           },
           // Module 5: Event Feedback & Evaluation (all authenticated roles;
           // API & page enforce Participant vs Approved Staff vs Organizer Review rules).

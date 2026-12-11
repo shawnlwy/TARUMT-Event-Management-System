@@ -25,6 +25,11 @@ export default function Layout() {
           <Navbar.Toggle aria-controls="main-nav" />
           <Navbar.Collapse id="main-nav">
             <Nav className="me-auto">
+              {roleOf(user) === 'admin' && (
+                <Nav.Link as={NavLink} to="/admin/home">
+                  Home
+                </Nav.Link>
+              )}
               <Nav.Link as={NavLink} to="/events">
                 Events
               </Nav.Link>

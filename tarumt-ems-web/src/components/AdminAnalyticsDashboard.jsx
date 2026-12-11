@@ -117,9 +117,23 @@ export default function AdminAnalyticsDashboard({ compactHeader = false }) {
   if (!data) return null;
 
   const { totals, status_breakdown, event_rating_distribution, organizer_rating_distribution, event_performance, organizer_performance } = data;
-  const ratedOrCompletedEvents = event_performance.filter(
-    (e) => e.total_responses > 0 || e.status === 'completed'
-  );
+
+  const top3Organizers = [...organizer_performance]
+    .sort((a, b) =>
+      (b.staff_organizer_avg - a.staff_organizer_avg) ||
+      (b.participant_event_avg - a.participant_event_avg) ||
+      (b.staff_evaluation_count - a.staff_evaluation_count)
+    )
+    .slice(0, 3);
+
+  const top3Events = [...event_performance]
+    .filter((e) => e.total_responses > 0 || e.status === 'completed')
+    .sort((a, b) =>
+      (b.event_avg_rating - a.event_avg_rating) ||
+      (b.organizer_avg_rating - a.organizer_avg_rating) ||
+      (b.total_responses - a.total_responses)
+    )
+    .slice(0, 3);
 
   return (
     <section className="m5-page m5-admin-overview">
@@ -177,8 +191,8 @@ export default function AdminAnalyticsDashboard({ compactHeader = false }) {
         <div className="card">
           <div className="card-header">
             <div>
-              <h3>Organizer Performance Chart</h3>
-              <p className="muted">Staff Organizer Evaluation vs. Participant Event Rating per organizer</p>
+              <h3>Top 3 Organizers Performance Chart</h3>
+              <p className="muted">Top 3 organizers ranked by Staff Organizer Rating &amp; Participant Event Rating</p>
             </div>
           </div>
 
@@ -192,11 +206,12 @@ export default function AdminAnalyticsDashboard({ compactHeader = false }) {
           </div>
 
           <div className="stack-sm">
-            {organizer_performance.map((org) => (
+            {top3Organizers.map((org, idx) => (
               <div key={org.organizer_id} className="m5-perf-row">
                 <div className="row-between">
-                  <div>
-                    <strong>{org.full_name}</strong>{' '}
+                  <div className="row gap-xs">
+                    <span className="order-pill">#{idx + 1}</span>
+                    <strong>{org.full_name}</strong>
                     <span className="badge badge-muted">{org.faculty || 'TAR UMT'}</span>
                   </div>
                   <small className="muted">
@@ -242,8 +257,8 @@ export default function AdminAnalyticsDashboard({ compactHeader = false }) {
         <div className="card">
           <div className="card-header">
             <div>
-              <h3>Event Rating Comparison Chart</h3>
-              <p className="muted">Click any event to open its full Feedback &amp; Evaluation report</p>
+              <h3>Top 3 Events Rating Comparison Chart</h3>
+              <p className="muted">Top 3 rated events — click any event to open its full Feedback &amp; Evaluation report</p>
             </div>
           </div>
 
@@ -257,10 +272,13 @@ export default function AdminAnalyticsDashboard({ compactHeader = false }) {
           </div>
 
           <div className="stack-sm">
-            {ratedOrCompletedEvents.map((ev) => (
+            {top3Events.map((ev, idx) => (
               <Link key={ev.event_id} to={`/events/${ev.event_id}/feedback`} className="m5-perf-row m5-perf-link">
                 <div className="row-between">
-                  <strong>{ev.title}</strong>
+                  <div className="row gap-xs">
+                    <span className="order-pill">#{idx + 1}</span>
+                    <strong>{ev.title}</strong>
+                  </div>
                   <span className="badge badge-info">{ev.organizer_name}</span>
                 </div>
 

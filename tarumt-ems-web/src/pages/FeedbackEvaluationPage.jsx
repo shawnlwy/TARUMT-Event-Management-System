@@ -13,7 +13,6 @@ import { feedbackApi } from '../services/feedbackApi';
 import FormBuilderPanel from '../components/FormBuilderPanel';
 import FeedbackSubmissionPanel from '../components/FeedbackSubmissionPanel';
 import AnalyticsReportPanel from '../components/AnalyticsReportPanel';
-import AdminAnalyticsDashboard from '../components/AdminAnalyticsDashboard';
 import StarRating from '../components/StarRating';
 import '../styles/module5.css';
 
@@ -378,15 +377,6 @@ export default function FeedbackEvaluationPage() {
           <section className="m5-main">
             {isManager && (
               <nav className="tabs no-print">
-                {roleName === 'admin' && (
-                  <button
-                    type="button"
-                    className={`tab-btn ${activeTab === 'overview' ? 'tab-active' : ''}`}
-                    onClick={() => setActiveTab('overview')}
-                  >
-                    System Overview Charts
-                  </button>
-                )}
                 <button
                   type="button"
                   className={`tab-btn ${activeTab === 'analytics' ? 'tab-active' : ''}`}
@@ -402,10 +392,6 @@ export default function FeedbackEvaluationPage() {
                   {roleName === 'admin' ? 'Manage Organizer Evaluation Questions' : 'Manage Form & Questions'}
                 </button>
               </nav>
-            )}
-
-            {roleName === 'admin' && activeTab === 'overview' && (
-              <AdminAnalyticsDashboard compactHeader />
             )}
 
             {!isManager && (
