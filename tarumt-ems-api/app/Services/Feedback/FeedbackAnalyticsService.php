@@ -11,10 +11,12 @@
 namespace App\Services\Feedback;
 
 use App\Models\AttendanceLog;
+use App\Models\Event;
 use App\Models\EventRegistration;
 use App\Models\FeedbackAnswer;
 use App\Models\FeedbackForm;
 use App\Models\FeedbackSubmission;
+use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
@@ -293,6 +295,109 @@ class FeedbackAnalyticsService
         fclose($handle);
 
         return $csv ?: '';
+    }
+
+    /**
+     * Build system-wide Admin analytics overview across ALL events and ALL organizers.
+     *
+     * @return array<string, mixed>
+     */
+    public function buildAdminOverview(): array
+    {
+        $events = Event::query()
+            ->with(['category:id,name', 'organizer:id,university_id,full_name,email,faculty', 'feedbackForm'])
+            ->orderByDesc('id')
+            ->get();
+
+        $allSubmissions = FeedbackSubmission::query()
+            ->with(['form:id,event_id'])
+            ->get();
+
+        $eventSubs = $allSubmissions->where('evaluation_type', 'event');
+        $organizerSubs = $allSubmissions->where('evaluation_type', 'organizer');
+
+        $eventSummary = $this->summarizeSubset($eventSubs);
+        $organizerSummary = $this->summarizeSubset($organizerSubs);
+
+        // Event status breakdown for donut chart
+        $statusCounts = $events->groupBy('status')->map->count()->all();
+
+        // Group submissions by event_id
+        $subsByEvent = $allSubmissions->groupBy(fn ($s) => $s->form?->event_id);
+
+        // Per-event performance chart data
+        $eventPerformance = $events->map(function (Event $event) use ($subsByEvent) {
+            $subs = $subsByEvent->get($event->id, collect());
+            $evS = $subs->where('evaluation_type', 'event');
+            $orgS = $subs->where('evaluation_type', 'organizer');
+
+            return [
+                'event_id' => $event->id,
+                'title' => $event->title,
+                'status' => $event->status,
+                'category' => $event->category?->name ?? 'General',
+                'organizer_id' => $event->organizer_id,
+                'organizer_name' => $event->organizer?->full_name ?? 'Unknown',
+                'event_avg_rating' => $evS->count() > 0 ? round((float) $evS->avg('overall_rating'), 2) : 0.0,
+                'event_response_count' => $evS->count(),
+                'organizer_avg_rating' => $orgS->count() > 0 ? round((float) $orgS->avg('overall_rating'), 2) : 0.0,
+                'organizer_response_count' => $orgS->count(),
+                'total_responses' => $subs->count(),
+            ];
+        })->values();
+
+        // Per-organizer performance ranking across all organizers in the system
+        $organizers = User::query()
+            ->whereHas('role', fn ($q) => $q->where('name', 'organizer'))
+            ->orderBy('id')
+            ->get(['id', 'university_id', 'full_name', 'email', 'faculty']);
+
+        $eventsByOrganizer = $events->groupBy('organizer_id');
+
+        $organizerPerformance = $organizers->map(function (User $org) use ($eventsByOrganizer, $subsByEvent) {
+            $orgEvents = $eventsByOrganizer->get($org->id, collect());
+            $eventIds = $orgEvents->pluck('id');
+
+            $allOrgSubs = $eventIds->flatMap(fn ($eid) => $subsByEvent->get($eid, collect()));
+            $evS = $allOrgSubs->where('evaluation_type', 'event');
+            $staffS = $allOrgSubs->where('evaluation_type', 'organizer');
+
+            return [
+                'organizer_id' => $org->id,
+                'university_id' => $org->university_id,
+                'full_name' => $org->full_name,
+                'email' => $org->email,
+                'faculty' => $org->faculty,
+                'total_events' => $orgEvents->count(),
+                'completed_events' => $orgEvents->where('status', 'completed')->count(),
+                'published_events' => $orgEvents->where('status', 'published')->count(),
+                'staff_organizer_avg' => $staffS->count() > 0 ? round((float) $staffS->avg('overall_rating'), 2) : 0.0,
+                'staff_evaluation_count' => $staffS->count(),
+                'participant_event_avg' => $evS->count() > 0 ? round((float) $evS->avg('overall_rating'), 2) : 0.0,
+                'participant_feedback_count' => $evS->count(),
+                'low_rating_count' => $allOrgSubs->where('overall_rating', '<=', 2)->count(),
+            ];
+        })->sortByDesc(fn ($row) => [$row['staff_organizer_avg'], $row['participant_event_avg']])->values();
+
+        return [
+            'totals' => [
+                'total_events' => $events->count(),
+                'completed_events' => $events->where('status', 'completed')->count(),
+                'published_events' => $events->where('status', 'published')->count(),
+                'total_organizers' => $organizers->count(),
+                'total_event_feedbacks' => $eventSummary['total_responses'],
+                'overall_event_avg' => $eventSummary['average_rating'],
+                'total_organizer_evaluations' => $organizerSummary['total_responses'],
+                'overall_organizer_avg' => $organizerSummary['average_rating'],
+                'total_low_ratings' => $allSubmissions->where('overall_rating', '<=', 2)->count(),
+            ],
+            'status_breakdown' => $statusCounts,
+            'event_rating_distribution' => $eventSummary['rating_distribution'],
+            'organizer_rating_distribution' => $organizerSummary['rating_distribution'],
+            'event_performance' => $eventPerformance,
+            'organizer_performance' => $organizerPerformance,
+            'generated_at' => now()->toIso8601String(),
+        ];
     }
 
     private function safeCsvCell(string $value): string

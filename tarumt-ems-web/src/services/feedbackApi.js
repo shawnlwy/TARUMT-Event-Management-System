@@ -67,6 +67,7 @@ export const feedbackApi = {
   },
 
   // 6, 7, 8. Analytics, Statistics & Evaluation Reports
+  getAdminOverview: () => client.get('/api/feedback/admin/overview'),
   getAnalytics: (formId) => client.get(`/api/feedback/forms/${formId}/analytics`),
   downloadCsvReport: (formId) =>
     client.get(`/api/feedback/forms/${formId}/report/csv`, { responseType: 'blob' }),

@@ -140,6 +140,7 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
         Route::delete('/submissions/{submissionId}', [FeedbackSubmissionController::class, 'destroy'])->whereNumber('submissionId');
 
         // 6, 7, 8. Feedback Analysis, Statistics & Evaluation Report Export
+        Route::get('/admin/overview', [FeedbackAnalyticsController::class, 'adminOverview']);
         Route::get('/forms/{formId}/analytics', [FeedbackAnalyticsController::class, 'show'])->whereNumber('formId');
         Route::get('/forms/{formId}/report/csv', [FeedbackAnalyticsController::class, 'exportCsv'])->whereNumber('formId');
     });

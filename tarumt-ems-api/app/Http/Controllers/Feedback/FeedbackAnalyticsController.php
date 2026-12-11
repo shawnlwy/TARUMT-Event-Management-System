@@ -29,6 +29,25 @@ class FeedbackAnalyticsController extends Controller
     }
 
     /**
+     * Admin-only system-wide overview across all events and all organizers for Admin Home charts.
+     */
+    public function adminOverview(Request $request): JsonResponse
+    {
+        $user = $request->user()->loadMissing('role');
+        if (!$this->authService->isAdmin($user)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Forbidden: Admin access required to view system-wide analytics.',
+            ], 403);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $this->analyticsService->buildAdminOverview(),
+        ]);
+    }
+
+    /**
      * Return full feedback statistics, rating distribution, question breakdown, and observer activity.
      */
     public function show(Request $request, int $formId): JsonResponse

@@ -700,6 +700,145 @@
   border-radius: 999px;
 }
 
+.m5-page .bar-fill-teal {
+  height: 100%;
+  background: var(--teal, #3fa796);
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.m5-page .bar-fill-gold {
+  height: 100%;
+  background: var(--brand, #e3b341);
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.m5-admin-overview {
+  margin-bottom: 1.75rem;
+}
+
+.m5-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  font-size: 0.8rem;
+  color: var(--muted, #9195a1);
+}
+
+.m5-chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.m5-legend-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.m5-perf-row {
+  display: block;
+  padding: 0.65rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--line, rgba(237, 232, 219, 0.1));
+  background: var(--surface-raised, #1c212b);
+  color: var(--paper, #ede8db);
+  text-decoration: none;
+}
+
+.m5-perf-link:hover {
+  border-color: var(--brand, #e3b341);
+  color: var(--paper, #ede8db);
+}
+
+.m5-dual-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.m5-mini-bar-row {
+  display: grid;
+  grid-template-columns: 64px 1fr 84px;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.78rem;
+}
+
+.m5-mini-label {
+  color: var(--muted, #9195a1);
+  font-weight: 600;
+}
+
+.m5-dist-pair {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid rgba(237, 232, 219, 0.06);
+}
+
+.m5-dist-pair:last-child {
+  border-bottom: none;
+}
+
+.m5-donut-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  padding: 0.5rem 0;
+}
+
+.m5-donut-svg {
+  width: 150px;
+  height: 150px;
+  flex-shrink: 0;
+}
+
+.m5-donut-total {
+  fill: var(--paper, #ede8db);
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+.m5-donut-sub {
+  fill: var(--muted, #9195a1);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.m5-donut-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 165px;
+}
+
+.m5-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.86rem;
+}
+
+.m5-legend-label {
+  flex: 1;
+  color: var(--paper, #ede8db);
+}
+
+.m5-legend-val {
+  color: var(--muted, #9195a1);
+  font-weight: 600;
+}
+
 .m5-page .bar-warn { background: linear-gradient(90deg, var(--clay, #d9684e), #f97316); }
 .m5-page .bar-meta { text-align: right; color: var(--muted, #9195a1); font-size: 0.82rem; }
 
