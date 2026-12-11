@@ -493,6 +493,12 @@
   box-shadow: 0 0 0 2px rgba(227, 179, 65, 0.18);
 }
 
+.m5-page .question-item-fixed {
+  border-style: dashed;
+  border-color: rgba(227, 179, 65, 0.45);
+  background: rgba(227, 179, 65, 0.05);
+}
+
 .m5-page .question-item-top {
   display: flex;
   justify-content: space-between;

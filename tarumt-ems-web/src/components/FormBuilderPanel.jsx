@@ -9,6 +9,7 @@
 
 import { useEffect, useState } from 'react';
 import { feedbackApi } from '../services/feedbackApi';
+import StarRating from './StarRating';
 
 function toLocalDatetimeInput(isoString) {
   if (!isoString) return '';
@@ -398,8 +399,35 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
           </div>
 
           <div className="question-list">
+            {/* Fixed mandatory 5-star rating (cannot be edited or deleted) */}
+            <div className="question-item question-item-fixed">
+              <div className="question-item-top">
+                <div className="question-main">
+                  <div className="question-title-row">
+                    <span className="order-pill">Fixed</span>
+                    <strong>
+                      {isAdmin
+                        ? 'Overall Organizer Rating (1–5 Stars)'
+                        : 'Overall Event Rating (1–5 Stars)'}
+                    </strong>
+                  </div>
+                  <div className="row gap-sm mt-xs">
+                    <span className={`badge ${isAdmin ? 'badge-role' : 'badge-success'}`}>
+                      {isAdmin ? 'For Staff → Evaluate Organizer' : 'For Participants → Evaluate Event'}
+                    </span>
+                    <span className="badge badge-info">5-star rating</span>
+                    <span className="badge badge-warning">Fixed · Required</span>
+                    <StarRating value={5} readOnly size="sm" />
+                  </div>
+                  <small className="muted mt-xs" style={{ display: 'block' }}>
+                    Always included on every {isAdmin ? 'Organizer Evaluation' : 'Event Feedback'} form (locked — cannot be removed).
+                  </small>
+                </div>
+              </div>
+            </div>
+
             {managedQuestions.length === 0 && (
-              <p className="muted">No questions yet. Click the + button to add your first question.</p>
+              <p className="muted">No additional custom questions yet. Click the + button to add one.</p>
             )}
             {managedQuestions.map((q, idx) => {
               const isEditing = editingQId === q.id;

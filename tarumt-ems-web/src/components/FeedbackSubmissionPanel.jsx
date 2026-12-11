@@ -26,7 +26,7 @@ export default function FeedbackSubmissionPanel({ selectedItem, currentUser, onR
     (q) => (q.target_type || 'event') === evaluationType
   );
 
-  const [overallRating, setOverallRating] = useState(5);
+  const [overallRating, setOverallRating] = useState(0);
   const [comments, setComments] = useState('');
   const [answers, setAnswers] = useState({});
   const [myHistory, setMyHistory] = useState([]);
@@ -44,7 +44,7 @@ export default function FeedbackSubmissionPanel({ selectedItem, currentUser, onR
   };
 
   useEffect(() => {
-    setOverallRating(5);
+    setOverallRating(0);
     setComments('');
     setAnswers({});
     setNotice(null);
@@ -65,6 +65,15 @@ export default function FeedbackSubmissionPanel({ selectedItem, currentUser, onR
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form) return;
+    if (overallRating < 1 || overallRating > 5) {
+      setNotice({
+        type: 'error',
+        text: isOrganizerEval
+          ? 'Please select a 1 to 5 star rating for the organizer before submitting.'
+          : 'Please select a 1 to 5 star rating for the event before submitting.',
+      });
+      return;
+    }
     setBusy(true);
     setNotice(null);
     setObserverResult(null);
@@ -221,16 +230,25 @@ export default function FeedbackSubmissionPanel({ selectedItem, currentUser, onR
             ) : (
               <form onSubmit={handleSubmit} className="stack">
                 <div className="rating-box">
-                  <label className="field-label">
-                    {isOrganizerEval
-                      ? `Overall Rating for Organizer (${event.organizer_name}) *`
-                      : 'Overall Event Rating *'}
-                  </label>
+                  <div className="row-between">
+                    <label className="field-label">
+                      {isOrganizerEval
+                        ? `Overall Organizer Rating (${event.organizer_name}) *`
+                        : 'Overall Event Rating *'}
+                    </label>
+                    <span className="badge badge-warning">Fixed · Required (1–5 ★)</span>
+                  </div>
                   <div className="row gap-md mt-xs">
                     <StarRating value={overallRating} onChange={setOverallRating} size="lg" />
                     <span className="rating-label">
-                      <strong>{overallRating} / 5</strong>{' '}
-                      {overallRating <= 2 ? '(Triggers LowRatingAlertObserver!)' : ''}
+                      {overallRating > 0 ? (
+                        <>
+                          <strong>{overallRating} / 5</strong>{' '}
+                          {overallRating <= 2 ? '(Triggers LowRatingAlertObserver!)' : ''}
+                        </>
+                      ) : (
+                        <span className="muted">Select 1 to 5 stars</span>
+                      )}
                     </span>
                   </div>
                 </div>
