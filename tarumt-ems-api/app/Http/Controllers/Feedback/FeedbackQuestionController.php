@@ -74,7 +74,7 @@ class FeedbackQuestionController extends Controller
 
         $validated = $request->validated();
         $isAdmin = $this->authService->isAdmin($user);
-        $targetType = $validated['target_type'] ?? 'event';
+        $targetType = $validated['target_type'] ?? ($isAdmin ? 'organizer' : 'event');
 
         if (!$isAdmin && $targetType === 'organizer') {
             return response()->json([
@@ -83,8 +83,11 @@ class FeedbackQuestionController extends Controller
             ], 403);
         }
 
-        if (!$isAdmin) {
-            $targetType = 'event';
+        if ($isAdmin && $targetType !== 'organizer') {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Forbidden: Administrators can only manage Organizer Evaluation questions.',
+            ], 403);
         }
 
         $nextOrder = ((int) FeedbackQuestion::where('form_id', $form->id)
@@ -144,8 +147,15 @@ class FeedbackQuestionController extends Controller
             ], 403);
         }
 
+        if ($isAdmin && (($question->target_type ?? 'event') !== 'organizer' || $requestedTarget !== 'organizer')) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Forbidden: Administrators can only edit Organizer Evaluation questions.',
+            ], 403);
+        }
+
         $question->update([
-            'target_type' => $isAdmin ? $requestedTarget : 'event',
+            'target_type' => $isAdmin ? 'organizer' : 'event',
             'question_text' => $validated['question_text'],
             'question_type' => $validated['question_type'],
             'options_json' => $validated['question_type'] === 'multiple_choice'
@@ -187,18 +197,16 @@ class FeedbackQuestionController extends Controller
 
         DB::transaction(function () use ($form, $validated, $isAdmin) {
             foreach ($validated['ordered_ids'] as $index => $questionId) {
-                $q = FeedbackQuestion::where('form_id', $form->id)->where('id', $questionId);
-                if (!$isAdmin) {
-                    $q->where('target_type', 'event');
-                }
-                $q->update(['display_order' => $index + 1]);
+                $q = FeedbackQuestion::where('form_id', $form->id)
+                    ->where('id', $questionId)
+                    ->where('target_type', $isAdmin ? 'organizer' : 'event');
+                $q->update(['display_order' => ($isAdmin ? 100 : 1) + $index]);
             }
         });
 
-        $questions = $form->fresh()->questions;
-        if (!$isAdmin) {
-            $questions = $questions->filter(fn ($q) => ($q->target_type ?? 'event') === 'event')->values();
-        }
+        $questions = $form->fresh()->questions
+            ->filter(fn ($q) => ($q->target_type ?? 'event') === ($isAdmin ? 'organizer' : 'event'))
+            ->values();
 
         return response()->json([
             'status' => 'success',
@@ -226,10 +234,19 @@ class FeedbackQuestionController extends Controller
             ], 403);
         }
 
-        if (!$this->authService->isAdmin($user) && ($question->target_type ?? 'event') === 'organizer') {
+        $isAdmin = $this->authService->isAdmin($user);
+
+        if (!$isAdmin && ($question->target_type ?? 'event') === 'organizer') {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Forbidden: Organizer Evaluation questions are fixed and managed by administrators only.',
+            ], 403);
+        }
+
+        if ($isAdmin && ($question->target_type ?? 'event') !== 'organizer') {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Forbidden: Administrators can only delete Organizer Evaluation questions.',
             ], 403);
         }
 

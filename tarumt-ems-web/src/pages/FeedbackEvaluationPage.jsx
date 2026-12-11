@@ -217,7 +217,7 @@ export default function FeedbackEvaluationPage() {
                   className={`tab-btn ${activeTab === 'builder' ? 'tab-active' : ''}`}
                   onClick={() => setActiveTab('builder')}
                 >
-                  Manage Form &amp; Questions
+                  {roleName === 'admin' ? 'Manage Organizer Evaluation Questions' : 'Manage Form & Questions'}
                 </button>
               </nav>
             )}

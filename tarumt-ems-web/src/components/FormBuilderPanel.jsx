@@ -2,6 +2,9 @@
  * Author: [Your Full Name]
  * Module: Module 5 - Event Feedback & Evaluation Module
  * Functions: 1. Feedback Form Management, 2. Feedback Question Management
+ * RBAC:
+ *   - Organizer: manages Event Feedback Form settings and Participant Event Feedback ('event') questions only.
+ *   - Admin: manages fixed Staff Organizer Evaluation ('organizer') questions only (+ sync as default to all events).
  */
 
 import { useEffect, useState } from 'react';
@@ -21,14 +24,18 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
   const canManage = selectedItem?.can_manage;
   const roleName = (typeof currentUser?.role === 'string' ? currentUser.role : currentUser?.role?.name || '').toLowerCase();
   const isAdmin = roleName === 'admin';
+  const managedTargetType = isAdmin ? 'organizer' : 'event';
+
+  const managedQuestions = (form?.questions || []).filter(
+    (q) => (q.target_type || 'event') === managedTargetType
+  );
 
   const [formTitle, setFormTitle] = useState('');
   const [formDesc, setFormDesc] = useState('');
   const [closesAt, setClosesAt] = useState('');
 
-  // Inline Edit state for an existing question
+  // Inline Edit state
   const [editingQId, setEditingQId] = useState(null);
-  const [editTargetType, setEditTargetType] = useState('event');
   const [editText, setEditText] = useState('');
   const [editType, setEditType] = useState('rating');
   const [editOptions, setEditOptions] = useState('');
@@ -36,10 +43,9 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
 
   // Collapsible Add New Question state (toggled by + button)
   const [showAddForm, setShowAddForm] = useState(false);
-  const [newTargetType, setNewTargetType] = useState('event');
   const [newText, setNewText] = useState('');
   const [newType, setNewType] = useState('rating');
-  const [newOptions, setNewOptions] = useState('Excellent, Good, Average, Poor');
+  const [newOptions, setNewOptions] = useState('Exceeds Expectations, Meets Expectations, Needs Improvement, Unsatisfactory');
   const [newRequired, setNewRequired] = useState(true);
 
   const [busy, setBusy] = useState(false);
@@ -49,6 +55,11 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
     setNotice(null);
     setEditingQId(null);
     setShowAddForm(false);
+    setNewOptions(
+      isAdmin
+        ? 'Exceeds Expectations, Meets Expectations, Needs Minor Improvement, Unsatisfactory'
+        : 'Excellent, Good, Average, Poor'
+    );
     if (form) {
       setFormTitle(form.title || '');
       setFormDesc(form.description || '');
@@ -58,23 +69,24 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
       setFormDesc('Please share your honest ratings and suggestions to help us improve future TAR UMT events.');
       setClosesAt('');
     }
-  }, [event?.id, form?.id]);
+  }, [event?.id, form?.id, isAdmin]);
 
   if (!event) {
-    return <div className="card">Select an event from the left panel to manage its feedback form.</div>;
+    return <div className="card">Select an event from the left panel to manage questions.</div>;
   }
 
   if (!canManage) {
     return (
       <div className="card alert-warning">
         <strong>Organizer / Admin Access Only (RBAC):</strong> Only the organizer of <em>{event.title}</em> or an
-        administrator can create, edit, or manage feedback forms and questions.
+        administrator can manage feedback questions.
       </div>
     );
   }
 
   const handleSaveForm = async (e) => {
     e.preventDefault();
+    if (isAdmin) return;
     setBusy(true);
     setNotice(null);
     try {
@@ -100,7 +112,7 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
   };
 
   const handleToggleStatus = async () => {
-    if (!form) return;
+    if (!form || isAdmin) return;
     setBusy(true);
     setNotice(null);
     try {
@@ -115,7 +127,7 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
   };
 
   const handleDeleteForm = async () => {
-    if (!form || !window.confirm('Delete this feedback form and all its questions/responses?')) return;
+    if (!form || isAdmin || !window.confirm('Delete this feedback form and all its questions/responses?')) return;
     setBusy(true);
     setNotice(null);
     try {
@@ -136,7 +148,6 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
     }
     setShowAddForm(false);
     setEditingQId(q.id);
-    setEditTargetType(q.target_type || 'event');
     setEditText(q.question_text);
     setEditType(q.question_type);
     setEditRequired(Boolean(q.is_required));
@@ -150,7 +161,7 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
     setNotice(null);
     try {
       const payload = {
-        target_type: isAdmin ? editTargetType : 'event',
+        target_type: managedTargetType,
         question_text: editText,
         question_type: editType,
         is_required: editRequired,
@@ -182,7 +193,7 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
     setNotice(null);
     try {
       const payload = {
-        target_type: isAdmin ? newTargetType : 'event',
+        target_type: managedTargetType,
         question_text: newText,
         question_type: newType,
         is_required: newRequired,
@@ -195,11 +206,9 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
             : null,
       };
       await feedbackApi.addQuestion(form.id, payload);
-      setNotice({ type: 'success', text: 'Question added to form.' });
-      setNewTargetType('event');
+      setNotice({ type: 'success', text: 'Question added.' });
       setNewText('');
       setNewType('rating');
-      setNewOptions('Excellent, Good, Average, Poor');
       setNewRequired(true);
       setShowAddForm(false);
       await onRefresh();
@@ -228,7 +237,7 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
   };
 
   const handleMoveQuestion = async (index, direction) => {
-    const questions = [...(form?.questions || [])];
+    const questions = [...managedQuestions];
     const target = index + direction;
     if (target < 0 || target >= questions.length) return;
     [questions[index], questions[target]] = [questions[target], questions[index]];
@@ -270,81 +279,97 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
     <div className="stack">
       {notice && <div className={`alert alert-${notice.type}`}>{notice.text}</div>}
 
-      <div className="card">
-        <div className="card-header">
-          <div>
-            <h3>{form ? 'Feedback Form Settings' : 'Create Feedback Form'}</h3>
-            <p className="muted">Event: {event.title}</p>
+      {/* Organizer-only: Event Feedback Form Settings */}
+      {!isAdmin && (
+        <div className="card">
+          <div className="card-header">
+            <div>
+              <h3>{form ? 'Event Feedback Form Settings' : 'Create Event Feedback Form'}</h3>
+              <p className="muted">Event: {event.title}</p>
+            </div>
+            {form &&
+              (() => {
+                const isExpired = Boolean(
+                  form.is_expired || (form.closes_at && new Date(form.closes_at).getTime() <= Date.now())
+                );
+                const effectivelyOpen = Boolean(form.is_open) && !isExpired;
+                return (
+                  <div className="row gap-sm">
+                    <span
+                      className={`badge ${
+                        effectivelyOpen ? 'badge-success' : isExpired ? 'badge-warning' : 'badge-muted'
+                      }`}
+                    >
+                      {effectivelyOpen ? 'Open for Submissions' : isExpired ? 'Closed (Deadline Passed)' : 'Closed'}
+                    </span>
+                    <button type="button" className="btn btn-secondary" disabled={busy} onClick={handleToggleStatus}>
+                      {form.is_open ? 'Close Form' : 'Reopen Form'}
+                    </button>
+                    <button type="button" className="btn btn-danger-outline" disabled={busy} onClick={handleDeleteForm}>
+                      Delete Form
+                    </button>
+                  </div>
+                );
+              })()}
           </div>
-          {form &&
-            (() => {
-              const isExpired = Boolean(
-                form.is_expired || (form.closes_at && new Date(form.closes_at).getTime() <= Date.now())
-              );
-              const effectivelyOpen = Boolean(form.is_open) && !isExpired;
-              return (
-                <div className="row gap-sm">
-                  <span
-                    className={`badge ${
-                      effectivelyOpen ? 'badge-success' : isExpired ? 'badge-warning' : 'badge-muted'
-                    }`}
-                  >
-                    {effectivelyOpen ? 'Open for Submissions' : isExpired ? 'Closed (Deadline Passed)' : 'Closed'}
-                  </span>
-                  <button type="button" className="btn btn-secondary" disabled={busy} onClick={handleToggleStatus}>
-                    {form.is_open ? 'Close Form' : 'Reopen Form'}
-                  </button>
-                  <button type="button" className="btn btn-danger-outline" disabled={busy} onClick={handleDeleteForm}>
-                    Delete Form
-                  </button>
-                </div>
-              );
-            })()}
+
+          <form onSubmit={handleSaveForm} className="form-grid">
+            <label className="field">
+              <span>Form Title *</span>
+              <input
+                type="text"
+                required
+                minLength={3}
+                maxLength={200}
+                value={formTitle}
+                onChange={(e) => setFormTitle(e.target.value)}
+              />
+            </label>
+            <label className="field">
+              <span>Closes At (Optional)</span>
+              <input type="datetime-local" value={closesAt} onChange={(e) => setClosesAt(e.target.value)} />
+              <small className="muted">
+                Automatic deadline — participant submissions lock after this date &amp; time (leave blank for no deadline).
+              </small>
+            </label>
+            <label className="field full-width">
+              <span>Description</span>
+              <textarea rows={3} value={formDesc} onChange={(e) => setFormDesc(e.target.value)} />
+            </label>
+            <div className="full-width">
+              <button type="submit" className="btn btn-primary" disabled={busy}>
+                {form ? 'Save Form Changes' : 'Create Feedback Form'}
+              </button>
+            </div>
+          </form>
         </div>
+      )}
 
-        <form onSubmit={handleSaveForm} className="form-grid">
-          <label className="field">
-            <span>Form Title *</span>
-            <input
-              type="text"
-              required
-              minLength={3}
-              maxLength={200}
-              value={formTitle}
-              onChange={(e) => setFormTitle(e.target.value)}
-            />
-          </label>
-          <label className="field">
-            <span>Closes At (Optional)</span>
-            <input type="datetime-local" value={closesAt} onChange={(e) => setClosesAt(e.target.value)} />
-            <small className="muted">
-              Automatic deadline — submissions lock after this date &amp; time (leave blank for no deadline).
-            </small>
-          </label>
-          <label className="field full-width">
-            <span>Description</span>
-            <textarea rows={3} value={formDesc} onChange={(e) => setFormDesc(e.target.value)} />
-          </label>
-          <div className="full-width">
-            <button type="submit" className="btn btn-primary" disabled={busy}>
-              {form ? 'Save Form Changes' : 'Create Feedback Form'}
-            </button>
-          </div>
-        </form>
-      </div>
+      {/* Admin notice if selected event has no form yet */}
+      {isAdmin && !form && (
+        <div className="card">
+          <h3>Organizer Evaluation Questions (Admin Managed)</h3>
+          <p className="muted mt-xs">
+            <strong>{event.title}</strong> does not have an evaluation form yet. Select an event with an existing form
+            (such as <em>TAR UMT Full-Stack Web Security Workshop 2026</em>) to edit and sync the default Organizer
+            Evaluation questions.
+          </p>
+        </div>
+      )}
 
+      {/* Questions Card: Organizer sees Event Feedback questions only; Admin sees Organizer Evaluation questions only */}
       {form && (
         <div className="card">
           <div className="card-header">
             <div>
               <h3>
                 {isAdmin
-                  ? `Feedback & Organizer Evaluation Questions (${form.questions?.length || 0})`
-                  : `Event Feedback Questions (${form.questions?.length || 0})`}
+                  ? `Organizer Evaluation Questions (${managedQuestions.length})`
+                  : `Event Feedback Questions (${managedQuestions.length})`}
               </h3>
               <p className="muted">
                 {isAdmin
-                  ? 'Admin can manage both Participant Event Feedback questions and fixed Staff Organizer Evaluation questions.'
+                  ? `Event: ${event.title} · Admin manages the fixed Organizer Evaluation questions answered by approved event staff after the event ends.`
                   : 'Create and manage Participant Event Feedback questions. Staff Organizer Evaluation questions are fixed and managed by Admin only.'}
               </p>
             </div>
@@ -357,7 +382,7 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
                   onClick={handleSyncOrganizerDefaults}
                   title="Save these Organizer Evaluation questions as the fixed default for all events"
                 >
-                  Apply Organizer Questions to All Events
+                  Apply to All Events
                 </button>
               )}
               <button
@@ -373,10 +398,10 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
           </div>
 
           <div className="question-list">
-            {(form.questions || []).length === 0 && (
-              <p className="muted">No custom questions yet. Click the + button to add your first question.</p>
+            {managedQuestions.length === 0 && (
+              <p className="muted">No questions yet. Click the + button to add your first question.</p>
             )}
-            {(form.questions || []).map((q, idx) => {
+            {managedQuestions.map((q, idx) => {
               const isEditing = editingQId === q.id;
               return (
                 <div key={q.id} className={`question-item ${isEditing ? 'question-item-editing' : ''}`}>
@@ -387,14 +412,8 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
                         <strong>{q.question_text}</strong>
                       </div>
                       <div className="row gap-sm mt-xs">
-                        <span
-                          className={`badge ${
-                            (q.target_type || 'event') === 'organizer' ? 'badge-role' : 'badge-success'
-                          }`}
-                        >
-                          {(q.target_type || 'event') === 'organizer'
-                            ? 'For Staff → Evaluate Organizer'
-                            : 'For Participants → Evaluate Event'}
+                        <span className={`badge ${isAdmin ? 'badge-role' : 'badge-success'}`}>
+                          {isAdmin ? 'For Staff → Evaluate Organizer' : 'For Participants → Evaluate Event'}
                         </span>
                         <span className="badge badge-info">{q.question_type}</span>
                         {q.is_required ? (
@@ -421,7 +440,7 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
                       <button
                         type="button"
                         className="btn btn-sm q-btn-icon"
-                        disabled={busy || idx === form.questions.length - 1}
+                        disabled={busy || idx === managedQuestions.length - 1}
                         onClick={() => handleMoveQuestion(idx, 1)}
                         title="Move Down"
                       >
@@ -459,16 +478,7 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
                           onChange={(e) => setEditText(e.target.value)}
                         />
                       </label>
-                      {isAdmin && (
-                        <label className="field">
-                          <span>Target Audience / Evaluation Type</span>
-                          <select value={editTargetType} onChange={(e) => setEditTargetType(e.target.value)}>
-                            <option value="event">Event Feedback (for Participants / Students)</option>
-                            <option value="organizer">Organizer Evaluation (for Staff — Admin Only)</option>
-                          </select>
-                        </label>
-                      )}
-                      <label className={`field ${!isAdmin ? 'full-width' : ''}`}>
+                      <label className="field full-width">
                         <span>Question Type</span>
                         <select value={editType} onChange={(e) => setEditType(e.target.value)}>
                           <option value="rating">Rating (1–5 Stars)</option>
@@ -518,7 +528,9 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
 
           {showAddForm ? (
             <form onSubmit={handleAddQuestion} className="add-question-panel form-grid">
-              <h4 className="full-width">Add New Question</h4>
+              <h4 className="full-width">
+                {isAdmin ? 'Add Organizer Evaluation Question' : 'Add Event Feedback Question'}
+              </h4>
               <label className="field full-width">
                 <span>Question Text *</span>
                 <input
@@ -526,22 +538,17 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
                   required
                   minLength={3}
                   maxLength={500}
-                  placeholder="e.g., How satisfied were you with the event venue?"
+                  placeholder={
+                    isAdmin
+                      ? 'e.g., How clearly did the organizer communicate duties to event staff?'
+                      : 'e.g., How satisfied were you with the event venue?'
+                  }
                   value={newText}
                   onChange={(e) => setNewText(e.target.value)}
                   autoFocus
                 />
               </label>
-              {isAdmin && (
-                <label className="field">
-                  <span>Target Audience / Evaluation Type</span>
-                  <select value={newTargetType} onChange={(e) => setNewTargetType(e.target.value)}>
-                    <option value="event">Event Feedback (for Participants / Students)</option>
-                    <option value="organizer">Organizer Evaluation (for Staff — Admin Only)</option>
-                  </select>
-                </label>
-              )}
-              <label className={`field ${!isAdmin ? 'full-width' : ''}`}>
+              <label className="field full-width">
                 <span>Question Type</span>
                 <select value={newType} onChange={(e) => setNewType(e.target.value)}>
                   <option value="rating">Rating (1–5 Stars)</option>
@@ -590,7 +597,7 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
                 className="btn btn-add-circle"
                 disabled={busy}
                 onClick={toggleAddForm}
-                title="Add New Question"
+                title={isAdmin ? 'Add Organizer Evaluation Question' : 'Add Event Feedback Question'}
                 aria-label="Add New Question"
               >
                 +

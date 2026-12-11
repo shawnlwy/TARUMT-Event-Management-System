@@ -261,7 +261,7 @@ class FeedbackFormController extends Controller
     }
 
     /**
-     * Create a feedback form for an event (Organizer of the event or Admin only).
+     * Create a feedback form for an event (Event Organizer only).
      */
     public function store(StoreFeedbackFormRequest $request): JsonResponse
     {
@@ -269,10 +269,10 @@ class FeedbackFormController extends Controller
         $event = Event::findOrFail($validated['event_id']);
         $user = $request->user()->loadMissing('role');
 
-        if (!$this->authService->canManageEventFeedback($user, $event)) {
+        if ($this->authService->isAdmin($user) || !$this->authService->canManageEventFeedback($user, $event)) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Forbidden: Only the event organizer or an admin can create a feedback form.',
+                'message' => 'Forbidden: Only the event organizer can create an Event Feedback form.',
             ], 403);
         }
 
@@ -302,7 +302,7 @@ class FeedbackFormController extends Controller
     }
 
     /**
-     * Update an existing feedback form.
+     * Update an existing feedback form (Event Organizer only).
      */
     public function update(UpdateFeedbackFormRequest $request, int $formId): JsonResponse
     {
@@ -312,10 +312,10 @@ class FeedbackFormController extends Controller
         }
 
         $user = $request->user()->loadMissing('role');
-        if (!$this->authService->canManageEventFeedback($user, $form->event)) {
+        if ($this->authService->isAdmin($user) || !$this->authService->canManageEventFeedback($user, $form->event)) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Forbidden: You are not authorized to update this feedback form.',
+                'message' => 'Forbidden: Only the event organizer can update Event Feedback form settings.',
             ], 403);
         }
 
@@ -335,7 +335,7 @@ class FeedbackFormController extends Controller
     }
 
     /**
-     * Toggle whether a feedback form is open or closed for participant submissions.
+     * Toggle whether a feedback form is open or closed (Event Organizer only).
      */
     public function toggleStatus(Request $request, int $formId): JsonResponse
     {
@@ -345,10 +345,10 @@ class FeedbackFormController extends Controller
         }
 
         $user = $request->user()->loadMissing('role');
-        if (!$this->authService->canManageEventFeedback($user, $form->event)) {
+        if ($this->authService->isAdmin($user) || !$this->authService->canManageEventFeedback($user, $form->event)) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Forbidden: Only the event organizer or an admin can open/close this form.',
+                'message' => 'Forbidden: Only the event organizer can open or close the Event Feedback form.',
             ], 403);
         }
 
@@ -363,7 +363,7 @@ class FeedbackFormController extends Controller
     }
 
     /**
-     * Delete a feedback form (cascades questions, submissions, and answers).
+     * Delete a feedback form (Event Organizer only).
      */
     public function destroy(Request $request, int $formId): JsonResponse
     {
@@ -373,10 +373,10 @@ class FeedbackFormController extends Controller
         }
 
         $user = $request->user()->loadMissing('role');
-        if (!$this->authService->canManageEventFeedback($user, $form->event)) {
+        if ($this->authService->isAdmin($user) || !$this->authService->canManageEventFeedback($user, $form->event)) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Forbidden: You are not authorized to delete this feedback form.',
+                'message' => 'Forbidden: Only the event organizer can delete the Event Feedback form.',
             ], 403);
         }
 
