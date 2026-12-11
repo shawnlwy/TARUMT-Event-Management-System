@@ -15,6 +15,7 @@ use App\Http\Requests\Feedback\UpdateFeedbackFormRequest;
 use App\Models\Event;
 use App\Models\EventRegistration;
 use App\Models\FeedbackForm;
+use App\Models\FeedbackQuestion;
 use App\Models\FeedbackSubmission;
 use App\Services\Feedback\FeedbackAuthorizationService;
 use Carbon\Carbon;
@@ -27,6 +28,51 @@ class FeedbackFormController extends Controller
 {
     public function __construct(private readonly FeedbackAuthorizationService $authService)
     {
+    }
+
+    /**
+     * Standard fixed Organizer Evaluation questions automatically attached to every new form (Admin-managed only).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function defaultOrganizerQuestions(): array
+    {
+        return [
+            [
+                'question_text' => 'How effectively did the organizer manage event planning, schedule, and venue coordination?',
+                'question_type' => 'rating',
+                'options_json' => null,
+                'is_required' => true,
+            ],
+            [
+                'question_text' => "How would you rate the organizer's compliance with TAR UMT procedures and safety guidelines?",
+                'question_type' => 'multiple_choice',
+                'options_json' => ['Exceeds Expectations', 'Meets Expectations', 'Needs Minor Improvement', 'Unsatisfactory'],
+                'is_required' => true,
+            ],
+            [
+                'question_text' => 'Staff remarks and recommendations for the organizer:',
+                'question_type' => 'text',
+                'options_json' => null,
+                'is_required' => false,
+            ],
+        ];
+    }
+
+    /**
+     * Filter questions visible on a form according to the user's role:
+     * - Organizer: sees Event Feedback ('event') questions only (Organizer Evaluation questions are Admin-managed).
+     * - Admin & Members: sees full question list (submission panel filters per participant/staff role).
+     */
+    private function filterQuestionsForRole(FeedbackForm $form, ?\App\Models\User $user): void
+    {
+        $roleName = strtolower((string) ($user?->role?->name ?? ''));
+        if ($roleName === 'organizer') {
+            $filtered = $form->questions
+                ->filter(fn ($q) => ($q->target_type ?? 'event') === 'event')
+                ->values();
+            $form->setRelation('questions', $filtered);
+        }
     }
 
     /**
@@ -79,6 +125,7 @@ class FeedbackFormController extends Controller
                 $isExpired = $form->closes_at !== null && now()->greaterThanOrEqualTo($form->closes_at);
                 $form->setAttribute('is_expired', $isExpired);
                 $form->setAttribute('is_effectively_open', (bool) $form->is_open && !$isExpired);
+                $this->filterQuestionsForRole($form, $user);
 
                 $isAdmin = $user ? $this->authService->isAdmin($user) : false;
 
@@ -183,6 +230,7 @@ class FeedbackFormController extends Controller
         $isExpired = $form->closes_at !== null && now()->greaterThanOrEqualTo($form->closes_at);
         $form->setAttribute('is_expired', $isExpired);
         $form->setAttribute('is_effectively_open', (bool) $form->is_open && !$isExpired);
+        $this->filterQuestionsForRole($form, $user);
 
         return response()->json([
             'status' => 'success',
@@ -227,10 +275,27 @@ class FeedbackFormController extends Controller
             'closes_at' => $closesAt,
         ]);
 
+        // Automatically attach the standard fixed Organizer Evaluation questions (managed by Admin only)
+        $order = 100;
+        foreach (self::defaultOrganizerQuestions() as $q) {
+            FeedbackQuestion::create([
+                'form_id' => $form->id,
+                'target_type' => 'organizer',
+                'question_text' => $q['question_text'],
+                'question_type' => $q['question_type'],
+                'options_json' => $q['options_json'],
+                'is_required' => $q['is_required'],
+                'display_order' => $order++,
+            ]);
+        }
+
+        $form->load('questions');
+        $this->filterQuestionsForRole($form, $user);
+
         return response()->json([
             'status' => 'success',
             'message' => 'Feedback form created successfully.',
-            'data' => $form->load('questions'),
+            'data' => $form,
         ], 201);
     }
 

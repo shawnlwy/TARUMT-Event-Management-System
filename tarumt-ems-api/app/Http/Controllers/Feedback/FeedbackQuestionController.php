@@ -4,7 +4,9 @@
  * Author: [Your Full Name]
  * Module: Module 5 - Event Feedback & Evaluation Module
  * Function: 2. Feedback Question Management
- * Description: Manages adding, updating, reordering, and deleting feedback form questions.
+ * Rules:
+ *   - Organizers can ONLY view, create, edit, reorder, and delete Event Feedback ('event') questions.
+ *   - Organizer Evaluation ('organizer') questions are fixed and managed by Administrators ONLY.
  */
 
 namespace App\Http\Controllers\Feedback;
@@ -25,23 +27,32 @@ class FeedbackQuestionController extends Controller
     }
 
     /**
-     * List all questions for a given feedback form in display order.
+     * List questions for a feedback form (Organizers only see 'event' questions; Admins see all).
      */
-    public function index(int $formId): JsonResponse
+    public function index(Request $request, int $formId): JsonResponse
     {
         $form = FeedbackForm::with('questions')->find($formId);
         if (!$form) {
             return response()->json(['status' => 'error', 'message' => 'Feedback form not found.'], 404);
         }
 
+        $user = $request->user()?->loadMissing('role');
+        $roleName = strtolower((string) ($user?->role?->name ?? ''));
+        $questions = $form->questions;
+
+        if ($roleName === 'organizer') {
+            $questions = $questions->filter(fn ($q) => ($q->target_type ?? 'event') === 'event')->values();
+        }
+
         return response()->json([
             'status' => 'success',
-            'data' => $form->questions,
+            'data' => $questions,
         ]);
     }
 
     /**
      * Add a new question to a feedback form.
+     * Organizers may only add Event Feedback ('event') questions; only Admins may add 'organizer' questions.
      */
     public function store(StoreFeedbackQuestionRequest $request, int $formId): JsonResponse
     {
@@ -59,11 +70,31 @@ class FeedbackQuestionController extends Controller
         }
 
         $validated = $request->validated();
-        $nextOrder = ((int) FeedbackQuestion::where('form_id', $form->id)->max('display_order')) + 1;
+        $isAdmin = $this->authService->isAdmin($user);
+        $targetType = $validated['target_type'] ?? 'event';
+
+        if (!$isAdmin && $targetType === 'organizer') {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Forbidden: Organizer Evaluation questions are fixed and managed by administrators only.',
+            ], 403);
+        }
+
+        if (!$isAdmin) {
+            $targetType = 'event';
+        }
+
+        $nextOrder = ((int) FeedbackQuestion::where('form_id', $form->id)
+            ->where('target_type', $targetType)
+            ->max('display_order')) + 1;
+
+        if ($targetType === 'organizer' && $nextOrder < 100) {
+            $nextOrder = 100;
+        }
 
         $question = FeedbackQuestion::create([
             'form_id' => $form->id,
-            'target_type' => $validated['target_type'] ?? 'event',
+            'target_type' => $targetType,
             'question_text' => $validated['question_text'],
             'question_type' => $validated['question_type'],
             'options_json' => $validated['question_type'] === 'multiple_choice'
@@ -82,6 +113,7 @@ class FeedbackQuestionController extends Controller
 
     /**
      * Update an existing feedback question.
+     * Organizers cannot modify Organizer Evaluation ('organizer') questions or change a question's target to 'organizer'.
      */
     public function update(StoreFeedbackQuestionRequest $request, int $questionId): JsonResponse
     {
@@ -98,9 +130,19 @@ class FeedbackQuestionController extends Controller
             ], 403);
         }
 
+        $isAdmin = $this->authService->isAdmin($user);
         $validated = $request->validated();
+        $requestedTarget = $validated['target_type'] ?? ($question->target_type ?? 'event');
+
+        if (!$isAdmin && (($question->target_type ?? 'event') === 'organizer' || $requestedTarget === 'organizer')) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Forbidden: Organizer Evaluation questions are fixed and managed by administrators only.',
+            ], 403);
+        }
+
         $question->update([
-            'target_type' => $validated['target_type'] ?? ($question->target_type ?? 'event'),
+            'target_type' => $isAdmin ? $requestedTarget : 'event',
             'question_text' => $validated['question_text'],
             'question_type' => $validated['question_type'],
             'options_json' => $validated['question_type'] === 'multiple_choice'
@@ -119,6 +161,7 @@ class FeedbackQuestionController extends Controller
 
     /**
      * Reorder questions within a feedback form.
+     * Organizers can only reorder 'event' questions; Admins can reorder all.
      */
     public function reorder(Request $request, int $formId): JsonResponse
     {
@@ -137,23 +180,33 @@ class FeedbackQuestionController extends Controller
             'ordered_ids.*' => ['required', 'integer', 'distinct'],
         ]);
 
-        DB::transaction(function () use ($form, $validated) {
+        $isAdmin = $this->authService->isAdmin($user);
+
+        DB::transaction(function () use ($form, $validated, $isAdmin) {
             foreach ($validated['ordered_ids'] as $index => $questionId) {
-                FeedbackQuestion::where('form_id', $form->id)
-                    ->where('id', $questionId)
-                    ->update(['display_order' => $index + 1]);
+                $q = FeedbackQuestion::where('form_id', $form->id)->where('id', $questionId);
+                if (!$isAdmin) {
+                    $q->where('target_type', 'event');
+                }
+                $q->update(['display_order' => $index + 1]);
             }
         });
+
+        $questions = $form->fresh()->questions;
+        if (!$isAdmin) {
+            $questions = $questions->filter(fn ($q) => ($q->target_type ?? 'event') === 'event')->values();
+        }
 
         return response()->json([
             'status' => 'success',
             'message' => 'Question order updated.',
-            'data' => $form->fresh()->questions,
+            'data' => $questions,
         ]);
     }
 
     /**
      * Delete a feedback question.
+     * Organizers cannot delete fixed Organizer Evaluation ('organizer') questions.
      */
     public function destroy(Request $request, int $questionId): JsonResponse
     {
@@ -167,6 +220,13 @@ class FeedbackQuestionController extends Controller
             return response()->json([
                 'status' => 'error',
                 'message' => 'Forbidden: You are not authorized to delete this question.',
+            ], 403);
+        }
+
+        if (!$this->authService->isAdmin($user) && ($question->target_type ?? 'event') === 'organizer') {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Forbidden: Organizer Evaluation questions are fixed and managed by administrators only.',
             ], 403);
         }
 

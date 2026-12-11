@@ -15,10 +15,12 @@ function toLocalDatetimeInput(isoString) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export default function FormBuilderPanel({ selectedItem, onRefresh }) {
+export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh }) {
   const event = selectedItem?.event;
   const form = selectedItem?.feedback_form;
   const canManage = selectedItem?.can_manage;
+  const roleName = (typeof currentUser?.role === 'string' ? currentUser.role : currentUser?.role?.name || '').toLowerCase();
+  const isAdmin = roleName === 'admin';
 
   const [formTitle, setFormTitle] = useState('');
   const [formDesc, setFormDesc] = useState('');
@@ -148,7 +150,7 @@ export default function FormBuilderPanel({ selectedItem, onRefresh }) {
     setNotice(null);
     try {
       const payload = {
-        target_type: editTargetType,
+        target_type: isAdmin ? editTargetType : 'event',
         question_text: editText,
         question_type: editType,
         is_required: editRequired,
@@ -180,7 +182,7 @@ export default function FormBuilderPanel({ selectedItem, onRefresh }) {
     setNotice(null);
     try {
       const payload = {
-        target_type: newTargetType,
+        target_type: isAdmin ? newTargetType : 'event',
         question_text: newText,
         question_type: newType,
         is_required: newRequired,
@@ -320,8 +322,16 @@ export default function FormBuilderPanel({ selectedItem, onRefresh }) {
         <div className="card">
           <div className="card-header">
             <div>
-              <h3>Feedback Questions ({form.questions?.length || 0})</h3>
-              <p className="muted">Add rating scales (1–5), multiple-choice, or open-ended text questions.</p>
+              <h3>
+                {isAdmin
+                  ? `Feedback & Organizer Evaluation Questions (${form.questions?.length || 0})`
+                  : `Event Feedback Questions (${form.questions?.length || 0})`}
+              </h3>
+              <p className="muted">
+                {isAdmin
+                  ? 'Admin can manage both Participant Event Feedback questions and fixed Staff Organizer Evaluation questions.'
+                  : 'Create and manage Participant Event Feedback questions. Staff Organizer Evaluation questions are fixed and managed by Admin only.'}
+              </p>
             </div>
             <button
               type="button"
@@ -421,14 +431,16 @@ export default function FormBuilderPanel({ selectedItem, onRefresh }) {
                           onChange={(e) => setEditText(e.target.value)}
                         />
                       </label>
-                      <label className="field">
-                        <span>Target Audience / Evaluation Type</span>
-                        <select value={editTargetType} onChange={(e) => setEditTargetType(e.target.value)}>
-                          <option value="event">Event Feedback (for Participants / Students)</option>
-                          <option value="organizer">Organizer Evaluation (for Staff)</option>
-                        </select>
-                      </label>
-                      <label className="field">
+                      {isAdmin && (
+                        <label className="field">
+                          <span>Target Audience / Evaluation Type</span>
+                          <select value={editTargetType} onChange={(e) => setEditTargetType(e.target.value)}>
+                            <option value="event">Event Feedback (for Participants / Students)</option>
+                            <option value="organizer">Organizer Evaluation (for Staff — Admin Only)</option>
+                          </select>
+                        </label>
+                      )}
+                      <label className={`field ${!isAdmin ? 'full-width' : ''}`}>
                         <span>Question Type</span>
                         <select value={editType} onChange={(e) => setEditType(e.target.value)}>
                           <option value="rating">Rating (1–5 Stars)</option>
@@ -492,14 +504,16 @@ export default function FormBuilderPanel({ selectedItem, onRefresh }) {
                   autoFocus
                 />
               </label>
-              <label className="field">
-                <span>Target Audience / Evaluation Type</span>
-                <select value={newTargetType} onChange={(e) => setNewTargetType(e.target.value)}>
-                  <option value="event">Event Feedback (for Participants / Students)</option>
-                  <option value="organizer">Organizer Evaluation (for Staff)</option>
-                </select>
-              </label>
-              <label className="field">
+              {isAdmin && (
+                <label className="field">
+                  <span>Target Audience / Evaluation Type</span>
+                  <select value={newTargetType} onChange={(e) => setNewTargetType(e.target.value)}>
+                    <option value="event">Event Feedback (for Participants / Students)</option>
+                    <option value="organizer">Organizer Evaluation (for Staff — Admin Only)</option>
+                  </select>
+                </label>
+              )}
+              <label className={`field ${!isAdmin ? 'full-width' : ''}`}>
                 <span>Question Type</span>
                 <select value={newType} onChange={(e) => setNewType(e.target.value)}>
                   <option value="rating">Rating (1–5 Stars)</option>

@@ -231,7 +231,11 @@ export default function FeedbackEvaluationPage() {
             )}
 
             {isManager && activeTab === 'builder' && (
-              <FormBuilderPanel selectedItem={selectedItem} onRefresh={loadForms} />
+              <FormBuilderPanel
+                selectedItem={selectedItem}
+                currentUser={user}
+                onRefresh={loadForms}
+              />
             )}
 
             {isManager && activeTab === 'analytics' && (
