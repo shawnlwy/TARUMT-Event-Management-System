@@ -20,7 +20,6 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
 
   const [analytics, setAnalytics] = useState(null);
   const [responses, setResponses] = useState([]);
-  const [wsPreview, setWsPreview] = useState(null);
   const [evalTypeFilter, setEvalTypeFilter] = useState('');
   const [ratingFilter, setRatingFilter] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
@@ -42,12 +41,6 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
       ]);
       setAnalytics(analyticsRes.data.data);
       setResponses(responsesRes.data.data || []);
-
-      // Load inter-module web service preview non-blockingly
-      feedbackApi
-        .getEventRatingWebService(event.id)
-        .then((wsRes) => setWsPreview(wsRes.data))
-        .catch(() => setWsPreview(null));
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load analytics.');
     } finally {
@@ -58,7 +51,6 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
   useEffect(() => {
     setAnalytics(null);
     setResponses([]);
-    setWsPreview(null);
     loadData();
   }, [form?.id, canManage, ratingFilter, evalTypeFilter, isAdmin]);
 
@@ -478,21 +470,6 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
                 </div>
               )}
             </div>
-
-            {/* Inter-Module Web Service JSON Preview */}
-            {wsPreview && (
-              <div className="card no-print">
-                <div className="card-header">
-                  <div>
-                    <h3>Inter-Module REST Web Service Preview</h3>
-                    <p className="muted">
-                      Live JSON from <code>GET /api/webservices/events/{event.id}/rating-summary</code>
-                    </p>
-                  </div>
-                </div>
-                <pre className="json-preview">{JSON.stringify(wsPreview, null, 2)}</pre>
-              </div>
-            )}
           </>
         )
       )}
