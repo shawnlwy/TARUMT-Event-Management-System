@@ -3,10 +3,9 @@
 /**
  * Author: [Your Full Name]
  * Module: Module 5 - Event Feedback & Evaluation Module
- * Description: Seeds realistic TAR UMT sample data for demonstrating:
- *              - Completed event with Participant Event Feedback ('event') & Staff Organizer Evaluation ('organizer')
- *              - Completed event without a form (for Organizer form creation demo)
- *              - Ongoing/Published event (to prove feedback is blocked until event is completed)
+ * Description: Seeds Module 5 feedback forms, questions, submissions, and completed demo events
+ *              aligned with Module 1 & Module 4's role model (admin, organizer, member + event_staff).
+ *              Default password for all demo accounts matches Module 4: 'password'.
  */
 
 namespace Database\Seeders;
@@ -15,6 +14,7 @@ use App\Models\AttendanceLog;
 use App\Models\Event;
 use App\Models\EventCategory;
 use App\Models\EventRegistration;
+use App\Models\EventSchedule;
 use App\Models\FeedbackAnswer;
 use App\Models\FeedbackForm;
 use App\Models\FeedbackQuestion;
@@ -34,34 +34,20 @@ class FeedbackModuleSeeder extends Seeder
 {
     public function run(): void
     {
-        // 1. Seed Roles
+        // 1. Ensure Module 1 / Module 4 roles exist
         $adminRole = Role::firstOrCreate(['name' => 'admin'], ['description' => 'System Administrator']);
         $organizerRole = Role::firstOrCreate(['name' => 'organizer'], ['description' => 'Event Organizer']);
-        $staffRole = Role::firstOrCreate(['name' => 'staff'], ['description' => 'TAR UMT Staff']);
-        $studentRole = Role::firstOrCreate(['name' => 'student'], ['description' => 'TAR UMT Student']);
+        $memberRole = Role::firstOrCreate(['name' => 'member'], ['description' => 'Registered Member']);
 
-        $defaultPassword = Hash::make('Password123!');
+        $defaultPassword = Hash::make('password');
 
-        // 2. Seed Users
-        User::firstOrCreate(
-            ['email' => 'admin@tarumt.edu.my'],
-            [
-                'role_id' => $adminRole->id,
-                'university_id' => 'ADM0001',
-                'full_name' => 'Dr. Lim Wei Ming',
-                'password' => $defaultPassword,
-                'phone' => '012-3456789',
-                'faculty' => 'Student Affairs Division',
-                'status' => 'active',
-            ]
-        );
-
+        // 2. Reuse or create Organizer & Member accounts (all members can be participants OR approved event_staff)
         $organizer = User::firstOrCreate(
             ['email' => 'organizer@tarumt.edu.my'],
             [
                 'role_id' => $organizerRole->id,
                 'university_id' => 'ORG1001',
-                'full_name' => 'Tan Jia Hao',
+                'full_name' => 'Demo Organizer',
                 'password' => $defaultPassword,
                 'phone' => '016-2233445',
                 'faculty' => 'FOCS',
@@ -72,7 +58,7 @@ class FeedbackModuleSeeder extends Seeder
         $student1 = User::firstOrCreate(
             ['email' => 'student1@tarumt.edu.my'],
             [
-                'role_id' => $studentRole->id,
+                'role_id' => $memberRole->id,
                 'university_id' => '24WMR01001',
                 'full_name' => 'Wong Mei Ling',
                 'password' => $defaultPassword,
@@ -85,7 +71,7 @@ class FeedbackModuleSeeder extends Seeder
         $student2 = User::firstOrCreate(
             ['email' => 'student2@tarumt.edu.my'],
             [
-                'role_id' => $studentRole->id,
+                'role_id' => $memberRole->id,
                 'university_id' => '24WMR01002',
                 'full_name' => 'Muhammad Aiman Hakim',
                 'password' => $defaultPassword,
@@ -98,7 +84,7 @@ class FeedbackModuleSeeder extends Seeder
         $student3 = User::firstOrCreate(
             ['email' => 'student3@tarumt.edu.my'],
             [
-                'role_id' => $studentRole->id,
+                'role_id' => $memberRole->id,
                 'university_id' => '24WMR01003',
                 'full_name' => 'Priya Nair',
                 'password' => $defaultPassword,
@@ -108,12 +94,13 @@ class FeedbackModuleSeeder extends Seeder
             ]
         );
 
+        // Staff helpers (role = 'member', approved in Module 4's event_staff table!)
         $staff1 = User::firstOrCreate(
             ['email' => 'staff@tarumt.edu.my'],
             [
-                'role_id' => $staffRole->id,
-                'university_id' => 'STF2001',
-                'full_name' => 'Ms. Chong Siew Fern',
+                'role_id' => $memberRole->id,
+                'university_id' => 'STF0000001',
+                'full_name' => 'Demo Staff',
                 'password' => $defaultPassword,
                 'phone' => '012-9988776',
                 'faculty' => 'FOCS',
@@ -124,8 +111,8 @@ class FeedbackModuleSeeder extends Seeder
         $staff2 = User::firstOrCreate(
             ['email' => 'staff2@tarumt.edu.my'],
             [
-                'role_id' => $staffRole->id,
-                'university_id' => 'STF2002',
+                'role_id' => $memberRole->id,
+                'university_id' => 'STF0000002',
                 'full_name' => 'Mr. Raj Kumar',
                 'password' => $defaultPassword,
                 'phone' => '013-4455667',
@@ -143,22 +130,26 @@ class FeedbackModuleSeeder extends Seeder
             ['name' => 'Seminar'],
             ['description' => 'Academic talks and industry sharing sessions']
         );
-        $competitionCat = EventCategory::firstOrCreate(
-            ['name' => 'Competition'],
-            ['description' => 'Hackathons and university competitions']
-        );
 
-        // 4. Seed Events
+        // 4. Seed Completed Events for Module 5 Evaluation (Module 4 already seeds published upcoming events!)
         $event1 = Event::firstOrCreate(
             ['title' => 'TAR UMT Full-Stack Web Security Workshop 2026'],
             [
                 'organizer_id' => $organizer->id,
                 'category_id' => $workshopCat->id,
-                'description' => 'Hands-on workshop covering OWASP Top 10, Laravel Sanctum security, and REST API design for FOCS students.',
+                'description' => 'Completed hands-on workshop covering OWASP Top 10, Laravel Sanctum security, and REST API design for FOCS students.',
                 'max_capacity' => 80,
                 'registration_deadline' => now()->subDays(5),
                 'status' => 'completed',
                 'published_at' => now()->subDays(14),
+            ]
+        );
+
+        EventSchedule::firstOrCreate(
+            ['event_id' => $event1->id, 'session_title' => 'Main Workshop Session'],
+            [
+                'start_datetime' => now()->subDays(2)->setTime(2, 0),
+                'end_datetime' => now()->subDays(2)->setTime(5, 0),
             ]
         );
 
@@ -167,7 +158,7 @@ class FeedbackModuleSeeder extends Seeder
             [
                 'organizer_id' => $organizer->id,
                 'category_id' => $seminarCat->id,
-                'description' => 'Industry speakers sharing practical guidance on software engineering, cloud architecture, and technical interviews.',
+                'description' => 'Completed industry seminar — no feedback form created yet so the Organizer can demo creating one.',
                 'max_capacity' => 150,
                 'registration_deadline' => now()->subDays(3),
                 'status' => 'completed',
@@ -175,25 +166,20 @@ class FeedbackModuleSeeder extends Seeder
             ]
         );
 
-        $event3 = Event::firstOrCreate(
-            ['title' => 'TAR UMT Annual Hackathon 2026 (Upcoming)'],
+        EventSchedule::firstOrCreate(
+            ['event_id' => $event2->id, 'session_title' => 'Seminar Session'],
             [
-                'organizer_id' => $organizer->id,
-                'category_id' => $competitionCat->id,
-                'description' => '24-hour campus hackathon — still upcoming (published), so feedback and evaluation remain locked until completed.',
-                'max_capacity' => 120,
-                'registration_deadline' => now()->addDays(10),
-                'status' => 'published',
-                'published_at' => now()->subDays(2),
+                'start_datetime' => now()->subDay()->setTime(6, 0),
+                'end_datetime' => now()->subDay()->setTime(8, 0),
             ]
         );
 
-        // 5. Seed Registrations & Attendance Logs
+        // 5. Seed Participant Registrations & Attendance Logs on Completed Events
         foreach ([$student1, $student2, $student3] as $index => $participant) {
             $reg1 = EventRegistration::firstOrCreate(
                 ['event_id' => $event1->id, 'user_id' => $participant->id],
                 [
-                    'qr_token' => 'QR-EVT1-USR' . $participant->id . '-' . ($index + 101),
+                    'qr_token' => 'QR-M5-EVT1-USR' . $participant->id . '-' . ($index + 101),
                     'status' => 'registered',
                     'registered_at' => now()->subDays(7),
                 ]
@@ -202,7 +188,7 @@ class FeedbackModuleSeeder extends Seeder
             AttendanceLog::firstOrCreate(
                 ['registration_id' => $reg1->id, 'schedule_id' => null],
                 [
-                    'checked_in_by' => $organizer->id,
+                    'checked_in_by' => $staff1->id,
                     'check_in_method' => 'qr_scan',
                     'checked_in_at' => now()->subDays(2),
                 ]
@@ -211,31 +197,22 @@ class FeedbackModuleSeeder extends Seeder
             EventRegistration::firstOrCreate(
                 ['event_id' => $event2->id, 'user_id' => $participant->id],
                 [
-                    'qr_token' => 'QR-EVT2-USR' . $participant->id . '-' . ($index + 201),
+                    'qr_token' => 'QR-M5-EVT2-USR' . $participant->id . '-' . ($index + 201),
                     'status' => 'registered',
                     'registered_at' => now()->subDays(4),
                 ]
             );
-
-            EventRegistration::firstOrCreate(
-                ['event_id' => $event3->id, 'user_id' => $participant->id],
-                [
-                    'qr_token' => 'QR-EVT3-USR' . $participant->id . '-' . ($index + 301),
-                    'status' => 'registered',
-                    'registered_at' => now()->subDay(),
-                ]
-            );
         }
 
-        // 5b. Seed Approved Event Staff (Module 4 event_staff table) so staff1 & staff2 can evaluate the organizer
+        // 6. Seed Approved Event Staff (Module 4 event_staff table) for staff1 & staff2 on Event 1 & Event 2
         if (Schema::hasTable('event_staff')) {
-            foreach ([$event1, $event2, $event3] as $evt) {
+            foreach ([$event1, $event2] as $evt) {
                 foreach ([$staff1, $staff2] as $staffMember) {
                     DB::table('event_staff')->updateOrInsert(
                         ['event_id' => $evt->id, 'user_id' => $staffMember->id],
                         [
                             'status' => 'approved',
-                            'message' => 'Assigned as event support staff for TAR UMT event operations.',
+                            'message' => 'Approved event staff assisting with registration desk and QR check-in.',
                             'decided_by' => $organizer->id,
                             'decided_at' => now()->subDays(5),
                             'created_at' => now()->subDays(6),
@@ -246,18 +223,17 @@ class FeedbackModuleSeeder extends Seeder
             }
         }
 
-        // 6. Seed Feedback Form + Participant Event Questions + Staff Organizer Questions for Event 1
+        // 7. Seed Feedback Form + Participant Event Questions + Staff Organizer Questions for Event 1
         $form1 = FeedbackForm::firstOrCreate(
             ['event_id' => $event1->id],
             [
                 'title' => 'Post-Event Feedback & Organizer Evaluation: Web Security Workshop',
-                'description' => 'Participants evaluate the event experience; TAR UMT staff evaluate the organizer performance.',
+                'description' => 'Event participants evaluate the event; approved event staff evaluate the organizer.',
                 'is_open' => true,
                 'closes_at' => now()->addDays(14),
             ]
         );
 
-        // Participant Event Feedback Questions ('event')
         $q1 = FeedbackQuestion::updateOrCreate(
             ['form_id' => $form1->id, 'display_order' => 1],
             [
@@ -302,7 +278,6 @@ class FeedbackModuleSeeder extends Seeder
             ]
         );
 
-        // Staff Organizer Evaluation Questions ('organizer')
         $q5 = FeedbackQuestion::updateOrCreate(
             ['form_id' => $form1->id, 'display_order' => 5],
             [
@@ -336,29 +311,31 @@ class FeedbackModuleSeeder extends Seeder
             ]
         );
 
-        // Also seed a form on Event 3 (published/upcoming) so you can demo post-event lock!
-        $form3 = FeedbackForm::firstOrCreate(
-            ['event_id' => $event3->id],
-            [
-                'title' => 'Hackathon 2026 Post-Event Evaluation (Locked Until Completed)',
-                'description' => 'Prepared in advance; submissions will unlock once the Hackathon status becomes completed.',
-                'is_open' => true,
-                'closes_at' => now()->addDays(30),
-            ]
-        );
+        // Also seed a form on Module 4's published Workshop so users can see the post-event lock in action!
+        $publishedEvent = Event::where('status', 'published')->first();
+        if ($publishedEvent) {
+            $pubForm = FeedbackForm::firstOrCreate(
+                ['event_id' => $publishedEvent->id],
+                [
+                    'title' => "Post-Event Evaluation: {$publishedEvent->title}",
+                    'description' => 'Prepared in advance — locked until the event is marked completed.',
+                    'is_open' => true,
+                    'closes_at' => now()->addDays(30),
+                ]
+            );
+            FeedbackQuestion::firstOrCreate(
+                ['form_id' => $pubForm->id, 'display_order' => 1],
+                [
+                    'target_type' => 'event',
+                    'question_text' => 'How satisfied were you with the overall workshop experience?',
+                    'question_type' => 'rating',
+                    'is_required' => true,
+                ]
+            );
+        }
 
-        FeedbackQuestion::firstOrCreate(
-            ['form_id' => $form3->id, 'display_order' => 1],
-            [
-                'target_type' => 'event',
-                'question_text' => 'How well organized were the hackathon tracks and mentoring sessions?',
-                'question_type' => 'rating',
-                'is_required' => true,
-            ]
-        );
-
-        // 7. Seed Submissions (2 Participant Event Feedbacks + 1 Staff Organizer Evaluation)
-        //    Student 3 & Staff 2 have NOT submitted yet so you can demo both roles live!
+        // 8. Seed Initial Submissions (2 Participant Event Feedbacks + 1 Approved Staff Organizer Evaluation)
+        //    student3@tarumt.edu.my and staff2@tarumt.edu.my have NOT submitted yet for live demo!
         $subject = new FeedbackSubmissionSubject();
         $subject->attach(new RatingStatisticsObserver());
         $subject->attach(new LowRatingAlertObserver(2));
@@ -404,7 +381,7 @@ class FeedbackModuleSeeder extends Seeder
                 'user_id' => $staff1->id,
                 'evaluation_type' => 'organizer',
                 'overall_rating' => 4,
-                'comments' => 'Organizer handled venue booking, registration flow, and speaker coordination professionally. Minor AV delay at start.',
+                'comments' => 'Organizer handled venue booking, registration desk briefing, and speaker coordination professionally.',
                 'submitted_at' => now()->subHours(5),
             ]);
             FeedbackAnswer::create(['submission_id' => $sub3->id, 'question_id' => $q5->id, 'rating_value' => 4]);
@@ -413,5 +390,7 @@ class FeedbackModuleSeeder extends Seeder
             $sub3->load(['form.event', 'user']);
             $subject->recordSubmissionEvent($sub3, 'submitted');
         }
+
+        $this->command?->info('Module 5 seeded: student1-3@tarumt.edu.my (participants), staff@tarumt.edu.my & staff2@tarumt.edu.my (approved event staff), password: password');
     }
 }

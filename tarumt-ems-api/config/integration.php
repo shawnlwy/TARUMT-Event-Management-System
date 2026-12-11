@@ -1,0 +1,36 @@
+<?php
+
+/*
+|--------------------------------------------------------------------------
+| Module 4 — web services between modules
+|--------------------------------------------------------------------------
+|
+| Inbound: other modules call Module 4's /api/integration/v1/* endpoints
+| with an `X-Service-Key` header. Each calling module gets its own key, so
+| every call is attributable to a module and one key can be rotated without
+| touching the others. Keys live in .env, never in code or the database.
+|
+| Outbound: Module 4 calls Module 3 (Venue Booking) to learn how many
+| people the event's booked venue holds. If Module 3 isn't configured or
+| doesn't answer, Module 4 carries on and says the check couldn't be made.
+|
+*/
+
+return [
+
+    // Keys other modules use to call Module 4. An empty key is disabled.
+    'inbound_keys' => array_filter([
+        'module1' => env('M4_SERVICE_KEY_MODULE1'),
+        'module2' => env('M4_SERVICE_KEY_MODULE2'),
+        'module3' => env('M4_SERVICE_KEY_MODULE3'),
+        'module5' => env('M4_SERVICE_KEY_MODULE5'),
+    ]),
+
+    // Module 3 (Venue Booking) — the service Module 4 consumes.
+    'venue_service' => [
+        'base_url' => env('VENUE_SERVICE_URL'), // e.g. http://localhost:8001
+        'key' => env('VENUE_SERVICE_KEY'),      // the key Module 3 issued to Module 4
+        'timeout' => (float) env('VENUE_SERVICE_TIMEOUT', 3),
+    ],
+
+];

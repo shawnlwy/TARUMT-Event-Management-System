@@ -19,8 +19,9 @@ export default function FeedbackSubmissionPanel({ selectedItem, currentUser, onR
   const eligibility = selectedItem?.eligibility;
   const hasSubmitted = selectedItem?.has_submitted;
 
-  const role = (currentUser?.role || '').toLowerCase();
-  const evaluationType = eligibility?.evaluation_type || (role === 'staff' ? 'organizer' : role === 'student' ? 'event' : null);
+  const role = (typeof currentUser?.role === 'string' ? currentUser.role : currentUser?.role?.name || '').toLowerCase();
+  const evaluationType =
+    eligibility?.evaluation_type || (eligibility?.is_event_staff || role === 'staff' ? 'organizer' : role === 'member' || role === 'student' ? 'event' : null);
   const isOrganizerEval = evaluationType === 'organizer';
 
   const applicableQuestions = (form?.questions || []).filter(

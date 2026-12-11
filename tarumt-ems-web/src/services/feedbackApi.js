@@ -1,64 +1,75 @@
 /**
  * Author: [Your Full Name]
  * Module: Module 5 - Event Feedback & Evaluation Module
- * Description: Axios API client for Module 5 REST endpoints and Inter-Module Web Services.
+ * Description: Module 5 API client reusing Module 4's Sanctum SPA cookie axios client (../api/client).
  */
 
-import axios from 'axios';
+import client, { bootstrapCsrfCookie } from '../api/client';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api';
-
-const api = axios.create({
-  baseURL: API_BASE_URL,
-  headers: {
-    Accept: 'application/json',
-    'Content-Type': 'application/json',
-  },
-});
-
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('ems_token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-});
+async function ensureCsrf() {
+  await bootstrapCsrfCookie();
+}
 
 export const feedbackApi = {
-  // Auth Helper (Sanctum)
-  getDemoUsers: () => api.get('/feedback-auth/demo-users'),
-  login: (email, password) => api.post('/feedback-auth/login', { email, password }),
-  logout: () => api.post('/feedback-auth/logout'),
-
   // 1. Feedback Form Management
-  listForms: () => api.get('/feedback/forms'),
-  getForm: (formId) => api.get(`/feedback/forms/${formId}`),
-  createForm: (payload) => api.post('/feedback/forms', payload),
-  updateForm: (formId, payload) => api.put(`/feedback/forms/${formId}`, payload),
-  toggleFormStatus: (formId) => api.patch(`/feedback/forms/${formId}/toggle-status`),
-  deleteForm: (formId) => api.delete(`/feedback/forms/${formId}`),
+  listForms: () => client.get('/api/feedback/forms'),
+  getForm: (formId) => client.get(`/api/feedback/forms/${formId}`),
+  createForm: async (payload) => {
+    await ensureCsrf();
+    return client.post('/api/feedback/forms', payload);
+  },
+  updateForm: async (formId, payload) => {
+    await ensureCsrf();
+    return client.put(`/api/feedback/forms/${formId}`, payload);
+  },
+  toggleFormStatus: async (formId) => {
+    await ensureCsrf();
+    return client.patch(`/api/feedback/forms/${formId}/toggle-status`);
+  },
+  deleteForm: async (formId) => {
+    await ensureCsrf();
+    return client.delete(`/api/feedback/forms/${formId}`);
+  },
 
   // 2. Feedback Question Management
-  addQuestion: (formId, payload) => api.post(`/feedback/forms/${formId}/questions`, payload),
-  updateQuestion: (questionId, payload) => api.put(`/feedback/questions/${questionId}`, payload),
-  reorderQuestions: (formId, orderedIds) =>
-    api.put(`/feedback/forms/${formId}/questions/reorder`, { ordered_ids: orderedIds }),
-  deleteQuestion: (questionId) => api.delete(`/feedback/questions/${questionId}`),
+  addQuestion: async (formId, payload) => {
+    await ensureCsrf();
+    return client.post(`/api/feedback/forms/${formId}/questions`, payload);
+  },
+  updateQuestion: async (questionId, payload) => {
+    await ensureCsrf();
+    return client.put(`/api/feedback/questions/${questionId}`, payload);
+  },
+  reorderQuestions: async (formId, orderedIds) => {
+    await ensureCsrf();
+    return client.put(`/api/feedback/forms/${formId}/questions/reorder`, { ordered_ids: orderedIds });
+  },
+  deleteQuestion: async (questionId) => {
+    await ensureCsrf();
+    return client.delete(`/api/feedback/questions/${questionId}`);
+  },
 
   // 3, 4, 5. Submission, Rating & Response Management
-  submitFeedback: (formId, payload) => api.post(`/feedback/forms/${formId}/submissions`, payload),
-  listResponses: (formId, params = {}) => api.get(`/feedback/forms/${formId}/submissions`, { params }),
-  mySubmissions: () => api.get('/feedback/my-submissions'),
-  deleteSubmission: (submissionId) => api.delete(`/feedback/submissions/${submissionId}`),
+  submitFeedback: async (formId, payload) => {
+    await ensureCsrf();
+    return client.post(`/api/feedback/forms/${formId}/submissions`, payload);
+  },
+  listResponses: (formId, params = {}) =>
+    client.get(`/api/feedback/forms/${formId}/submissions`, { params }),
+  mySubmissions: () => client.get('/api/feedback/my-submissions'),
+  deleteSubmission: async (submissionId) => {
+    await ensureCsrf();
+    return client.delete(`/api/feedback/submissions/${submissionId}`);
+  },
 
   // 6, 7, 8. Analytics, Statistics & Evaluation Reports
-  getAnalytics: (formId) => api.get(`/feedback/forms/${formId}/analytics`),
+  getAnalytics: (formId) => client.get(`/api/feedback/forms/${formId}/analytics`),
   downloadCsvReport: (formId) =>
-    api.get(`/feedback/forms/${formId}/report/csv`, { responseType: 'blob' }),
+    client.get(`/api/feedback/forms/${formId}/report/csv`, { responseType: 'blob' }),
 
-  // Inter-Module Web Service (Public Event Rating Summary)
+  // Inter-Module Web Service (Public Event & Organizer Rating Summary)
   getEventRatingWebService: (eventId) =>
-    api.get(`/webservices/events/${eventId}/rating-summary`),
+    client.get(`/api/webservices/events/${eventId}/rating-summary`),
 };
 
-export default api;
+export default feedbackApi;

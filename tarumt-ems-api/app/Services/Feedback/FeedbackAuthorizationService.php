@@ -3,10 +3,12 @@
 /**
  * Author: [Your Full Name]
  * Module: Module 5 - Event Feedback & Evaluation Module
- * Description: Centralizes RBAC, post-event completion enforcement, and role-based evaluation eligibility.
- *              - Student (Participant): evaluates the Event ('event') after event is completed.
- *              - Staff: evaluates the Organizer ('organizer') after event is completed.
- *              - Organizer / Admin: cannot submit feedback; can manage and review evaluations.
+ * Description: Centralizes RBAC, post-event completion enforcement, and role-based evaluation eligibility
+ *              aligned with Module 1 & Module 4's role model (admin, organizer, member + event_staff):
+ *              - Organizer / Admin: cannot submit feedback; can manage forms & review evaluations.
+ *              - Member approved as Event Staff (event_staff.status = 'approved'): submits Organizer Evaluation ('organizer').
+ *              - Member registered as Event Participant (event_registrations.status = 'registered', or walk-in): submits Event Feedback ('event').
+ *              - Submissions are strictly locked until the event has ended (events.status = 'completed').
  */
 
 namespace App\Services\Feedback;
@@ -29,23 +31,6 @@ class FeedbackAuthorizationService
     }
 
     /**
-     * Determine which evaluation type the authenticated user is allowed to submit.
-     * - student -> 'event' (Participant feedback & evaluation for the event)
-     * - staff   -> 'organizer' (Staff feedback & evaluation for the event organizer)
-     * - organizer / admin -> null (not permitted to submit feedback)
-     */
-    public function resolveEvaluationType(User $user): ?string
-    {
-        $roleName = strtolower((string) ($user->role?->name ?? ''));
-
-        return match ($roleName) {
-            'student' => 'event',
-            'staff' => 'organizer',
-            default => null,
-        };
-    }
-
-    /**
      * Check whether the user is allowed to manage feedback forms, questions,
      * and review full evaluation analytics for the given event.
      */
@@ -60,62 +45,86 @@ class FeedbackAuthorizationService
     }
 
     /**
-     * Check whether a member is eligible to submit feedback/evaluation for an event.
+     * Check whether a member is approved Event Staff for a specific event (Module 4 event_staff table).
+     */
+    public function isApprovedEventStaff(User $user, Event $event): bool
+    {
+        if (!Schema::hasTable('event_staff')) {
+            return false;
+        }
+
+        return DB::table('event_staff')
+            ->where('event_id', $event->id)
+            ->where('user_id', $user->id)
+            ->where('status', 'approved')
+            ->exists();
+    }
+
+    /**
+     * Check whether a member is eligible to submit feedback/evaluation for an event,
+     * and automatically determine whether they are submitting Event Feedback ('event')
+     * or Staff Organizer Evaluation ('organizer').
      *
-     * Rules enforced:
-     * 1. Organizers (and Admins) cannot submit feedback or evaluations.
-     * 2. Feedback/evaluation is only open AFTER the event has ended (status === 'completed').
-     * 3. Staff submit Organizer Evaluations ('organizer').
-     * 4. Students/Participants submit Event Feedback ('event') — requires active registration unless walk-in.
-     *
-     * @return array{eligible: bool, attended: bool, evaluation_type: string|null, reason: string|null}
+     * @return array{eligible: bool, attended: bool, is_event_staff: bool, evaluation_type: string|null, reason: string|null}
      */
     public function checkSubmissionEligibility(User $user, Event $event): array
     {
         $roleName = strtolower((string) ($user->role?->name ?? ''));
-        $evaluationType = $this->resolveEvaluationType($user);
 
+        // 1. Organizers cannot submit feedback or evaluations — review & management only
         if ($roleName === 'organizer') {
             return [
                 'eligible' => false,
                 'attended' => false,
+                'is_event_staff' => false,
                 'evaluation_type' => null,
                 'reason' => 'Organizers cannot submit feedback or evaluations. You may only manage forms and review your event evaluations.',
             ];
         }
 
-        if ($roleName === 'admin' || $evaluationType === null) {
+        if ($roleName === 'admin') {
             return [
                 'eligible' => false,
                 'attended' => false,
+                'is_event_staff' => false,
                 'evaluation_type' => null,
-                'reason' => 'Only event participants (students) and staff can submit feedback or evaluations.',
+                'reason' => 'Administrators review and manage feedback rather than submitting evaluations.',
             ];
         }
 
+        // Determine per-event staff vs participant role for members (and legacy staff/student roles)
+        $approvedStaff = $this->isApprovedEventStaff($user, $event) || $roleName === 'staff';
+
+        $registration = EventRegistration::query()
+            ->where('event_id', $event->id)
+            ->where('user_id', $user->id)
+            ->where('status', 'registered')
+            ->first();
+
+        $attended = $registration
+            ? AttendanceLog::where('registration_id', $registration->id)->exists()
+            : false;
+
+        $inferredType = $approvedStaff ? 'organizer' : 'event';
+
+        // 2. Post-event rule: feedback & evaluation only unlock AFTER the event has ended
         if ($event->status !== 'completed') {
             return [
                 'eligible' => false,
-                'attended' => false,
-                'evaluation_type' => $evaluationType,
+                'attended' => $attended,
+                'is_event_staff' => $approvedStaff,
+                'evaluation_type' => $inferredType,
                 'reason' => "Feedback and evaluation can only be submitted after the event has ended (current status: {$event->status}).",
             ];
         }
 
-        // Staff evaluate the organizer after the event ends — verified against Module 4's event_staff table
-        if ($evaluationType === 'organizer') {
-            $isApprovedStaff = Schema::hasTable('event_staff')
-                ? DB::table('event_staff')
-                    ->where('event_id', $event->id)
-                    ->where('user_id', $user->id)
-                    ->where('status', 'approved')
-                    ->exists()
-                : true;
-
-            if (!$isApprovedStaff) {
+        // 3. Approved Event Staff -> evaluates the Event Organizer ('organizer')
+        if ($approvedStaff) {
+            if ($roleName === 'staff' && Schema::hasTable('event_staff') && !$this->isApprovedEventStaff($user, $event)) {
                 return [
                     'eligible' => false,
                     'attended' => false,
+                    'is_event_staff' => false,
                     'evaluation_type' => 'organizer',
                     'reason' => 'Only approved event staff who assisted with this event may submit an organizer evaluation.',
                 ];
@@ -124,43 +133,37 @@ class FeedbackAuthorizationService
             return [
                 'eligible' => true,
                 'attended' => true,
+                'is_event_staff' => true,
                 'evaluation_type' => 'organizer',
                 'reason' => null,
             ];
         }
 
-        // Participant ('event') evaluation: allow walk-in events where requires_registration = false
+        // 4. Event Participant -> evaluates the Event ('event')
         if (isset($event->requires_registration) && !(bool) $event->requires_registration) {
             return [
                 'eligible' => true,
-                'attended' => false,
+                'attended' => $attended,
+                'is_event_staff' => false,
                 'evaluation_type' => 'event',
                 'reason' => null,
             ];
         }
 
-        $registration = EventRegistration::query()
-            ->where('event_id', $event->id)
-            ->where('user_id', $user->id)
-            ->where('status', 'registered')
-            ->first();
-
         if (!$registration) {
             return [
                 'eligible' => false,
                 'attended' => false,
+                'is_event_staff' => false,
                 'evaluation_type' => 'event',
-                'reason' => 'Only participants registered for this event may submit event feedback.',
+                'reason' => 'Only registered event participants (for event feedback) or approved event staff (for organizer evaluation) may submit feedback for this event.',
             ];
         }
-
-        $attended = AttendanceLog::query()
-            ->where('registration_id', $registration->id)
-            ->exists();
 
         return [
             'eligible' => true,
             'attended' => $attended,
+            'is_event_staff' => false,
             'evaluation_type' => 'event',
             'reason' => null,
         ];

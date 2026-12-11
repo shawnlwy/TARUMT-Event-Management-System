@@ -13,7 +13,8 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
   const event = selectedItem?.event;
   const form = selectedItem?.feedback_form;
   const canManage = selectedItem?.can_manage;
-  const isAdmin = (currentUser?.role || '').toLowerCase() === 'admin';
+  const roleName = (typeof currentUser?.role === 'string' ? currentUser.role : currentUser?.role?.name || '').toLowerCase();
+  const isAdmin = roleName === 'admin';
 
   const [analytics, setAnalytics] = useState(null);
   const [responses, setResponses] = useState([]);
