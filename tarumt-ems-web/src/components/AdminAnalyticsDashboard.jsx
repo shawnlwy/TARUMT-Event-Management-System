@@ -187,14 +187,14 @@ export default function AdminAnalyticsDashboard({ compactHeader = false }) {
           </small>
         </div>
         <div className="kpi-card">
-          <span className="kpi-label">Low Ratings — Event (≤ 2★)</span>
+          <span className="kpi-label">Low Rating Events (Avg ≤ 2★)</span>
           <div className="kpi-value">{totals.low_event_ratings ?? low_event_rating_list.length}</div>
-          <small className="muted">From participant Event Feedback ({totals.total_event_feedbacks} total)</small>
+          <small className="muted">Events with overall event rating ≤ 2.0</small>
         </div>
         <div className="kpi-card">
-          <span className="kpi-label">Low Ratings — Organizer (≤ 2★)</span>
+          <span className="kpi-label">Low Rating Organizers (Avg ≤ 2★)</span>
           <div className="kpi-value">{totals.low_organizer_ratings ?? low_organizer_rating_list.length}</div>
-          <small className="muted">From staff Organizer Evaluations ({totals.total_organizer_evaluations} total)</small>
+          <small className="muted">Organizers with overall organizer rating ≤ 2.0</small>
         </div>
       </div>
 
@@ -352,35 +352,40 @@ export default function AdminAnalyticsDashboard({ compactHeader = false }) {
         </div>
       </div>
 
-      {/* Row 2: Separated Low Ratings (<= 2 stars) for Events vs Organizers (Top 3 + Show More) */}
+      {/* Row 2: Separated Low Rating Events (overall avg <= 2) vs Low Rating Organizers (overall avg <= 2) */}
       <div className="two-col mb-3">
         <div className="card">
           <div className="card-header">
             <div>
-              <h3>Low Ratings — Events (≤ 2★)</h3>
-              <p className="muted">Flagged participant Event Feedback needing attention</p>
+              <h3>Low Rating Events (Overall ≤ 2★)</h3>
+              <p className="muted">Events whose overall Event Rating average is 2.0 or below</p>
             </div>
-            <span className="badge badge-warning">{low_event_rating_list.length} flagged</span>
+            <span className="badge badge-warning">{low_event_rating_list.length} event(s)</span>
           </div>
 
           {visibleLowEvents.length === 0 ? (
-            <p className="muted">No low-rated event feedback recorded.</p>
+            <p className="muted">No events currently have an overall rating ≤ 2.0.</p>
           ) : (
             <div className="stack-xs">
-              {visibleLowEvents.map((item) => (
+              {visibleLowEvents.map((ev, idx) => (
                 <Link
-                  key={item.submission_id}
-                  to={`/events/${item.event_id}/feedback`}
+                  key={ev.event_id}
+                  to={`/events/${ev.event_id}/feedback`}
                   className="alert-item m5-perf-link"
                 >
                   <div className="row-between">
-                    <strong>{item.event_title}</strong>
-                    <StarRating value={item.overall_rating} readOnly size="sm" />
+                    <div className="row gap-xs">
+                      <span className="order-pill">#{idx + 1}</span>
+                      <strong>{ev.title}</strong>
+                    </div>
+                    <div className="row gap-xs">
+                      <StarRating value={ev.event_avg_rating} readOnly size="sm" />
+                      <strong>{ev.event_avg_rating} / 5</strong>
+                    </div>
                   </div>
                   <div className="muted mt-xs">
-                    By {item.member_name} · Organizer: {item.organizer_name}
+                    Organizer: {ev.organizer_name} · {ev.category} · {ev.event_response_count} participant feedback(s)
                   </div>
-                  {item.comments && <p className="mt-xs">&ldquo;{item.comments}&rdquo;</p>}
                 </Link>
               ))}
             </div>
@@ -402,31 +407,34 @@ export default function AdminAnalyticsDashboard({ compactHeader = false }) {
         <div className="card">
           <div className="card-header">
             <div>
-              <h3>Low Ratings — Organizers (≤ 2★)</h3>
-              <p className="muted">Flagged staff Organizer Evaluations needing review</p>
+              <h3>Low Rating Organizers (Overall ≤ 2★)</h3>
+              <p className="muted">Organizers whose overall Organizer Evaluation average is 2.0 or below</p>
             </div>
-            <span className="badge badge-warning">{low_organizer_rating_list.length} flagged</span>
+            <span className="badge badge-warning">{low_organizer_rating_list.length} organizer(s)</span>
           </div>
 
           {visibleLowOrganizers.length === 0 ? (
-            <p className="muted">No low-rated organizer evaluations recorded.</p>
+            <p className="muted">No organizers currently have an overall rating ≤ 2.0.</p>
           ) : (
             <div className="stack-xs">
-              {visibleLowOrganizers.map((item) => (
-                <Link
-                  key={item.submission_id}
-                  to={`/events/${item.event_id}/feedback`}
-                  className="alert-item m5-perf-link"
-                >
+              {visibleLowOrganizers.map((org, idx) => (
+                <div key={org.organizer_id} className="alert-item">
                   <div className="row-between">
-                    <strong>{item.organizer_name}</strong>
-                    <StarRating value={item.overall_rating} readOnly size="sm" />
+                    <div className="row gap-xs">
+                      <span className="order-pill">#{idx + 1}</span>
+                      <strong>{org.full_name}</strong>
+                      <span className="badge badge-muted">{org.faculty || 'TAR UMT'}</span>
+                    </div>
+                    <div className="row gap-xs">
+                      <StarRating value={org.staff_organizer_avg} readOnly size="sm" />
+                      <strong>{org.staff_organizer_avg} / 5</strong>
+                    </div>
                   </div>
                   <div className="muted mt-xs">
-                    Event: {item.event_title} · Evaluated by {item.member_name}
+                    {org.email} · {org.staff_evaluation_count} staff evaluation(s) · {org.completed_events} completed
+                    event(s)
                   </div>
-                  {item.comments && <p className="mt-xs">&ldquo;{item.comments}&rdquo;</p>}
-                </Link>
+                </div>
               ))}
             </div>
           )}

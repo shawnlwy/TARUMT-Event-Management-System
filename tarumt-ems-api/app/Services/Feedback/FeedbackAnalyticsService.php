@@ -380,20 +380,17 @@ class FeedbackAnalyticsService
             ];
         })->sortByDesc(fn ($row) => [$row['staff_organizer_avg'], $row['participant_event_avg']])->values();
 
-        $lowEventSubs = $eventSubs->where('overall_rating', '<=', 2)->values();
-        $lowOrganizerSubs = $organizerSubs->where('overall_rating', '<=', 2)->values();
+        // Low-rated Events: events whose overall average Event Rating <= 2.0 (with at least 1 participant feedback)
+        $lowRatedEvents = $eventPerformance
+            ->filter(fn ($e) => $e['event_response_count'] > 0 && $e['event_avg_rating'] <= 2.0)
+            ->sortBy(fn ($e) => [$e['event_avg_rating'], -$e['event_response_count']])
+            ->values();
 
-        $mapLowSub = fn ($s) => [
-            'submission_id' => $s->id,
-            'event_id' => $s->form?->event_id,
-            'event_title' => $s->form?->event?->title ?? 'Unknown Event',
-            'organizer_name' => $s->form?->event?->organizer?->full_name ?? 'Unknown Organizer',
-            'member_name' => $s->user?->full_name ?? 'Member',
-            'university_id' => $s->user?->university_id,
-            'overall_rating' => (int) $s->overall_rating,
-            'comments' => $s->comments,
-            'submitted_at' => $s->submitted_at?->toIso8601String(),
-        ];
+        // Low-rated Organizers: organizers whose overall average Staff Organizer Rating <= 2.0 (with at least 1 staff evaluation)
+        $lowRatedOrganizers = $organizerPerformance
+            ->filter(fn ($o) => $o['staff_evaluation_count'] > 0 && $o['staff_organizer_avg'] <= 2.0)
+            ->sortBy(fn ($o) => [$o['staff_organizer_avg'], -$o['staff_evaluation_count']])
+            ->values();
 
         return [
             'totals' => [
@@ -405,12 +402,12 @@ class FeedbackAnalyticsService
                 'overall_event_avg' => $eventSummary['average_rating'],
                 'total_organizer_evaluations' => $organizerSummary['total_responses'],
                 'overall_organizer_avg' => $organizerSummary['average_rating'],
-                'total_low_ratings' => $lowEventSubs->count() + $lowOrganizerSubs->count(),
-                'low_event_ratings' => $lowEventSubs->count(),
-                'low_organizer_ratings' => $lowOrganizerSubs->count(),
+                'total_low_ratings' => $lowRatedEvents->count() + $lowRatedOrganizers->count(),
+                'low_event_ratings' => $lowRatedEvents->count(),
+                'low_organizer_ratings' => $lowRatedOrganizers->count(),
             ],
-            'low_event_rating_list' => $lowEventSubs->map($mapLowSub)->all(),
-            'low_organizer_rating_list' => $lowOrganizerSubs->map($mapLowSub)->all(),
+            'low_event_rating_list' => $lowRatedEvents->all(),
+            'low_organizer_rating_list' => $lowRatedOrganizers->all(),
             'status_breakdown' => $statusCounts,
             'event_rating_distribution' => $eventSummary['rating_distribution'],
             'organizer_rating_distribution' => $organizerSummary['rating_distribution'],
