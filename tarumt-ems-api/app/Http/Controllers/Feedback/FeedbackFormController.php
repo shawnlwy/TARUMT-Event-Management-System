@@ -94,6 +94,7 @@ class FeedbackFormController extends Controller
             ->with([
                 'category:id,name',
                 'organizer:id,university_id,full_name',
+                'schedules' => fn ($q) => $q->orderBy('start_datetime'),
                 'feedbackForm.questions',
             ]);
 
@@ -190,6 +191,10 @@ class FeedbackFormController extends Controller
                 }
             }
 
+            $firstSchedule = $event->schedules->first();
+            $lastSchedule = $event->schedules->last();
+            $eventDate = $firstSchedule?->start_datetime ?? $event->published_at ?? $event->created_at;
+
             return [
                 'event' => [
                     'id' => $event->id,
@@ -199,6 +204,9 @@ class FeedbackFormController extends Controller
                     'category' => $event->category?->name,
                     'organizer_id' => $event->organizer_id,
                     'organizer_name' => $event->organizer?->full_name,
+                    'start_datetime' => $firstSchedule?->start_datetime?->toIso8601String(),
+                    'end_datetime' => $lastSchedule?->end_datetime?->toIso8601String(),
+                    'event_date' => $eventDate?->toIso8601String(),
                 ],
                 'can_manage' => $user ? $this->authService->canManageEventFeedback($user, $event) : false,
                 'has_submitted' => $hasSubmitted,
@@ -206,7 +214,7 @@ class FeedbackFormController extends Controller
                 'feedback_form' => $form,
                 'rating_stats' => $stats,
             ];
-        });
+        })->sortByDesc(fn ($item) => $item['event']['event_date'] ?? '')->values();
 
         return response()->json([
             'status' => 'success',

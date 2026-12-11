@@ -62,10 +62,43 @@
   align-items: center;
 }
 
+.m5-event-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.m5-month-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.m5-month-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.35rem 0.2rem;
+  border-bottom: 1px solid var(--line-strong, rgba(237, 232, 219, 0.16));
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--brand, #e3b341);
+}
+
+.m5-month-count {
+  font-size: 0.72rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(227, 179, 65, 0.16);
+  color: var(--brand, #e3b341);
+}
+
 .m5-event-list {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.6rem;
 }
 
 .m5-event-card {
@@ -74,10 +107,56 @@
   color: var(--paper, #ede8db);
   border: 1px solid var(--line, rgba(237, 232, 219, 0.1));
   border-radius: 10px;
-  padding: 0.9rem;
+  padding: 0.8rem 0.85rem;
   cursor: pointer;
   width: 100%;
   transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+}
+
+.m5-event-card-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.m5-date-stub {
+  width: 46px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0.35rem 0.25rem;
+  border-radius: 8px;
+  background: var(--ink, #0e1016);
+  border: 1px solid var(--line-strong, rgba(237, 232, 219, 0.15));
+  text-align: center;
+}
+
+.m5-date-month {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--brand, #e3b341);
+  line-height: 1.1;
+}
+
+.m5-date-day {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--paper, #ede8db);
+  line-height: 1.2;
+}
+
+.m5-event-card-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.m5-event-date-line {
+  font-size: 0.78rem;
+  color: var(--muted, #9195a1);
+  margin-top: 0.2rem;
 }
 
 .m5-event-card:hover {
