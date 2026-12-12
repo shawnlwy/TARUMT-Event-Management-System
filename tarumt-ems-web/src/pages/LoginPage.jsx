@@ -10,16 +10,20 @@ export default function LoginPage() {
   const location = useLocation()
   // Only same-app paths are honoured — never an absolute URL — so a crafted
   // link can't bounce someone off-site after they sign in (open redirect).
-  const from = typeof location.state?.from === 'string' && location.state.from.startsWith('/') && !location.state.from.startsWith('//')
-    ? location.state.from
-    : null
+  const queryRedirect = new URLSearchParams(location.search).get('redirect')
+  const rawTarget = typeof location.state?.from === 'string' ? location.state.from : queryRedirect
+  const from =
+    typeof rawTarget === 'string' && rawTarget.startsWith('/') && !rawTarget.startsWith('//')
+      ? rawTarget
+      : null
+  const isFeedbackRedirect = Boolean(from && /^\/events\/\d+\/feedback/.test(from))
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
 
-  // Already signed in: nothing to do here, so go to their home page.
-  if (!loading && user) return <Navigate to={homeFor(user)} replace />
+  // Already signed in: honour intended destination (e.g. scanned feedback QR), else role home.
+  if (!loading && user) return <Navigate to={from ?? homeFor(user)} replace />
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -55,6 +59,13 @@ export default function LoginPage() {
         </div>
 
         <div className="panel">
+            {isFeedbackRedirect && (
+              <Alert variant="info" className="small">
+                <strong>Event Feedback QR Scanned:</strong> Sign in with your TAR UMT account and you will be taken
+                directly to this event&apos;s feedback form.
+              </Alert>
+            )}
+
             {lockedMessage && (
               <Alert variant="warning" className="small">
                 {lockedMessage}

@@ -146,7 +146,6 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
   const organizerQuestions = canViewOrganizerEval
     ? (analytics?.question_breakdown || []).filter((q) => q.target_type === 'organizer')
     : [];
-  const sentiment = analytics?.sentiment_analysis;
 
   const renderQuestionList = (list) => (
     <div className="stack">
@@ -293,78 +292,6 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
                 <small className="muted">Monitored by LowRatingAlert &amp; EmailAlert Observers</small>
               </div>
             </div>
-
-            {/* Feature #1: Sentiment & Top Keywords Analysis */}
-            {sentiment && (
-              <div className="card">
-                <div className="card-header">
-                  <div>
-                    <h3>Sentiment &amp; Top Keywords Analysis</h3>
-                    <p className="muted">
-                      Automated sentiment breakdown and recurring themes extracted from comments and text answers
-                    </p>
-                  </div>
-                </div>
-
-                <div className="two-col">
-                  <div>
-                    <div className="m5-sentiment-bar" aria-label="Sentiment distribution bar">
-                      {sentiment.positive.percentage > 0 && (
-                        <div
-                          className="m5-sent-pos"
-                          style={{ width: `${sentiment.positive.percentage}%` }}
-                          title={`Positive: ${sentiment.positive.percentage}%`}
-                        />
-                      )}
-                      {sentiment.neutral.percentage > 0 && (
-                        <div
-                          className="m5-sent-neu"
-                          style={{ width: `${sentiment.neutral.percentage}%` }}
-                          title={`Neutral: ${sentiment.neutral.percentage}%`}
-                        />
-                      )}
-                      {sentiment.negative.percentage > 0 && (
-                        <div
-                          className="m5-sent-neg"
-                          style={{ width: `${sentiment.negative.percentage}%` }}
-                          title={`Negative: ${sentiment.negative.percentage}%`}
-                        />
-                      )}
-                    </div>
-
-                    <div className="m5-sentiment-legend mt-sm">
-                      <span className="badge badge-success">
-                        Positive: {sentiment.positive.count} ({sentiment.positive.percentage}%)
-                      </span>
-                      <span className="badge badge-muted">
-                        Neutral: {sentiment.neutral.count} ({sentiment.neutral.percentage}%)
-                      </span>
-                      <span className="badge badge-danger-soft">
-                        Negative: {sentiment.negative.count} ({sentiment.negative.percentage}%)
-                      </span>
-                    </div>
-                  </div>
-
-                  <div>
-                    <h4 className="mb-xs">Top Recurring Keywords</h4>
-                    {(sentiment.top_keywords || []).length === 0 ? (
-                      <p className="muted">No written comments or text answers to analyze yet.</p>
-                    ) : (
-                      <div className="m5-keyword-chips">
-                        {sentiment.top_keywords.map((kw) => (
-                          <span
-                            key={kw.word}
-                            className={`m5-kw-chip m5-kw-${kw.sentiment}`}
-                          >
-                            {kw.word} <strong>×{kw.count}</strong>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
 
             {/* Star Distribution Charts */}
             <div className={canViewOrganizerEval ? 'two-col' : ''}>
@@ -517,8 +444,8 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
               </div>
             </div>
 
-            {/* Response Management Table */}
-            <div className="card">
+            {/* Response Management Table (Interactive on screen; excluded from Printed Official Report) */}
+            <div className="card no-print">
               <div className="card-header">
                 <h3>
                   {canViewOrganizerEval

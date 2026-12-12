@@ -475,7 +475,7 @@ export default function AdminAnalyticsDashboard({ compactHeader = false }) {
             </span>
           </div>
 
-          <div className="two-col">
+          <div className="m5-category-grid">
             {category_performance.map((cat) => (
               <div key={cat.category} className="m5-perf-row">
                 <div className="row-between">

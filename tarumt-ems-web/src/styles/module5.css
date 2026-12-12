@@ -767,9 +767,15 @@
   gap: 0.3rem;
 }
 
+.m5-category-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 0.9rem;
+}
+
 .m5-mini-bar-row {
   display: grid;
-  grid-template-columns: 64px 1fr 84px;
+  grid-template-columns: 78px 1fr 88px;
   align-items: center;
   gap: 0.55rem;
   font-size: 0.78rem;
@@ -778,6 +784,7 @@
 .m5-mini-label {
   color: var(--muted, #9195a1);
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .m5-dist-pair {
@@ -858,15 +865,101 @@
   padding: 0.65rem;
   border-radius: 10px;
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  border: 2px solid transparent;
+}
+
+.m5-qr-clickable {
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.m5-qr-clickable:hover {
+  transform: translateY(-2px);
+  border-color: var(--brand, #e3b341);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+.m5-qr-click-hint {
+  margin-top: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #334155;
 }
 
 .m5-qr-preview svg {
   width: 150px;
   height: 150px;
   display: block;
+}
+
+.m5-qr-preview-large {
+  padding: 0.9rem;
+}
+
+.m5-qr-preview-large svg {
+  width: 240px;
+  height: 240px;
+}
+
+.m5-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+  background: rgba(8, 10, 15, 0.78);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.m5-modal-card {
+  width: 100%;
+  max-width: 720px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: var(--surface, #15181f);
+  border: 1px solid var(--line-strong, rgba(237, 232, 219, 0.2));
+  border-radius: 14px;
+  padding: 1.35rem;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.m5-qr-modal-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.35rem;
+  flex-wrap: wrap;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line, rgba(237, 232, 219, 0.1));
+  border-bottom: 1px solid var(--line, rgba(237, 232, 219, 0.1));
+}
+
+.m5-qr-modal-meta {
+  flex: 1;
+  min-width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.m5-detail-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.88rem;
+}
+
+.m5-detail-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted, #9195a1);
+  font-weight: 700;
 }
 
 .m5-qr-details {
@@ -967,7 +1060,7 @@
 }
 
 .m5-page .bar-warn { background: linear-gradient(90deg, var(--clay, #d9684e), #f97316); }
-.m5-page .bar-meta { text-align: right; color: var(--muted, #9195a1); font-size: 0.82rem; }
+.m5-page .bar-meta { text-align: right; color: var(--muted, #9195a1); font-size: 0.82rem; white-space: nowrap; }
 
 .m5-page .observer-card {
   border-left: 4px solid var(--brand, #e3b341);

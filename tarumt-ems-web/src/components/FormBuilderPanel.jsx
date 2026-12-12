@@ -36,10 +36,11 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
   const [formDesc, setFormDesc] = useState('');
   const [closesAt, setClosesAt] = useState('');
 
-  // Shareable QR Code (Organizer ONLY)
+  // Shareable QR Code (Organizer ONLY) + Clickable Event Details Modal
   const [qrData, setQrData] = useState(null);
   const [qrLoading, setQrLoading] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [showQrModal, setShowQrModal] = useState(false);
 
   // Live Form Preview Mode
   const [previewMode, setPreviewMode] = useState(false);
@@ -69,6 +70,7 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
     setPreviewMode(false);
     setQrData(null);
     setCopiedLink(false);
+    setShowQrModal(false);
     setNewOptions(
       isAdmin
         ? 'Exceeds Expectations, Meets Expectations, Needs Minor Improvement, Unsatisfactory'
@@ -98,6 +100,16 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
       .catch(() => setQrData(null))
       .finally(() => setQrLoading(false));
   }, [form?.id, isAdmin, canManage]);
+
+  // Close QR modal on Escape key
+  useEffect(() => {
+    if (!showQrModal) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setShowQrModal(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showQrModal]);
 
   if (!event) {
     return <div className="card">Select an event from the left panel to manage questions.</div>;
@@ -414,11 +426,16 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
             <p className="muted">Generating QR code...</p>
           ) : qrData ? (
             <div className="m5-qr-share-box">
-              <div
-                className="m5-qr-preview"
-                aria-label="Feedback form QR code"
-                dangerouslySetInnerHTML={{ __html: qrData.qr_svg }}
-              />
+              <button
+                type="button"
+                className="m5-qr-preview m5-qr-clickable"
+                aria-label="Click to enlarge QR code and view event details"
+                title="Click to enlarge QR code & event details"
+                onClick={() => setShowQrModal(true)}
+              >
+                <span dangerouslySetInnerHTML={{ __html: qrData.qr_svg }} />
+                <span className="m5-qr-click-hint">Click to enlarge</span>
+              </button>
               <div className="m5-qr-details">
                 <span className="field-label">Direct Feedback Link</span>
                 <input type="text" readOnly value={qrData.share_url} onFocus={(e) => e.target.select()} />
@@ -429,15 +446,115 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
                   <button type="button" className="btn btn-secondary btn-sm" onClick={handleDownloadQrSvg}>
                     Download QR (.svg)
                   </button>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowQrModal(true)}>
+                    Show QR Popup
+                  </button>
                 </div>
                 <small className="muted mt-xs" style={{ display: 'block' }}>
-                  Only participants who scanned their attendance QR code will be allowed to submit.
+                  Click the QR code to display a full popup with event details. Unauthenticated users who scan the QR
+                  will sign in first and be redirected straight to this feedback form.
                 </small>
               </div>
             </div>
           ) : (
             <p className="muted">Unable to generate QR code right now.</p>
           )}
+        </div>
+      )}
+
+      {/* Clickable QR Code & Event Details Popup Modal */}
+      {showQrModal && qrData && form && (
+        <div
+          className="m5-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="m5-qr-modal-title"
+          onClick={() => setShowQrModal(false)}
+        >
+          <div className="m5-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="card-header mb-2">
+              <div>
+                <h3 id="m5-qr-modal-title">{event.title}</h3>
+                <div className="row gap-xs mt-xs">
+                  {event.category && <span className="badge badge-info">{event.category}</span>}
+                  {event.status && (
+                    <span className={`badge ${event.status === 'completed' ? 'badge-success' : 'badge-warning'}`}>
+                      {event.status.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
+                    </span>
+                  )}
+                  <span className={`badge ${form.is_effectively_open ? 'badge-success' : 'badge-muted'}`}>
+                    {form.is_effectively_open ? 'Feedback Open' : form.is_expired ? 'Deadline Passed' : 'Feedback Closed'}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                aria-label="Close QR popup"
+                onClick={() => setShowQrModal(false)}
+              >
+                ✕ Close
+              </button>
+            </div>
+
+            <div className="m5-qr-modal-body">
+              <div
+                className="m5-qr-preview m5-qr-preview-large"
+                aria-label="Enlarged feedback form QR code"
+                dangerouslySetInnerHTML={{ __html: qrData.qr_svg }}
+              />
+
+              <div className="m5-qr-modal-meta">
+                <div className="m5-detail-row">
+                  <span className="m5-detail-label">Feedback Form</span>
+                  <strong>{form.title}</strong>
+                </div>
+                <div className="m5-detail-row">
+                  <span className="m5-detail-label">Organizer</span>
+                  <span>{event.organizer_name || 'TAR UMT Organizer'}</span>
+                </div>
+                <div className="m5-detail-row">
+                  <span className="m5-detail-label">Event Date &amp; Time</span>
+                  <span>
+                    {event.start_datetime
+                      ? `${new Date(event.start_datetime).toLocaleString()}${
+                          event.end_datetime ? ` – ${new Date(event.end_datetime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''
+                        }`
+                      : event.event_date
+                      ? new Date(event.event_date).toLocaleDateString()
+                      : 'TBA'}
+                  </span>
+                </div>
+                <div className="m5-detail-row">
+                  <span className="m5-detail-label">Feedback Deadline</span>
+                  <span>{form.closes_at ? new Date(form.closes_at).toLocaleString() : 'No deadline set'}</span>
+                </div>
+                {event.description && (
+                  <div className="m5-detail-row">
+                    <span className="m5-detail-label">Event Overview</span>
+                    <span className="muted">{event.description}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-sm">
+              <span className="field-label">Direct Feedback Link</span>
+              <input type="text" readOnly value={qrData.share_url} onFocus={(e) => e.target.select()} />
+              <div className="row gap-sm mt-sm">
+                <button type="button" className="btn btn-primary btn-sm" onClick={handleCopyShareLink}>
+                  {copiedLink ? '✓ Link Copied!' : 'Copy Direct Link'}
+                </button>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={handleDownloadQrSvg}>
+                  Download QR (.svg)
+                </button>
+              </div>
+              <small className="muted mt-xs" style={{ display: 'block' }}>
+                Scan with your phone or open the link. If not signed in, you will be directed to the TAR UMT EMS login
+                page and automatically taken to this event&apos;s feedback form after logging in.
+              </small>
+            </div>
+          </div>
         </div>
       )}
 
