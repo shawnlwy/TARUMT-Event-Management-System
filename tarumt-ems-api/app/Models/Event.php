@@ -7,6 +7,7 @@ use App\States\Event\ApprovedState;
 use App\States\Event\PublishedState;
 use App\States\Event\EventState;
 use App\States\Event\PendingApprovalState;
+use App\States\Event\RevisionRequestedState;
 use App\Observers\EventObserver;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 
@@ -16,7 +17,7 @@ class Event extends Model
     protected $fillable = [
         'organizer_id', 'series_id', 'category_id', 'title', 'edition_label', 'description',
         'banner_url', 'requires_registration', 'max_capacity', 'registration_deadline',
-        'status', 'cancellation_reason', 'published_at'
+        'status', 'cancellation_reason', 'suspension_reason', 'published_at'
     ];
 
     protected $casts = ['requires_registration' => 'boolean', 'registration_deadline' => 'datetime', 'published_at' => 'datetime'];
@@ -30,14 +31,18 @@ class Event extends Model
     public function registrations() { return $this->hasMany(EventRegistration::class); }
     public function feedbackForm() { return $this->hasOne(FeedbackForm::class); }
     public function series() { return $this->belongsTo(EventSeries::class, 'series_id'); }
+    public function images() { return $this->hasMany(EventImage::class)->orderBy('sort_order')->orderBy('id'); }
+    public function bannerImages() { return $this->hasMany(EventImage::class)->where('type', 'banner')->orderBy('sort_order')->orderBy('id'); }
+    public function galleryImages() { return $this->hasMany(EventImage::class)->where('type', 'gallery')->orderBy('sort_order')->orderBy('id'); }
     public function state(): EventState
     {
         return match ($this->status) {
-        'draft', 'revision_requested' => new DraftState($this),
-        'pending_approval'            => new PendingApprovalState($this),
-        'approved'                    => new ApprovedState($this),
-        'published'                   => new PublishedState($this),
-        default                       => new class($this) extends EventState {},
+        'draft'              => new DraftState($this),
+        'revision_requested' => new RevisionRequestedState($this),
+        'pending_approval'   => new PendingApprovalState($this),
+        'approved'           => new ApprovedState($this),
+        'published'          => new PublishedState($this),
+        default              => new class($this) extends EventState {},
         };
     }
 

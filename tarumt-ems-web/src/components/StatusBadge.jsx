@@ -5,6 +5,7 @@ const STATUS_STYLES = {
   approved: 'badge-blue',
   published: 'badge-green',
   completed: 'badge-slate',
+  suspended: 'badge-red',
   cancelled: 'badge-red',
   pending: 'badge-amber',
   rejected: 'badge-red',

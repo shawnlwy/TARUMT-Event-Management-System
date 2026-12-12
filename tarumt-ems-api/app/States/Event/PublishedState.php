@@ -2,6 +2,8 @@
 
 namespace App\States\Event;
 
+use Symfony\Component\HttpKernel\Exception\HttpException;
+
 class PublishedState extends EventState
 {
     public function cancel(string $reason): void
@@ -15,5 +17,14 @@ class PublishedState extends EventState
     public function complete(): void
     {
         $this->completeIfEligible();
+    }
+
+    public function suspend(string $reason): void
+    {
+        if ($this->event->registrations()->whereIn('status', ['registered', 'waitlisted'])->exists()) {
+            throw new HttpException(422, 'Cannot suspend a published event that already has registered participants.');
+        }
+
+        $this->suspendWithRelease($reason);
     }
 }

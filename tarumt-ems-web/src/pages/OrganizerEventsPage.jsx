@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import api, { formatDateTime, getErrorMessage } from '../api/client'
 import EventDetailModal from '../components/EventDetailModal'
 import EventFormModal from '../components/EventFormModal'
+import EventImagesModal from '../components/EventImagesModal'
 import ResourceBookingModal from '../components/ResourceBookingModal'
 import StatusBadge from '../components/StatusBadge'
 
@@ -15,6 +16,7 @@ export default function OrganizerEventsPage({ notify }) {
   const [detailEvent, setDetailEvent] = useState(null)
   const [formModal, setFormModal] = useState(null) // null | { event?: obj }
   const [resourceEvent, setResourceEvent] = useState(null)
+  const [imagesEvent, setImagesEvent] = useState(null)
 
   const fetchMyEvents = useCallback(async () => {
     try {
@@ -100,6 +102,7 @@ export default function OrganizerEventsPage({ notify }) {
             <option value="approved">Approved</option>
             <option value="published">Published</option>
             <option value="completed">Completed</option>
+            <option value="suspended">Suspended</option>
             <option value="cancelled">Cancelled</option>
           </select>
         </div>
@@ -116,7 +119,7 @@ export default function OrganizerEventsPage({ notify }) {
             const canDelete = ev.status === 'draft'
             const canUnsubmit = ev.status === 'pending_approval'
             const canPublish = ev.status === 'approved'
-            const canBookResources = ['approved', 'published'].includes(ev.status)
+            const canBookResources = ['approved', 'published', 'suspended'].includes(ev.status)
             const canComplete = ['approved', 'published'].includes(ev.status)
             const canCancel = ['pending_approval', 'revision_requested', 'approved', 'published'].includes(ev.status)
 
@@ -126,10 +129,10 @@ export default function OrganizerEventsPage({ notify }) {
                   <div>
                     <div className="actions-row" style={{ marginBottom: '0.3rem' }}>
                       <StatusBadge status={ev.status} />
-                      <span className="badge badge-indigo">{ev.category?.name}</span>
+                      {ev.category?.name && <span className="badge badge-indigo">{ev.category.name}</span>}
                       {ev.series?.name && <span className="badge badge-slate">{ev.series.name}</span>}
                     </div>
-                    <h3 style={{ margin: 0 }}>{ev.title}</h3>
+                    <h3 style={{ margin: 0 }}>{ev.title || '(Untitled Draft)'}</h3>
                     {ev.schedules?.[0] && (
                       <div className="muted" style={{ marginTop: '0.2rem' }}>
                         First session: {formatDateTime(ev.schedules[0].start_datetime)} ({ev.schedules.length} session
@@ -142,6 +145,11 @@ export default function OrganizerEventsPage({ notify }) {
                     <button className="btn btn-secondary btn-sm" onClick={() => setDetailEvent(ev)}>
                       Details
                     </button>
+                    {ev.status !== 'cancelled' && (
+                      <button className="btn btn-secondary btn-sm" onClick={() => setImagesEvent(ev)}>
+                        Images ({(ev.banner_images?.length || 0) + (ev.gallery_images?.length || 0)})
+                      </button>
+                    )}
                     {canEdit && (
                       <>
                         <button className="btn btn-secondary btn-sm" onClick={() => setFormModal({ event: ev })}>
@@ -223,6 +231,15 @@ export default function OrganizerEventsPage({ notify }) {
           event={resourceEvent}
           notify={notify}
           onClose={() => setResourceEvent(null)}
+          onUpdated={fetchMyEvents}
+        />
+      )}
+
+      {imagesEvent && (
+        <EventImagesModal
+          event={imagesEvent}
+          notify={notify}
+          onClose={() => setImagesEvent(null)}
           onUpdated={fetchMyEvents}
         />
       )}

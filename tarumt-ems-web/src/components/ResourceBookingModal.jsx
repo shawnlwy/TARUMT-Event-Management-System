@@ -172,6 +172,7 @@ export default function ResourceBookingModal({ event, onClose, onUpdated, notify
             <div className="empty-state">Loading resources...</div>
           ) : (
             <>
+              {event.status !== 'suspended' && (
               <div className="session-box">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <strong>Pending Resource Requests (Editable)</strong>
@@ -235,6 +236,7 @@ export default function ResourceBookingModal({ event, onClose, onUpdated, notify
                   </button>
                 </div>
               </div>
+              )}
 
               <div>
                 <h4 style={{ margin: '0 0 0.5rem' }}>Reviewed Allocations &amp; Returns</h4>

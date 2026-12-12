@@ -83,6 +83,18 @@ export default function AdminPage({ notify }) {
     }
   }
 
+  const suspendEvent = async (eventId) => {
+    const reason = window.prompt('Enter suspension reason (min 5 characters):')
+    if (!reason) return
+    try {
+      await api.patch(`/admin/events/${eventId}/suspend`, { suspension_reason: reason })
+      notify('Event suspended and booked venues released.')
+      loadAll()
+    } catch (err) {
+      notify(getErrorMessage(err, 'Failed to suspend event.'), 'error')
+    }
+  }
+
   const approveAllResources = async (eventId) => {
     try {
       await api.patch(`/admin/events/${eventId}/resources/review`, { approve_all: true })
@@ -260,6 +272,11 @@ export default function AdminPage({ notify }) {
                     <button className="btn btn-secondary btn-sm" onClick={() => setDetailEvent(ev)}>
                       Details
                     </button>
+                    {['approved', 'published'].includes(ev.status) && (
+                      <button className="btn btn-danger btn-sm" onClick={() => suspendEvent(ev.id)}>
+                        Suspend
+                      </button>
+                    )}
                     {hasPendingAllocs && (
                       <button className="btn btn-success btn-sm" onClick={() => approveAllResources(ev.id)}>
                         Approve All Pending Resources

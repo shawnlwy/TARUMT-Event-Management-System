@@ -6,7 +6,14 @@ class ApprovedState extends EventState
 {
     public function publish(): void
     {
-        $this->event->update(['status' => 'published']);
+        if (!$this->event->bannerImages()->exists()) {
+            abort(422, 'Please upload at least one banner image before publishing this event.');
+        }
+
+        $this->event->update([
+            'status'       => 'published',
+            'published_at' => now(),
+        ]);
     }
 
     public function cancel(string $reason): void
@@ -20,5 +27,10 @@ class ApprovedState extends EventState
     public function complete(): void
     {
         $this->completeIfEligible();
+    }
+
+    public function suspend(string $reason): void
+    {
+        $this->suspendWithRelease($reason);
     }
 }

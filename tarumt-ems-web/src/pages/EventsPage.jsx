@@ -10,6 +10,7 @@ export default function EventsPage({ notify }) {
   const [selectedEvent, setSelectedEvent] = useState(null)
   const [meta, setMeta] = useState({ current_page: 1, last_page: 1 })
   const [filters, setFilters] = useState({
+    status: 'published',
     search: '',
     category_id: '',
     requires_registration: '',
@@ -82,6 +83,21 @@ export default function EventsPage({ notify }) {
         </div>
       </div>
 
+      <div className="tabs">
+        <button
+          className={`tab-btn ${filters.status === 'published' ? 'active' : ''}`}
+          onClick={() => setFilters((f) => ({ ...f, status: 'published' }))}
+        >
+          Published Events
+        </button>
+        <button
+          className={`tab-btn ${filters.status === 'completed' ? 'active' : ''}`}
+          onClick={() => setFilters((f) => ({ ...f, status: 'completed' }))}
+        >
+          Completed Events &amp; Photo Galleries
+        </button>
+      </div>
+
       <div className="card filter-bar">
         <div className="form-group" style={{ flex: '2 1 200px' }}>
           <label>Search</label>
@@ -134,7 +150,16 @@ export default function EventsPage({ notify }) {
         </div>
         <button
           className="btn btn-secondary"
-          onClick={() => setFilters({ search: '', category_id: '', requires_registration: '', date_from: '', date_to: '' })}
+          onClick={() =>
+            setFilters((f) => ({
+              status: f.status,
+              search: '',
+              category_id: '',
+              requires_registration: '',
+              date_from: '',
+              date_to: '',
+            }))
+          }
         >
           Reset
         </button>
@@ -148,6 +173,13 @@ export default function EventsPage({ notify }) {
         <div className="grid-cards">
           {events.map((ev) => (
             <div key={ev.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+              {ev.banner_images?.[0] && (
+                <img
+                  src={ev.banner_images[0].image_data}
+                  alt={ev.title}
+                  style={{ width: '100%', height: 150, objectFit: 'cover', borderRadius: 8 }}
+                />
+              )}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
                 <span className="badge badge-indigo">{ev.category?.name || 'General'}</span>
                 <StatusBadge status={ev.status} />

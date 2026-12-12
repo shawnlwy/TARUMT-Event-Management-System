@@ -31,8 +31,10 @@ class EventController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Event::with(['category', 'organizer:id,full_name,faculty', 'schedules', 'series:id,name,status,owner_id'])
-            ->where('status', 'published');
+        $status = in_array($request->status, ['published', 'completed']) ? $request->status : 'published';
+
+        $query = Event::with(['category', 'organizer:id,full_name,faculty', 'schedules', 'series:id,name,status,owner_id', 'bannerImages'])
+            ->where('status', $status);
 
         $this->applyFilters($query, $request);
 
@@ -53,6 +55,8 @@ class EventController extends Controller
             'category',
             'series:id,name,status,owner_id',
             'schedules',
+            'bannerImages',
+            'galleryImages',
             'resourceAllocations.resource',
             'approvals.admin:id,full_name',
         ])
@@ -165,6 +169,8 @@ class EventController extends Controller
             'category',
             'organizer:id,full_name,university_id,email,faculty',
             'schedules',
+            'bannerImages',
+            'galleryImages',
             'resourceAllocations.resource',
             'approvals.admin:id,full_name',
             'series:id,name,status,owner_id'
@@ -186,19 +192,47 @@ class EventController extends Controller
     }
 
     /**
-     * Public: View full event details.
+     * Public: View full event details (plus gallery when completed, and previous series galleries).
      * GET /api/events/{id}
      */
-    public function show(int $id)
+    public function show(Request $request, int $id)
     {
         $event = Event::with([
             'category',
             'organizer:id,full_name,university_id,faculty',
             'schedules',
+            'bannerImages',
             'resourceAllocations.resource',
             'approvals.admin:id,full_name',
             'series:id,name,status,owner_id'
         ])->findOrFail($id);
+
+        $authUser = $request->user('sanctum');
+
+        if ($event->status === 'suspended' && (!$authUser || !$event->canBeManagedBy($authUser))) {
+            return response()->json(['message' => 'This event has been suspended.'], 403);
+        }
+
+        $canViewGallery = $event->status === 'completed' || ($authUser && $event->canBeManagedBy($authUser));
+
+        if ($canViewGallery) {
+            $event->load('galleryImages');
+        } else {
+            $event->setRelation('galleryImages', collect());
+        }
+
+        $previousSeriesGalleries = collect();
+        if ($event->series_id) {
+            $previousSeriesGalleries = Event::with('galleryImages')
+                ->where('series_id', $event->series_id)
+                ->where('id', '!=', $event->id)
+                ->where('status', 'completed')
+                ->whereHas('galleryImages')
+                ->latest('published_at')
+                ->get(['id', 'title', 'edition_label', 'published_at']);
+        }
+
+        $event->setAttribute('previous_series_galleries', $previousSeriesGalleries);
 
         return response()->json(['event' => $event]);
     }
@@ -209,6 +243,10 @@ class EventController extends Controller
      */
     public function store(StoreEventRequest $request)
     {
+        if ($request->user()->role?->name === 'admin') {
+            return response()->json(['message' => 'Unauthorized: Admins cannot create events.'], 403);
+        }
+
         $event = $this->eventService->createEvent(
             $request->validated(),
             $request->user()
@@ -256,7 +294,7 @@ class EventController extends Controller
 
         return response()->json([
             'message' => 'Event is now published and open for registration.',
-            'event'   => $event->fresh(['category', 'schedules']),
+            'event'   => $event->fresh(['category', 'schedules', 'bannerImages']),
         ]);
     }
 
@@ -320,6 +358,29 @@ class EventController extends Controller
 
         return response()->json([
             'message' => 'Draft event deleted successfully.',
+        ]);
+    }
+
+    /**
+     * Admin: Suspend an event (requires reason). Releases venues; keeps active resources on normal return flow.
+     * PATCH /api/admin/events/{id}/suspend
+     */
+    public function suspend(Request $request, int $id)
+    {
+        if ($request->user()->role?->name !== 'admin') {
+            return response()->json(['message' => 'Unauthorized: Admin access required.'], 403);
+        }
+
+        $validated = $request->validate([
+            'suspension_reason' => 'required|string|min:5|max:1000',
+        ]);
+
+        $event = Event::findOrFail($id);
+        $event->state()->suspend($validated['suspension_reason']);
+
+        return response()->json([
+            'message' => 'Event has been suspended and booked venues released.',
+            'event'   => $event->fresh(['category', 'schedules', 'resourceAllocations.resource']),
         ]);
     }
 

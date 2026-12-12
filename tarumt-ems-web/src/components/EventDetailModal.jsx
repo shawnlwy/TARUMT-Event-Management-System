@@ -33,6 +33,30 @@ export default function EventDetailModal({ event, onClose }) {
             </div>
           )}
 
+          {event.suspension_reason && (
+            <div className="alert alert-error">
+              <strong>Suspension Reason:</strong> {event.suspension_reason}
+            </div>
+          )}
+
+          {event.banner_images?.length > 0 && (
+            <div>
+              <h4 style={{ margin: '0 0 0.5rem' }}>Event Banners</h4>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '0.65rem' }}>
+                {event.banner_images.map((img) => (
+                  <div key={img.id}>
+                    <img
+                      src={img.image_data}
+                      alt={img.caption || event.title}
+                      style={{ width: '100%', height: 150, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--border)' }}
+                    />
+                    {img.caption && <div className="muted" style={{ marginTop: '0.2rem' }}>{img.caption}</div>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div>
             <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{event.description}</p>
             <div className="muted" style={{ marginTop: '0.75rem', display: 'flex', gap: '1.25rem', flexWrap: 'wrap' }}>
@@ -116,6 +140,52 @@ export default function EventDetailModal({ event, onClose }) {
                     ))}
                   </tbody>
                 </table>
+              </div>
+            </div>
+          )}
+
+          {event.gallery_images?.length > 0 && (
+            <div>
+              <h4 style={{ margin: '0 0 0.5rem' }}>Photographs Taken During Event</h4>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '0.65rem' }}>
+                {event.gallery_images.map((img) => (
+                  <div key={img.id}>
+                    <img
+                      src={img.image_data}
+                      alt={img.caption || 'Event photo'}
+                      style={{ width: '100%', height: 135, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--border)' }}
+                    />
+                    {img.caption && <div className="muted" style={{ marginTop: '0.2rem' }}>{img.caption}</div>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {event.previous_series_galleries?.length > 0 && (
+            <div>
+              <h4 style={{ margin: '0 0 0.5rem' }}>Previous Series Editions — Event Photographs</h4>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                {event.previous_series_galleries.map((pastEv) => (
+                  <div key={pastEv.id} className="session-box">
+                    <strong>
+                      {pastEv.title}
+                      {pastEv.edition_label ? ` (${pastEv.edition_label})` : ''}
+                    </strong>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: '0.5rem' }}>
+                      {(pastEv.gallery_images || []).map((img) => (
+                        <div key={img.id}>
+                          <img
+                            src={img.image_data}
+                            alt={img.caption || pastEv.title}
+                            style={{ width: '100%', height: 120, objectFit: 'cover', borderRadius: 6 }}
+                          />
+                          {img.caption && <div className="muted">{img.caption}</div>}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           )}

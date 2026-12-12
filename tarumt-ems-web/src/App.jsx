@@ -35,11 +35,11 @@ function AppRoutes() {
         <Route path="/calendar" element={<CalendarPage notify={notify} />} />
         <Route
           path="/organizer"
-          element={isOrganizer ? <OrganizerEventsPage notify={notify} /> : <Navigate to="/" replace />}
+          element={isOrganizer && !isAdmin ? <OrganizerEventsPage notify={notify} /> : <Navigate to="/" replace />}
         />
         <Route
           path="/series"
-          element={isOrganizer ? <SeriesPage notify={notify} /> : <Navigate to="/" replace />}
+          element={isOrganizer && !isAdmin ? <SeriesPage notify={notify} /> : <Navigate to="/" replace />}
         />
         <Route
           path="/admin"

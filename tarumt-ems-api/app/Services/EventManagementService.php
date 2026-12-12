@@ -13,6 +13,8 @@ use Illuminate\Validation\ValidationException;
 
 class EventManagementService
 {
+    public function __construct(protected ImageValidationService $imageValidator) {}
+
     public function createEvent(array $data, User $user): Event
     {
         return DB::transaction(function () use ($data, $user) {
@@ -78,10 +80,10 @@ class EventManagementService
             $event = Event::create([
                 'organizer_id'          => $user->id,
                 'series_id'             => $seriesId,
-                'category_id'           => $data['category_id'],
-                'title'                 => $data['title'],
+                'category_id'           => $data['category_id'] ?? null,
+                'title'                 => $data['title'] ?? null,
                 'edition_label'         => $data['edition_label'] ?? null,
-                'description'           => $data['description'],
+                'description'           => $data['description'] ?? null,
                 'banner_url'            => $data['banner_url'] ?? null,
                 'requires_registration' => $requiresReg,
                 'max_capacity'          => $requiresReg ? ($data['max_capacity'] ?? null) : null,
@@ -89,18 +91,13 @@ class EventManagementService
                 'status'                => $status,
             ]);
 
-            foreach ($data['schedules'] as $session) {
-                $event->schedules()->create([
-                    'session_title'         => $session['session_title'],
-                    'setup_start_datetime'  => $session['setup_start_datetime'] ?? null,
-                    'start_datetime'        => $session['start_datetime'],
-                    'end_datetime'          => $session['end_datetime'],
-                    'teardown_end_datetime' => $session['teardown_end_datetime'] ?? null,
-                    'notes'                 => $session['notes'] ?? null,
-                ]);
+            $this->persistSchedules($event, $data['schedules'] ?? []);
+
+            if (!empty($data['banner_images'])) {
+                $this->syncBannerImages($event, $data['banner_images']);
             }
 
-            return $event->fresh(['category', 'series', 'schedules']);
+            return $event->fresh(['category', 'series', 'schedules', 'bannerImages']);
         });
     }
 
@@ -114,25 +111,68 @@ class EventManagementService
         }
 
         return DB::transaction(function () use ($event, $data) {
-            $event->update(collect($data)->except('schedules')->toArray());
+            $event->update(collect($data)->except(['schedules', 'banner_images'])->toArray());
 
-            if (isset($data['schedules'])) {
+            if (array_key_exists('schedules', $data)) {
                 $event->schedules()->delete();
-
-                foreach ($data['schedules'] as $session) {
-                    $event->schedules()->create([
-                        'session_title'         => $session['session_title'],
-                        'setup_start_datetime'  => $session['setup_start_datetime'] ?? null,
-                        'start_datetime'        => $session['start_datetime'],
-                        'end_datetime'          => $session['end_datetime'],
-                        'teardown_end_datetime' => $session['teardown_end_datetime'] ?? null,
-                        'notes'                 => $session['notes'] ?? null,
-                    ]);
-                }
+                $this->persistSchedules($event, $data['schedules'] ?? []);
             }
 
-            return $event->fresh(['category', 'series', 'schedules']);
+            if (array_key_exists('banner_images', $data)) {
+                $this->syncBannerImages($event, $data['banner_images'] ?? []);
+            }
+
+            return $event->fresh(['category', 'series', 'schedules', 'bannerImages']);
         });
+    }
+
+    /**
+     * Persist non-empty schedule rows for an event.
+     */
+    protected function persistSchedules(Event $event, array $schedules): void
+    {
+        foreach ($schedules as $session) {
+            $hasAny = !empty($session['session_title'])
+                || !empty($session['setup_start_datetime'])
+                || !empty($session['start_datetime'])
+                || !empty($session['end_datetime'])
+                || !empty($session['teardown_end_datetime'])
+                || !empty($session['notes']);
+
+            if (!$hasAny) {
+                continue;
+            }
+
+            $event->schedules()->create([
+                'session_title'         => $session['session_title'] ?? null,
+                'setup_start_datetime'  => $session['setup_start_datetime'] ?? null,
+                'start_datetime'        => $session['start_datetime'] ?? null,
+                'end_datetime'          => $session['end_datetime'] ?? null,
+                'teardown_end_datetime' => $session['teardown_end_datetime'] ?? null,
+                'notes'                 => $session['notes'] ?? null,
+            ]);
+        }
+    }
+
+    /**
+     * Validate and replace banner images for an event.
+     */
+    public function syncBannerImages(Event $event, array $images): void
+    {
+        $event->bannerImages()->delete();
+
+        foreach (array_values($images) as $index => $item) {
+            $validated = $this->imageValidator->validateBase64($item['data'], "banner_images.{$index}.data");
+
+            $event->images()->create([
+                'type'       => 'banner',
+                'image_data' => $validated['image_data'],
+                'mime_type'  => $validated['mime_type'],
+                'file_size'  => $validated['file_size'],
+                'caption'    => $item['caption'] ?? null,
+                'sort_order' => $index,
+            ]);
+        }
     }
 
     /**

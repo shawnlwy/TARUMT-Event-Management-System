@@ -42,7 +42,7 @@ export default function Layout({ children, toast, onDismissToast }) {
               <NavLink to="/calendar" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
                 Calendar
               </NavLink>
-              {isOrganizer && (
+              {isOrganizer && !isAdmin && (
                 <>
                   <NavLink to="/organizer" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
                     My Events

@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\EventApprovalController;
 use App\Http\Controllers\Api\EventCategoryController;
 use App\Http\Controllers\Api\EventController;
+use App\Http\Controllers\Api\EventImageController;
 use App\Http\Controllers\Api\EventSeriesController;
 use App\Http\Controllers\Api\ResourceController;
 use Illuminate\Http\Request;
@@ -31,6 +32,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/events', [EventController::class, 'store']);
     Route::put('/events/{id}', [EventController::class, 'update']);
     Route::delete('/events/{id}', [EventController::class, 'destroy']);
+    Route::post('/events/{id}/images', [EventImageController::class, 'store']);
+    Route::delete('/events/{id}/images/{image}', [EventImageController::class, 'destroy']);
     Route::put('/events/{id}/resources', [ResourceController::class, 'syncEventResources']);
     Route::patch('/events/{id}/submit', [EventApprovalController::class, 'submit']);
     Route::patch('/events/{id}/unsubmit', [EventApprovalController::class, 'unsubmit']);
@@ -56,6 +59,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/events', [EventController::class, 'adminIndex']);
         Route::get('/events/pending', [EventApprovalController::class, 'pendingList']);
         Route::patch('/events/{id}/review', [EventApprovalController::class, 'review']);
+        Route::patch('/events/{id}/suspend', [EventController::class, 'suspend']);
         Route::patch('/events/{id}/resources/review', [ResourceController::class, 'reviewEventResources']);
 
         Route::post('/categories', [EventCategoryController::class, 'store']);
