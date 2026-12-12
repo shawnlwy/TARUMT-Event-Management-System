@@ -457,10 +457,10 @@ class MultiOrganizerDemoSeeder extends Seeder
         }
 
         // =====================================================================
-        // ORGANIZER 6 (liewjy-wm23@tarc.edu.my): 1 Completed Event (ready for live feedback & email alert testing)
+        // ORGANIZER 6 (liewjy-wm23@student.tarc.edu.my): 1 Completed Event (ready for live feedback & email alert testing)
         // =====================================================================
         $org6 = User::firstOrCreate(
-            ['email' => 'liewjy-wm23@tarc.edu.my'],
+            ['email' => 'liewjy-wm23@student.tarc.edu.my'],
             [
                 'role_id' => $organizerRole->id,
                 'university_id' => 'ORG1006',
@@ -517,6 +517,6 @@ class MultiOrganizerDemoSeeder extends Seeder
         );
         $defaultOrgQuestions->ensureAttached($form6);
 
-        $this->command?->info('MultiOrganizerDemoSeeder done: organizer2..organizer5@tarumt.edu.my & liewjy-wm23@tarc.edu.my (password: password) + completed & upcoming events.');
+        $this->command?->info('MultiOrganizerDemoSeeder done: organizer2..organizer5@tarumt.edu.my & liewjy-wm23@student.tarc.edu.my (password: password) + completed & upcoming events.');
     }
 }
