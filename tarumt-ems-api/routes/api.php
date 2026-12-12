@@ -7,6 +7,7 @@ use App\Http\Controllers\MemberSearchController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Middleware\EnsureAccountIsActive;
+use App\Http\Middleware\EnsureAdminMfaVerified;
 use App\Http\Controllers\ProfileRegistrationSummaryController;
 use Illuminate\Support\Facades\Route;
 
@@ -21,6 +22,15 @@ Route::post('/register/verify', [AuthController::class, 'verifyRegistration'])
 
 Route::post('/login', [AuthController::class, 'login'])
     ->middleware('throttle:30,1,login');
+
+Route::prefix('mfa')->group(function () {
+    Route::post('/email/resend', [AuthController::class, 'resendMfaEmail'])
+        ->middleware('throttle:10,1,mfa-email-resend');
+    Route::post('/email/verify', [AuthController::class, 'verifyMfaEmail'])
+        ->middleware('throttle:15,1,mfa-email-verify');
+    Route::post('/complete', [AuthController::class, 'completeMfa'])
+        ->middleware('throttle:15,1,mfa-complete');
+});
 
 Route::post(
     '/password/forgot',
@@ -44,7 +54,7 @@ Route::middleware('auth:sanctum')->group(function () {
     ]);
 
     Route::middleware(
-        EnsureAccountIsActive::class
+        [EnsureAccountIsActive::class, EnsureAdminMfaVerified::class]
     )->group(function () {
 
         Route::get('/user', [

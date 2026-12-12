@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import AuthLayout from '../../components/account/AuthLayout'
 import PasswordInput from '../../components/account/PasswordInput'
+import AdminMfaForm from '../../components/account/AdminMfaForm'
 import { getApiError } from '../../utils/apiError'
 import { getSessionNotice } from '../../utils/authStorage'
 import { useAuth } from '../../context/useAuth'
@@ -22,6 +23,7 @@ function LoginPage() {
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [challenge, setChallenge] = useState(null)
 
   function handleChange(event) {
     const { name, value, type, checked } = event.target
@@ -41,11 +43,16 @@ function LoginPage() {
     setLoading(true)
 
     try {
-      await login({
+      const result = await login({
         email: form.email.trim(),
         password: form.password,
         remember_me: form.remember_me,
       })
+      if (result.mfa_required === true) {
+        setForm((previous) => ({ ...previous, password: '' }))
+        setChallenge(result)
+        return
+      }
       notify('Login successful.')
       navigate('/dashboard', { replace: true })
     } catch (error) {
@@ -53,6 +60,21 @@ function LoginPage() {
     } finally {
       setLoading(false)
     }
+  }
+
+  if (challenge) {
+    return (
+      <AdminMfaForm
+        initialChallenge={challenge}
+        email={form.email.trim()}
+        onCancel={() => { setChallenge(null); setError('') }}
+        onSuccess={() => {
+          setChallenge(null)
+          notify('Login successful.')
+          navigate('/dashboard', { replace: true })
+        }}
+      />
+    )
   }
 
   return (

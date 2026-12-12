@@ -25,6 +25,6 @@ class EnsureUserHasRole
             return response()->json(['message' => 'Your account type does not have access to this.'], 403);
         }
 
-        return $next($request);
+        return app(EnsureAdminMfaVerified::class)->handle($request, $next);
     }
 }

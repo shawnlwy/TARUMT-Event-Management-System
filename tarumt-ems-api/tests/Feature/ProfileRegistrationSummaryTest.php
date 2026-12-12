@@ -50,7 +50,7 @@ class ProfileRegistrationSummaryTest extends TestCase
     {
         Http::fake();
         $admin = User::factory()->role('admin')->create();
-        $this->withToken($admin->createToken('test')->plainTextToken)
+        $this->withToken($admin->createToken('test', ['*', \App\Services\TokenService::ADMIN_MFA_ABILITY])->plainTextToken)
             ->getJson(self::URL)->assertForbidden();
         Http::assertNothingSent();
     }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\LoginRequest;
 use App\Http\Requests\RegisterRequest;
 use App\Services\AccountFacade;
+use App\Services\AdminMfaChallengeService;
 use App\Services\RegistrationOtpService;
 use App\Support\BrowserSession;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -17,7 +18,8 @@ class AuthController extends Controller
 
     public function __construct(
         AccountFacade $accountFacade,
-        private RegistrationOtpService $registrationOtp
+        private RegistrationOtpService $registrationOtp,
+        private AdminMfaChallengeService $mfaChallenges
     ) {
         $this->accountFacade = $accountFacade;
     }
@@ -71,6 +73,48 @@ class AuthController extends Controller
             $browser
         );
 
+        return $this->loginResponse($request, $result);
+    }
+
+    public function resendMfaEmail(Request $request): JsonResponse
+    {
+        $data = $this->mfaInput($request);
+        return $this->loginResponse($request, $this->mfaChallenges->resendEmail(
+            $data['challenge_id'], BrowserSession::requested($request)
+        ));
+    }
+
+    public function verifyMfaEmail(Request $request): JsonResponse
+    {
+        $data = $this->mfaInput($request, ['otp' => ['required', 'string', 'regex:/\A[0-9]{6}\z/']]);
+        return $this->loginResponse($request, $this->mfaChallenges->verifyEmail(
+            $data['challenge_id'], BrowserSession::requested($request), $data['otp']
+        ));
+    }
+
+    public function completeMfa(Request $request): JsonResponse
+    {
+        $data = $this->mfaInput($request, [
+            'code' => ['required', 'string', 'max:64'],
+            'recovery' => ['sometimes', 'boolean'],
+        ]);
+        return $this->loginResponse($request, $this->accountFacade->completeAdminMfa(
+            $data['challenge_id'], BrowserSession::requested($request), $data['code'], (bool) ($data['recovery'] ?? false)
+        ));
+    }
+
+    private function mfaInput(Request $request, array $rules = []): array
+    {
+        return $request->validate([
+            'challenge_id' => ['required', 'string', 'regex:/\A[a-f0-9]{64}\z/'],
+        ] + $rules);
+    }
+
+    private function loginResponse(Request $request, array $result): JsonResponse
+    {
+        $browser = BrowserSession::requested($request);
+        $remember = $result['_remember'] ?? $request->boolean('remember_me');
+        unset($result['_remember']);
         $status = $result['status'];
 
         unset($result['status']);
@@ -88,11 +132,11 @@ class AuthController extends Controller
 
         if ($token !== null) {
             BrowserSession::revokePrevious($request);
-            BrowserSession::issue($request, $response, $token, $request->boolean('remember_me'));
+            BrowserSession::issue($request, $response, $token, $remember);
         }
         $response->header('Cache-Control', 'no-store, private');
 
-        if ($status === 429) {
+        if ($status === 429 && isset($result['retry_after'])) {
             $response->header(
                 'Retry-After',
                 (string) $result['retry_after']

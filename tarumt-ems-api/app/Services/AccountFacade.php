@@ -16,7 +16,8 @@ class AccountFacade
     public function __construct(
         RegistrationService $registration,
         AuthenticationService $authentication,
-        TokenService $tokens
+        TokenService $tokens,
+        private AdminMfaChallengeService $mfaChallenges
     ) {
         $this->registration = $registration;
         $this->authentication = $authentication;
@@ -45,11 +46,18 @@ class AccountFacade
 
         $user = $result['user'];
 
+        // No full token or last_login_at until the administrator's second factor succeeds.
+        if ($user->hasRole('admin')) {
+            return $this->mfaChallenges->start($user, $browser, (bool) ($data['remember_me'] ?? false));
+        }
+
         return DB::transaction(function () use ($user, $data, $browser) {
             $current = User::whereKey($user->id)->lockForUpdate()->first();
             if (! $current || $current->status !== 'active'
                 || $current->password !== $user->password
-                || $current->role_id !== $user->role_id) {
+                || $current->role_id !== $user->role_id
+                || $current->email !== $user->email
+                || $current->hasRole('admin')) {
                 return ['status' => 401, 'message' => 'Invalid email or password.'];
             }
 
@@ -64,6 +72,29 @@ class AccountFacade
                 'user' => $current->load('role'),
             ];
         });
+    }
+
+    public function completeAdminMfa(string $id, bool $browser, string $code, bool $recovery): array
+    {
+        return $this->mfaChallenges->complete($id, $browser, $code, $recovery,
+            function (User $user, bool $browser, bool $remember, array $codes): array {
+                // This callback executes inside the challenge transaction, after factor consumption.
+                $user->last_login_at = now();
+                $user->save();
+
+                $result = [
+                    'status' => 200,
+                    'message' => 'Login successful.',
+                    'token' => $this->tokens->generateMfaVerifiedAdmin($user, $browser, $remember),
+                    'token_type' => 'Bearer',
+                    'user' => $user->load('role'),
+                    '_remember' => $remember,
+                ];
+                if ($codes !== []) {
+                    $result['recovery_codes'] = $codes;
+                }
+                return $result;
+            });
     }
 
     public function logout(User $user): void

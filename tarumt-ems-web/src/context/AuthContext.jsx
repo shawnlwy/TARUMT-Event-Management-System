@@ -11,6 +11,7 @@ import {
 } from '../utils/authStorage'
 
 import { getApiError } from '../utils/apiError'
+import MfaRecoveryCodes from '../components/account/MfaRecoveryCodes'
 
 function AuthProvider({ children }) {
   const token = useSyncExternalStore(subscribeAuth, getToken)
@@ -22,6 +23,7 @@ function AuthProvider({ children }) {
   })
 
   const [retryCount, setRetryCount] = useState(0)
+  const [recoveryCodes, setRecoveryCodes] = useState(null)
 
   const sessionMatches = session.token === token
 
@@ -82,9 +84,7 @@ function AuthProvider({ children }) {
     }
   }, [token, retryCount])
 
-  async function login(credentials) {
-    const response = await authApi.login(credentials)
-
+  function finishLogin(response) {
     const newToken = response.data.session_id
 
     if (typeof newToken !== 'string' || !newToken) {
@@ -92,8 +92,26 @@ function AuthProvider({ children }) {
     }
 
     setToken(newToken)
-
     return response.data
+  }
+
+  async function login(credentials) {
+    const response = await authApi.login(credentials)
+    if (response.status === 202 && response.data.mfa_required === true) {
+      return response.data
+    }
+    if (response.status !== 200) throw new Error('Invalid login response.')
+    return finishLogin(response)
+  }
+
+  async function completeMfa(data) {
+    const response = await authApi.completeMfa(data)
+    if (response.status !== 200) throw new Error('Invalid MFA response.')
+    const result = finishLogin(response)
+    if (Array.isArray(result.recovery_codes) && result.recovery_codes.length) {
+      setRecoveryCodes({ sessionId: result.session_id, codes: result.recovery_codes })
+    }
+    return result
   }
 
   async function logout() {
@@ -146,13 +164,19 @@ function AuthProvider({ children }) {
         error,
         isAuthenticated: Boolean(token && user),
         login,
+        completeMfa,
         logout,
         setUser,
         clearSession,
         retrySession,
       }}
     >
-      {children}
+      {recoveryCodes && recoveryCodes.sessionId === token ? (
+        <MfaRecoveryCodes
+          codes={recoveryCodes.codes}
+          onContinue={() => setRecoveryCodes(null)}
+        />
+      ) : children}
     </AuthContext.Provider>
   )
 }

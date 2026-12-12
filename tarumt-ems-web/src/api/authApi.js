@@ -14,7 +14,19 @@ export const authApi = {
   },
 
   login(data) {
-    return api.post('/login', data)
+    return api.post('/login', data, { timeout: 60000 })
+  },
+
+  resendMfaEmail(data) {
+    return api.post('/mfa/email/resend', data, { timeout: 60000 })
+  },
+
+  verifyMfaEmail(data) {
+    return api.post('/mfa/email/verify', data)
+  },
+
+  completeMfa(data) {
+    return api.post('/mfa/complete', data)
   },
 
   logout() {

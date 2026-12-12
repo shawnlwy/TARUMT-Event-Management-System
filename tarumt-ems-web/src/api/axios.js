@@ -3,6 +3,9 @@ import { getToken, removeToken, syncSession } from '../utils/authStorage'
 
 const publicPaths = [
   '/login',
+  '/mfa/email/resend',
+  '/mfa/email/verify',
+  '/mfa/complete',
   '/register',
   '/register/resend',
   '/register/verify',

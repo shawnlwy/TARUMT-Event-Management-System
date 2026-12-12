@@ -81,7 +81,9 @@ class AccountRegressionTest extends TestCase
 
     private function token(User $user): string
     {
-        return $user->createToken('test', ['*'], now()->addHour())->plainTextToken;
+        // This helper models a previously authenticated session; login is tested separately.
+        $abilities = $user->hasRole('admin') ? ['*', \App\Services\TokenService::ADMIN_MFA_ABILITY] : ['*'];
+        return $user->createToken('test', $abilities, now()->addHour())->plainTextToken;
     }
 
     public function test_legacy_password_can_login_and_sensitive_fields_are_hidden(): void

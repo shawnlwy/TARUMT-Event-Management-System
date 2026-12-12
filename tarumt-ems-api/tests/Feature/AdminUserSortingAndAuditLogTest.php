@@ -17,7 +17,7 @@ class AdminUserSortingAndAuditLogTest extends TestCase
         foreach (range(20, 1) as $number) {
             User::factory()->create(['full_name' => sprintf('Sorting %02d', $number)]);
         }
-        $this->actingAs($admin)->getJson('/api/admin/users?search=Sorting&role=member&status=active&sort=name_asc&page=2')
+        $this->actingAs($admin->withAccessToken($admin->createToken("test-mfa", ["*", \App\Services\TokenService::ADMIN_MFA_ABILITY])->accessToken), "sanctum")->getJson('/api/admin/users?search=Sorting&role=member&status=active&sort=name_asc&page=2')
             ->assertOk()->assertJsonPath('total', 20)->assertJsonPath('data.0.full_name', 'Sorting 16');
         $this->getJson('/api/admin/users?search=Sorting&sort=name_desc')
             ->assertOk()->assertJsonPath('data.0.full_name', 'Sorting 20');
@@ -28,7 +28,7 @@ class AdminUserSortingAndAuditLogTest extends TestCase
     {
         $admin = User::factory()->role('admin')->create();
         $member = User::factory()->create();
-        $this->actingAs($admin)->patchJson("/api/admin/users/{$member->id}/status", ['status' => 'suspended'])->assertOk();
+        $this->actingAs($admin->withAccessToken($admin->createToken("test-mfa", ["*", \App\Services\TokenService::ADMIN_MFA_ABILITY])->accessToken), "sanctum")->patchJson("/api/admin/users/{$member->id}/status", ['status' => 'suspended'])->assertOk();
         app(AccountAuditService::class)->record($member->id, $member->id, 'password_changed');
         $this->getJson('/api/admin/audit-logs')->assertOk()
             ->assertJsonPath('total', 2)->assertJsonPath('data.0.action', 'password_changed')

@@ -23,7 +23,7 @@ class AdminUserLifecycleTest extends TestCase
     {
         Mail::shouldReceive('raw')->once();
         $admin = User::factory()->role('admin')->create();
-        $response = $this->actingAs($admin)->postJson('/api/admin/users', $this->memberData())
+        $response = $this->actingAs($admin->withAccessToken($admin->createToken("test-mfa", ["*", \App\Services\TokenService::ADMIN_MFA_ABILITY])->accessToken), "sanctum")->postJson('/api/admin/users', $this->memberData())
             ->assertCreated()->assertJsonPath('user.role.name', 'member')->assertJsonMissingPath('user.password');
         $this->assertDatabaseHas('account_audit_logs', ['actor_id' => $admin->id, 'target_user_id' => $response->json('user.id'), 'action' => 'user_created']);
         $this->postJson('/api/admin/users', $this->memberData())->assertUnprocessable();
@@ -33,7 +33,7 @@ class AdminUserLifecycleTest extends TestCase
     {
         Mail::shouldReceive('raw')->once()->andThrow(new RuntimeException('Mail unavailable.'));
         $admin = User::factory()->role('admin')->create();
-        $this->actingAs($admin)->postJson('/api/admin/users', $this->memberData())
+        $this->actingAs($admin->withAccessToken($admin->createToken("test-mfa", ["*", \App\Services\TokenService::ADMIN_MFA_ABILITY])->accessToken), "sanctum")->postJson('/api/admin/users', $this->memberData())
             ->assertCreated()->assertJsonPath('invitation_sent', false);
         $this->assertDatabaseHas('users', ['email' => 'new-member@example.com']);
     }
@@ -41,7 +41,7 @@ class AdminUserLifecycleTest extends TestCase
     public function test_create_rejects_privilege_and_password_fields(): void
     {
         $admin = User::factory()->role('admin')->create();
-        $this->actingAs($admin)->postJson('/api/admin/users', $this->memberData() + ['role' => 'admin', 'password' => 'forbidden'])->assertUnprocessable();
+        $this->actingAs($admin->withAccessToken($admin->createToken("test-mfa", ["*", \App\Services\TokenService::ADMIN_MFA_ABILITY])->accessToken), "sanctum")->postJson('/api/admin/users', $this->memberData() + ['role' => 'admin', 'password' => 'forbidden'])->assertUnprocessable();
         $this->assertDatabaseMissing('users', ['email' => 'new-member@example.com']);
     }
 
@@ -49,7 +49,7 @@ class AdminUserLifecycleTest extends TestCase
     {
         $admin = User::factory()->role('admin')->create();
         $member = User::factory()->create();
-        $this->actingAs($admin)->patchJson("/api/admin/users/{$member->id}", ['full_name' => 'Updated Member', 'phone' => '0123456789'])
+        $this->actingAs($admin->withAccessToken($admin->createToken("test-mfa", ["*", \App\Services\TokenService::ADMIN_MFA_ABILITY])->accessToken), "sanctum")->patchJson("/api/admin/users/{$member->id}", ['full_name' => 'Updated Member', 'phone' => '0123456789'])
             ->assertOk()->assertJsonPath('user.full_name', 'Updated Member');
         $this->assertDatabaseHas('account_audit_logs', ['target_user_id' => $member->id, 'action' => 'profile_updated']);
         $this->patchJson("/api/admin/users/{$member->id}", ['full_name' => 'Updated Member', 'email' => 'other@example.com'])->assertUnprocessable();
@@ -61,7 +61,7 @@ class AdminUserLifecycleTest extends TestCase
         $admin = User::factory()->role('admin')->create();
         $member = User::factory()->create();
         $member->createToken('session');
-        $this->actingAs($admin)->patchJson("/api/admin/users/{$member->id}/archive")
+        $this->actingAs($admin->withAccessToken($admin->createToken("test-mfa", ["*", \App\Services\TokenService::ADMIN_MFA_ABILITY])->accessToken), "sanctum")->patchJson("/api/admin/users/{$member->id}/archive")
             ->assertOk()->assertJsonPath('user.status', 'inactive');
         $this->assertNotNull($member->fresh()->archived_at);
         $this->assertSame(0, $member->tokens()->count());
@@ -79,7 +79,7 @@ class AdminUserLifecycleTest extends TestCase
         $admin = User::factory()->role('admin')->create();
         $other = User::factory()->role('admin')->create();
         $member = User::factory()->create();
-        $this->actingAs($admin)->patchJson("/api/admin/users/{$admin->id}/archive")->assertForbidden();
+        $this->actingAs($admin->withAccessToken($admin->createToken("test-mfa", ["*", \App\Services\TokenService::ADMIN_MFA_ABILITY])->accessToken), "sanctum")->patchJson("/api/admin/users/{$admin->id}/archive")->assertForbidden();
         $this->patchJson("/api/admin/users/{$other->id}", ['full_name' => 'Changed'])->assertForbidden();
         $this->actingAs($member)->postJson('/api/admin/users', $this->memberData())->assertForbidden();
         $this->patchJson("/api/admin/users/{$other->id}/archive")->assertForbidden();

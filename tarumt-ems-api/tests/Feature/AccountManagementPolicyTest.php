@@ -21,7 +21,7 @@ class AccountManagementPolicyTest extends TestCase
         $member = User::factory()->create();
         $member->createToken('old-session');
 
-        $this->actingAs($admin)->patchJson("/api/admin/users/{$member->id}/role", ['role' => 'organizer'])
+        $this->actingAs($admin->withAccessToken($admin->createToken("test-mfa", ["*", \App\Services\TokenService::ADMIN_MFA_ABILITY])->accessToken), "sanctum")->patchJson("/api/admin/users/{$member->id}/role", ['role' => 'organizer'])
             ->assertOk()->assertJsonPath('user.role.name', 'organizer');
 
         $this->assertSame(0, $member->tokens()->count());
@@ -43,7 +43,7 @@ class AccountManagementPolicyTest extends TestCase
         $other = User::factory()->role('admin')->create();
 
         foreach ([$admin, $other] as $target) {
-            $this->actingAs($admin)->patchJson("/api/admin/users/{$target->id}/status", ['status' => 'suspended'])
+            $this->actingAs($admin->withAccessToken($admin->createToken("test-mfa", ["*", \App\Services\TokenService::ADMIN_MFA_ABILITY])->accessToken), "sanctum")->patchJson("/api/admin/users/{$target->id}/status", ['status' => 'suspended'])
                 ->assertForbidden();
             $this->assertSame('active', $target->fresh()->status);
         }
@@ -75,7 +75,7 @@ class AccountManagementPolicyTest extends TestCase
         $admin = User::factory()->role('admin')->create();
         $member = User::factory()->create();
         $member->createToken('old-session');
-        $this->actingAs($admin)->patchJson("/api/admin/users/{$member->id}/status", ['status' => 'suspended'])
+        $this->actingAs($admin->withAccessToken($admin->createToken("test-mfa", ["*", \App\Services\TokenService::ADMIN_MFA_ABILITY])->accessToken), "sanctum")->patchJson("/api/admin/users/{$member->id}/status", ['status' => 'suspended'])
             ->assertOk()->assertJsonPath('user.status', 'suspended');
         $this->assertSame(0, $member->tokens()->count());
         $this->assertDatabaseHas('account_audit_logs', [

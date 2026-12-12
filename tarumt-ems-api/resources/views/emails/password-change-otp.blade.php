@@ -55,7 +55,23 @@
 
                             @if (is_file(resource_path('images/tarumt-ems-logo.png')))
 
-                                <img src="{{ $message->embed(resource_path('images/tarumt-ems-logo.png')) }}"
+                                @php
+    $logoPart = new \Symfony\Component\Mime\Part\DataPart(
+        new \Symfony\Component\Mime\Part\File(
+            resource_path('images/tarumt-ems-logo.png')
+        ),
+        'tarumt-ems-logo.png',
+        'image/png'
+    );
+
+    $logoPart->asInline();
+
+    $logoCid = $logoPart->getContentId();
+
+    $message->getSymfonyMessage()->addPart($logoPart);
+@endphp
+
+<img src="cid:{{ $logoCid }}"
                                     alt="TAR UMT EMS" width="240" style="
                                             display: block;
                                             width: 240px;
