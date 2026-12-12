@@ -5,6 +5,7 @@ import RoleRoute from './components/RoleRoute'
 import { ATTENDEE_ROLES, DOOR_ROLES, MANAGER_ROLES, RUNNER_ROLES, HELPER_ROLES } from './lib/roles'
 import AttendanceReportPage from './pages/AttendanceReportPage'
 import CheckInScannerPage from './pages/CheckInScannerPage'
+import EventAnalyticsPage from './pages/EventAnalyticsPage'
 import EventDetailPage from './pages/EventDetailPage'
 import EventsListPage from './pages/EventsListPage'
 import LoginPage from './pages/LoginPage'
@@ -44,6 +45,7 @@ export const router = createBrowserRouter([
             children: [
               { path: 'organizer/events', element: <OrganizerEventsPage /> },
               { path: 'events/:eventId/report', element: <AttendanceReportPage /> },
+              { path: 'organizer/analytics', element: <EventAnalyticsPage /> },
             ],
           },
           // The participant list — also open to staff the organizer

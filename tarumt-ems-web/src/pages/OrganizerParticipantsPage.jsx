@@ -315,7 +315,7 @@ export default function OrganizerParticipantsPage() {
       {schedules.length > 1 && (
         <Form.Group className="mb-4" style={{ maxWidth: 420 }} controlId="activeSchedule">
           <Form.Label className="fw-semibold">
-            <i className="bi bi-calendar-event me-1" /> Manual check-in is checking people into
+            <i className="bi bi-calendar-event me-1" aria-hidden="true" /> Session to check people into
           </Form.Label>
           <Form.Select value={activeScheduleId} onChange={(e) => setActiveScheduleId(e.target.value)}>
             {schedules.map((s) => (
@@ -390,7 +390,7 @@ function ParticipantTable({ rows, busyId, onCheckIn, onRemove, scheduleTitleById
   }
 
   return (
-    <Table responsive hover className="align-middle">
+    <Table responsive hover className="align-middle table-stack">
       <thead>
         <tr>
           <th>University ID</th>
@@ -405,20 +405,20 @@ function ParticipantTable({ rows, busyId, onCheckIn, onRemove, scheduleTitleById
       <tbody>
         {rows.map((p) => (
           <tr key={p.id}>
-            <td>{p.user.university_id}</td>
-            <td>{p.user.full_name}</td>
-            <td><StatusBadge status={p.status} position={p.waitlist_position} /></td>
+            <td data-label="University ID">{p.user.university_id}</td>
+            <td className="cell-primary">{p.user.full_name}</td>
+            <td data-label="Status"><StatusBadge status={p.status} position={p.waitlist_position} /></td>
             {queueView && (
-              <td className="small text-secondary">
+              <td data-label="Joined the queue" className="small text-secondary">
                 {formatDateTime(p.registered_at)}
               </td>
             )}
             {cancelledView && (
-              <td className="small text-secondary">
+              <td data-label="Cancelled" className="small text-secondary">
                 {p.cancelled_at ? formatDateTime(p.cancelled_at) : '—'}
               </td>
             )}
-            {!queueView && !cancelledView && <td>
+            {!queueView && !cancelledView && <td data-label="Attendance" className="cell-wide">
               {p.attendance_logs?.length > 0 ? (
                 <div className="d-flex flex-wrap gap-2">
                   {p.attendance_logs.map((log) => (
@@ -434,7 +434,7 @@ function ParticipantTable({ rows, busyId, onCheckIn, onRemove, scheduleTitleById
               )}
             </td>}
             {(onCheckIn || onRemove) && (
-              <td>
+              <td className="cell-actions">
                 <div className="d-flex gap-2">
                   {onCheckIn && (
                     <Button size="sm" variant="outline-light" disabled={busyId === p.id} onClick={() => onCheckIn(p)}>
@@ -462,7 +462,7 @@ function CheckInLogTable({ rows, onUndo }) {
   }
 
   return (
-    <Table responsive hover className="align-middle">
+    <Table responsive hover className="align-middle table-stack">
       <thead>
         <tr>
           <th>Time</th>
@@ -476,24 +476,24 @@ function CheckInLogTable({ rows, onUndo }) {
       <tbody>
         {rows.map((log) => (
           <tr key={log.id}>
-            <td className="small">
+            <td data-label="Time" className="small">
               {formatDateTime(log.checked_in_at)}
               {log.minutes_late && <div className="mt-1"><LateBadge>{log.minutes_late} min late</LateBadge></div>}
             </td>
-            <td>
+            <td className="cell-primary">
               {log.registration?.user?.full_name}
               <span className="text-secondary"> ({log.registration?.user?.university_id})</span>
             </td>
-            <td>{log.schedule?.session_title ?? '—'}</td>
-            <td>
+            <td data-label="Session">{log.schedule?.session_title ?? '—'}</td>
+            <td data-label="Method">
               <span className="d-inline-flex align-items-center gap-1">
                 <i className={`bi ${log.check_in_method === 'qr_scan' ? 'bi-qr-code-scan' : 'bi-pencil-square'}`} />
                 {log.check_in_method === 'qr_scan' ? 'QR scan' : 'Manual'}
               </span>
             </td>
-            <td>{log.scanner?.full_name ?? '—'}</td>
+            <td data-label="Recorded by">{log.scanner?.full_name ?? '—'}</td>
             {onUndo && (
-              <td>
+              <td className="cell-actions">
                 <Button size="sm" variant="outline-danger" onClick={() => onUndo(log)}>Undo</Button>
               </td>
             )}
@@ -739,7 +739,7 @@ function StaffApplications({ eventId, rows, canDecide, onChanged }) {
       {rows.length === 0 ? (
         <EmptyState compact>No one has applied to help yet.</EmptyState>
       ) : (
-        <Table responsive hover className="align-middle">
+        <Table responsive hover className="align-middle table-stack">
           <thead>
             <tr>
               <th>Staff member</th>
@@ -752,20 +752,20 @@ function StaffApplications({ eventId, rows, canDecide, onChanged }) {
           <tbody>
             {rows.map((a) => (
               <tr key={a.id}>
-                <td>
+                <td className="cell-primary">
                   {a.user.full_name}
                   <div className="small text-secondary">{a.user.university_id}{a.user.faculty && ` · ${a.user.faculty}`}</div>
                 </td>
-                <td className="small">{a.message ?? <span className="text-secondary">—</span>}</td>
-                <td>
+                <td data-label="Note" className="small cell-wide">{a.message ?? <span className="text-secondary">—</span>}</td>
+                <td data-label="Status">
                   <StaffStatusBadge status={a.status} />
                   {a.decider && ['approved', 'rejected', 'revoked'].includes(a.status) && (
                     <div className="small text-secondary mt-1">by {a.decider.full_name}, {formatDateTime(a.decided_at)}</div>
                   )}
                 </td>
-                <td className="small text-secondary">{formatDateTime(a.created_at)}</td>
+                <td data-label="Applied" className="small text-secondary">{formatDateTime(a.created_at)}</td>
                 {canDecide && (
-                  <td>
+                  <td className="cell-actions">
                     <div className="d-flex gap-2">
                       {a.status === 'pending' && (
                         <>

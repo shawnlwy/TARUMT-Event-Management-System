@@ -19,4 +19,12 @@ return [
     | Append-only record of undone check-ins (who undid what, when, why).
     */
     'audit_log' => env('ATTENDANCE_AUDIT_LOG', storage_path('logs/attendance-audit.log')),
+
+    /*
+    | The web app's address, for links in Module 4's emails and calendar
+    | files. Same FRONTEND_URL and default as Module 1's app.frontend_url;
+    | kept here because Laravel's own default (localhost:3000) would win
+    | until Module 1's config/app.php is merged.
+    */
+    'frontend_url' => rtrim(env('FRONTEND_URL', 'http://localhost:5173'), '/'),
 ];

@@ -30,7 +30,7 @@ class RegistrationStatusChanged extends Notification
     {
         $registration = EventRegistration::with('event')->find($this->registrationId);
         $title = $registration?->event?->title ?? 'your event';
-        $frontend = rtrim(config('app.frontend_url', 'http://localhost:5173'), '/');
+        $frontend = config('attendance.frontend_url');
         $url = "{$frontend}/my/registrations/{$this->registrationId}";
 
         $mail = (new MailMessage)->greeting("Hi {$notifiable->full_name},");

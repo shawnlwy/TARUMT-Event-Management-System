@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import client from '../api/client'
 import AppliedFilters from '../components/AppliedFilters'
 import EmptyState from '../components/EmptyState'
+import EventCalendar from '../components/EventCalendar'
 import EventCover from '../components/EventCover'
 import PageHeader from '../components/PageHeader'
 import PageLoading from '../components/PageLoading'
@@ -46,6 +47,10 @@ export default function EventsListPage() {
   const sort = params.get('sort') ?? 'soonest'
   // Layout preference: remembered on this device, grid by default.
   const [view, setView] = useState(() => localStorage.getItem('events-view') ?? 'grid')
+  // On a phone the four dropdowns fold behind one button (module4.css).
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  // Filters set away from their default, shown on the folded button.
+  const activeFilters = [category, availability, when, sort !== 'soonest' && sort].filter(Boolean).length
   function chooseView(next) {
     setView(next)
     localStorage.setItem('events-view', next)
@@ -127,11 +132,21 @@ export default function EventsListPage() {
 
       {events.length > 0 && (
         <>
-          <div className="filter-bar" role="search">
+          <div className={`filter-bar filters-collapsible${filtersOpen ? ' is-open' : ''}`} role="search">
             <Form.Group controlId="eventSearch" className="filter-search">
               <Form.Label>Search</Form.Label>
               <Form.Control type="search" placeholder="Event name, topic or category" value={query} onChange={(e) => setParam('q', e.target.value)} />
             </Form.Group>
+            <Button
+              variant="outline-light"
+              className="filter-toggle"
+              aria-expanded={filtersOpen}
+              aria-controls="eventCategory eventAvailability eventWhen eventSort"
+              onClick={() => setFiltersOpen((open) => !open)}
+            >
+              <i className="bi bi-sliders me-1" aria-hidden="true" />
+              Filters{activeFilters > 0 && ` (${activeFilters})`}
+            </Button>
             {categories.length > 1 && (
               <Form.Group controlId="eventCategory" className="filter-select">
                 <Form.Label>Category</Form.Label>
@@ -184,7 +199,9 @@ export default function EventsListPage() {
         </EmptyState>
       )}
 
-      {view === 'grid' ? (
+      {visible.length > 0 && view === 'calendar' ? (
+        <EventCalendar events={visible} allEvents={events} />
+      ) : view === 'grid' ? (
         <div className="event-grid">
           {visible.map((event) => <EventCard key={event.id} event={event} user={user} />)}
         </div>
@@ -200,9 +217,10 @@ export default function EventsListPage() {
 const VIEWS = [
   { key: 'grid', label: 'Grid view', icon: 'bi-grid-3x2-gap' },
   { key: 'list', label: 'List view', icon: 'bi-list-ul' },
+  { key: 'calendar', label: 'Calendar view', icon: 'bi-calendar3' },
 ]
 
-/** Grid or list — icon buttons, each with a spoken and hover label. */
+/** Grid, list or calendar — icon buttons, each with a spoken and hover label. */
 function ViewToggle({ view, onChange }) {
   return (
     <div className="segmented view-toggle mb-3" role="group" aria-label="Layout">

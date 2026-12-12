@@ -40,3 +40,14 @@ export function timeAgo(value) {
   if (hours < 24) return `${hours} h ago`
   return formatDateTime(value)
 }
+
+/** "in 3 days", "in 5 h", "in 20 min" — how long until a session starts. */
+export function timeUntil(value) {
+  const minutes = Math.round((new Date(value).getTime() - Date.now()) / 60000)
+  if (minutes <= 0) return 'now'
+  if (minutes < 60) return `in ${minutes} min`
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return `in ${hours} h`
+  const days = Math.round(hours / 24)
+  return days === 1 ? 'tomorrow' : `in ${days} days`
+}

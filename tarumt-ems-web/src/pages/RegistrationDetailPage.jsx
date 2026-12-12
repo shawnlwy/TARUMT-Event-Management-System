@@ -353,7 +353,7 @@ function TicketPanel({ registration, onChanged, isOwner }) {
   }
 
   return (
-    <section className="ticket-row mb-4">
+    <section className="ticket-row ticket-pass mb-4">
       <div className="ticket-body">
         <p className="text-secondary small mb-1">Your ticket</p>
         <h2 className="h5 mb-3">{registration.event.title}</h2>

@@ -40,6 +40,11 @@ export default function Layout() {
                   {roleOf(user) === 'admin' ? 'All events' : 'My events'}
                 </Nav.Link>
               )}
+              {canManage(user) && (
+                <Nav.Link as={NavLink} to="/organizer/analytics">
+                  Analytics
+                </Nav.Link>
+              )}
               {canHelpRun(user) && (
                 <Nav.Link as={NavLink} to="/staff/events">
                   Staff events

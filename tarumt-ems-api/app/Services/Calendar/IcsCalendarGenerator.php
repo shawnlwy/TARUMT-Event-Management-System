@@ -42,7 +42,7 @@ class IcsCalendarGenerator
         // is actually opened for on the day.
         $venue = $event->venueBookings()->where('status', 'approved')->with('venue:id,name,block_location')->first()?->venue;
         $location = $venue ? trim("{$venue->name}, {$venue->block_location}", ', ') : null;
-        $ticketUrl = rtrim((string) config('app.frontend_url', 'http://localhost:5173'), '/')."/my/registrations/{$registration->id}";
+        $ticketUrl = config('attendance.frontend_url')."/my/registrations/{$registration->id}";
 
         foreach ($schedules as $schedule) {
             $summary = $schedules->count() > 1

@@ -243,7 +243,7 @@ function AttendeeRoster({ summary, query, setQuery, show, setShow }) {
       <div className="d-print-none">
         <AppliedFilters chips={chips} onClearAll={() => { setQuery(''); setShow('') }} count={visible.length} total={attendees.length} noun="attendee" />
       </div>
-      <Table responsive hover className="align-middle mb-4">
+      <Table responsive hover className="align-middle mb-4 table-stack">
         <thead>
           <tr>
             <th>University ID</th>
@@ -255,10 +255,10 @@ function AttendeeRoster({ summary, query, setQuery, show, setShow }) {
         <tbody>
           {visible.map((a) => (
             <tr key={a.registration_id}>
-              <td className="registration-code">{a.university_id}</td>
-              <td>{a.full_name}</td>
-              <td className="text-secondary small">{a.faculty ?? '—'}</td>
-              <td>
+              <td data-label="University ID" className="registration-code">{a.university_id}</td>
+              <td className="cell-primary">{a.full_name}</td>
+              <td data-label="Faculty" className="text-secondary small">{a.faculty ?? '—'}</td>
+              <td data-label={summary.session_count > 1 ? 'Sessions attended' : 'Attended'} className="cell-wide">
                 <span className="d-inline-flex flex-wrap align-items-center gap-2">
                   {summary.session_count > 1
                     ? `${a.sessions_attended} of ${summary.session_count}`

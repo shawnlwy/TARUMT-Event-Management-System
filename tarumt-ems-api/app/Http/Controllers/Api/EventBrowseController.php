@@ -43,6 +43,11 @@ class EventBrowseController extends Controller
 
         $events->each(function (Event $event) {
             $this->decorate($event);
+            // Every session's time, for the calendar view — a multi-session
+            // event shows on each day it runs, not only its first.
+            $event->calendar_sessions = $event->schedules
+                ->map(fn ($s) => $s->only(['id', 'session_title', 'start_datetime', 'end_datetime']))
+                ->values();
             unset($event->schedules); // only the derived summary is needed in the list
         });
 

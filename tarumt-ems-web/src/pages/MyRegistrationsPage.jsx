@@ -5,10 +5,12 @@ import client from '../api/client'
 import AppliedFilters from '../components/AppliedFilters'
 import EmptyState from '../components/EmptyState'
 import EventCover from '../components/EventCover'
+import NextUpCard from '../components/NextUpCard'
 import PageHeader from '../components/PageHeader'
 import PageLoading from '../components/PageLoading'
 import StatusBadge from '../components/StatusBadge'
 import { dateParts, formatDateTime } from '../lib/format'
+import { currentOrNextSession } from '../lib/sessions'
 
 const STATUS_TABS = [
   { key: '', label: 'All' },
@@ -59,13 +61,21 @@ export default function MyRegistrationsPage() {
 
   // eslint-disable-next-line react-hooks/purity
   const now = Date.now()
-  const isPast = (r) => (endOf(r) ?? Infinity) < now
+  // An event the organiser cancelled is over too: it isn't "coming up".
+  const isPast = (r) => r.event.status === 'cancelled' || (endOf(r) ?? Infinity) < now
   const inTime = registrations.filter((r) => (time === 'all' ? true : time === 'past' ? isPast(r) : !isPast(r)))
   const needle = query.trim().toLowerCase()
   const visible = inTime
     .filter((r) => !status || r.status === status)
     .filter((r) => !needle || r.event.title.toLowerCase().includes(needle) || r.event.category?.name.toLowerCase().includes(needle))
     .sort((a, b) => PRIORITY[a.status] - PRIORITY[b.status] || (startOf(a) ?? Infinity) - (startOf(b) ?? Infinity))
+
+  // The next event I hold a seat for — pinned on top with the ticket one tap away.
+  const next = registrations
+    .filter((r) => r.status === 'registered' && !isPast(r))
+    .map((r) => ({ r, session: currentOrNextSession(r.event.schedules) }))
+    .sort((a, b) => new Date(a.session?.start_datetime ?? 8.64e15) - new Date(b.session?.start_datetime ?? 8.64e15))[0]
+  const queued = registrations.filter((r) => r.status === 'waitlisted' && !isPast(r)).length
 
   const chips = [
     needle && { key: 'q', label: `“${query.trim()}”`, onRemove: () => setParam('q', '') },
@@ -85,6 +95,28 @@ export default function MyRegistrationsPage() {
         </EmptyState>
       ) : (
         <>
+          {next && (
+            <NextUpCard
+              label="Your next event"
+              event={next.r.event}
+              session={next.session}
+              actions={(
+                <>
+                  <Button as={Link} to={`/my/registrations/${next.r.id}`} className="btn-brand">
+                    <i className="bi bi-qr-code me-1" aria-hidden="true" />Show my ticket
+                  </Button>
+                  <Button as={Link} to={`/events/${next.r.event.id}`} variant="outline-light">Event details</Button>
+                </>
+              )}
+            >
+              {queued > 0 && (
+                <p className="small text-secondary mb-0 mt-1">
+                  You're also in the queue for {queued} other event{queued === 1 ? '' : 's'}.
+                </p>
+              )}
+            </NextUpCard>
+          )}
+
           <div className="filter-bar" role="search">
             <Form.Group controlId="regSearch" className="filter-search">
               <Form.Label>Search</Form.Label>
@@ -150,9 +182,11 @@ function RegistrationRow({ registration: r, past }) {
         </p>
       </div>
       <div className="ticket-stub">
-        {past && r.status === 'waitlisted'
-          ? <span className="badge rounded-pill text-bg-secondary">No seat</span>
-          : <StatusBadge status={r.status} position={r.waitlist_position} />}
+        {r.event.status === 'cancelled' && r.status !== 'cancelled'
+          ? <span className="badge rounded-pill text-bg-danger">Event cancelled</span>
+          : past && r.status === 'waitlisted'
+            ? <span className="badge rounded-pill text-bg-secondary">No seat</span>
+            : <StatusBadge status={r.status} position={r.waitlist_position} />}
       </div>
     </Link>
   )

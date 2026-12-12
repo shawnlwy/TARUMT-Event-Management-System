@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AttendanceController;
 use App\Http\Controllers\Api\AttendanceReportController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\EventAnalyticsController;
 use App\Http\Controllers\Api\EventBrowseController;
 use App\Http\Controllers\Api\EventRegistrationController;
 use App\Http\Controllers\Api\EventScheduleController;
@@ -103,6 +104,10 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
         // Attendance Report Generation
         Route::get('/events/{event}/attendance-report', [AttendanceReportController::class, 'summary']);
         Route::get('/events/{event}/attendance-report/export', [AttendanceReportController::class, 'export']);
+
+        // Event Analytics Dashboard — all of my events (every event for an admin)
+        Route::get('/registration/analytics', [EventAnalyticsController::class, 'index']);
+        Route::get('/registration/analytics/export', [EventAnalyticsController::class, 'export']);
     });
 
     // QR Code Check-in / Attendance Tracking — the organizer or approved
