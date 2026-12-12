@@ -1,5 +1,13 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.5 Participant & Capacity Management
+ *           2.7 Attendance Tracking & Event Staff
+ * Purpose:  Tests: walk-ins and undoing a check-in.
+ */
+
 namespace Tests\Feature;
 
 use App\Models\AttendanceLog;

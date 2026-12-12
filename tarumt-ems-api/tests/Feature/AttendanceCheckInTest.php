@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.6 QR Code Check-in
+ * Purpose:  Tests: QR and manual check-in rules.
+ */
+
 namespace Tests\Feature;
 
 use App\Models\Event;

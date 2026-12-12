@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.7 Attendance Tracking & Event Staff
+ * Purpose:  E-mail about an event staff application (received, approved, declined, removed).
+ */
+
 namespace App\Notifications;
 
 use App\Models\EventStaff;

@@ -1,5 +1,15 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.1 Event Browsing & Registration
+ *           2.2 Registration Management & Cancellation
+ *           2.3 Waiting List Management
+ *           2.5 Participant & Capacity Management
+ * Purpose:  Business rules: register, cancel, waiting list (promote, renumber, freeze), walk-ins, capacity, ticket reissue.
+ */
+
 namespace App\Services\Registration;
 
 use App\Exceptions\RegistrationException;

@@ -1,5 +1,13 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.1 Event Browsing & Registration
+ *           2.6 QR Code Check-in
+ * Purpose:  Read-only list of an event's sessions.
+ */
+
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;

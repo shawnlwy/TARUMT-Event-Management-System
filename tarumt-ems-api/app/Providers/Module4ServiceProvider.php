@@ -1,5 +1,13 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: Shared by all Module 4 functions
+ *           2.9 Reminders & Event Analytics
+ * Purpose:  Schedules reminders and e-mails registrants when Module 2 cancels an event.
+ */
+
 namespace App\Providers;
 
 use App\Models\Event;

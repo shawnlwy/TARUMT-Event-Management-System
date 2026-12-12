@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.7 Attendance Tracking & Event Staff
+ * Purpose:  Event staff rules: apply, withdraw, approve/decline/remove, is-approved-staff check.
+ */
+
 namespace App\Services\EventStaff;
 
 use App\Exceptions\RegistrationException;

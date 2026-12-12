@@ -1,3 +1,10 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: Sign-in shim for testing Module 4 (accounts belong to Module 1)
+ * Purpose:  Holds the signed-in user for the whole app.
+ */
+
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import client, { bootstrapCsrfCookie } from '../api/client'
 

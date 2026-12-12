@@ -1,3 +1,10 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.2 Registration Management & Cancellation
+ * Purpose:  The user's registrations with the next-event card.
+ */
+
 import { useEffect, useState } from 'react'
 import { Alert, Button, Form } from 'react-bootstrap'
 import { Link, useSearchParams } from 'react-router-dom'

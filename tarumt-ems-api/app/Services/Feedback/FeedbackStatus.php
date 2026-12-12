@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: Web Services between modules
+ * Purpose:  Reads Module 5 tables to decide whether to show "Give feedback" on a ticket.
+ */
+
 namespace App\Services\Feedback;
 
 use App\Models\EventRegistration;

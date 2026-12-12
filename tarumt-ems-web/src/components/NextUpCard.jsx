@@ -1,3 +1,11 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.2 Registration Management & Cancellation
+ *           2.7 Attendance Tracking & Event Staff
+ * Purpose:  Card for the next event/shift at the top of a list.
+ */
+
 import { Badge } from 'react-bootstrap'
 import { Link } from 'react-router-dom'
 import { formatDateTime, formatTime, timeUntil } from '../lib/format'

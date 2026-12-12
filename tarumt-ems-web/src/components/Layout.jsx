@@ -1,3 +1,10 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: Shared by all Module 4 functions
+ * Purpose:  Page frame: navigation bar (per role) and content area.
+ */
+
 import { Button, Container, Nav, Navbar } from 'react-bootstrap'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'

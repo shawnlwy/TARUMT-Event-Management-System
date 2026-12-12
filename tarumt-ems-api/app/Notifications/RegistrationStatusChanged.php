@@ -1,5 +1,14 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.1 Event Browsing & Registration
+ *           2.2 Registration Management & Cancellation
+ *           2.3 Waiting List Management
+ * Purpose:  E-mail: confirmed, waitlisted, moved into a seat, cancelled, removed, event cancelled.
+ */
+
 namespace App\Notifications;
 
 use App\Models\EventRegistration;

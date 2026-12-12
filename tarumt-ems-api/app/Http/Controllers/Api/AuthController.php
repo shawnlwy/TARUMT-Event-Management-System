@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: Sign-in shim for testing Module 4 (accounts belong to Module 1)
+ * Purpose:  Minimal login/logout/me endpoints used to test Module 4 on its own.
+ */
+
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;

@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: Shared by all Module 4 functions
+ * Purpose:  Demo data: organizer, members, events and registrations.
+ */
+
 namespace Database\Seeders;
 
 use App\Models\Event;

@@ -1,3 +1,12 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.5 Participant & Capacity Management
+ *           2.6 QR Code Check-in
+ *           2.7 Attendance Tracking & Event Staff
+ * Purpose:  Participants, seats, walk-ins, manual check-in, check-in log and staff applications.
+ */
+
 import { useEffect, useState } from 'react'
 import { Alert, Button, Form, Modal, Spinner, Tab, Table, Tabs } from 'react-bootstrap'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
@@ -506,7 +515,8 @@ function CheckInLogTable({ rows, onUndo }) {
 
 /**
  * Event Capacity Management: change the seat limit. Extra seats go to the
- * waiting list first (as time-limited offers), never to newcomers.
+ * waiting list first — the people at the front are moved into them
+ * automatically and emailed — never to newcomers.
  */
 function CapacityEditor({ eventId, current, queueFrozen, registeredCount, onSaved }) {
   const [value, setValue] = useState(String(current ?? ''))

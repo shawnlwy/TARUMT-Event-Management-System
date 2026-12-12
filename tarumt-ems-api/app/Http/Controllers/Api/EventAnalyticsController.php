@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.9 Reminders & Event Analytics
+ * Purpose:  Analytics across events: registrations, waiting lists, attendance and no-show rates, CSV export.
+ */
+
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;

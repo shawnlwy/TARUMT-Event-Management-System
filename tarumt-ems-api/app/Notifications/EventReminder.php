@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.9 Reminders & Event Analytics
+ * Purpose:  E-mail reminder 24 hours and 1 hour before a session.
+ */
+
 namespace App\Notifications;
 
 use App\Models\EventSchedule;

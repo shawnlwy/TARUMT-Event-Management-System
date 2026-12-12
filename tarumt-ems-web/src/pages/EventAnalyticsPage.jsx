@@ -1,3 +1,10 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.9 Reminders & Event Analytics
+ * Purpose:  Analytics dashboard across events.
+ */
+
 import { useEffect, useState } from 'react'
 import { Alert, Button, Form, Table } from 'react-bootstrap'
 import { Link } from 'react-router-dom'

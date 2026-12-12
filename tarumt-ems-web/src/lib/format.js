@@ -1,8 +1,15 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: Shared by all Module 4 functions
+ * Purpose:  Date/time formatting in Malaysia time.
+ */
+
 // TAR UMT is a Malaysian campus — every date is shown in Malaysia time,
 // whatever timezone the viewer's laptop happens to be set to.
 const TZ = 'Asia/Kuala_Lumpur'
 
-export const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
 
 export function formatDate(value) {
   if (!value) return null

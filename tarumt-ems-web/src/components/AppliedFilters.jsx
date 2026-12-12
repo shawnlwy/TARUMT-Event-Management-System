@@ -1,3 +1,11 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.1 Event Browsing & Registration
+ *           2.5 Participant & Capacity Management
+ * Purpose:  Shows the active filters (each removable) and the result count.
+ */
+
 import { Button } from 'react-bootstrap'
 
 /**

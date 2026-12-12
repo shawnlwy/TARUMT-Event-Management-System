@@ -1,3 +1,10 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.1 Event Browsing & Registration
+ * Purpose:  Upcoming events list and calendar view with filters.
+ */
+
 import { useEffect, useMemo, useState } from 'react'
 import { Alert, Badge, Button, Form, ProgressBar } from 'react-bootstrap'
 import { Link, useSearchParams } from 'react-router-dom'

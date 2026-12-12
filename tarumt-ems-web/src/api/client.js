@@ -1,3 +1,10 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: Shared by all Module 4 functions
+ * Purpose:  Axios client every page uses to call the Module 4 API.
+ */
+
 import axios from 'axios'
 
 // Laravel API base. Sanctum's SPA (cookie) auth requires withCredentials so

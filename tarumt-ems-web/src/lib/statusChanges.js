@@ -1,4 +1,13 @@
 /**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.2 Registration Management & Cancellation
+ *           2.3 Waiting List Management
+ *           2.7 Attendance Tracking & Event Staff
+ * Purpose:  Remembers what the user last saw to detect changes.
+ */
+
+/**
  * "What changed since you last looked" for attendees and event staff.
  *
  * Emails are the official notice, but they only reach someone who opens

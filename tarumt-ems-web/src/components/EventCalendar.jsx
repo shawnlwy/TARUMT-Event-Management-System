@@ -1,3 +1,10 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.1 Event Browsing & Registration
+ * Purpose:  Month calendar of events with "time clash" marks.
+ */
+
 import { useMemo, useState } from 'react'
 import { Badge, Button } from 'react-bootstrap'
 import { Link } from 'react-router-dom'

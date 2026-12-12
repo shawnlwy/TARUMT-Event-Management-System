@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.7 Attendance Tracking & Event Staff
+ * Purpose:  Entity: a member's application to help run an event.
+ */
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;

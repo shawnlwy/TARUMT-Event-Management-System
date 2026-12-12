@@ -1,5 +1,7 @@
 # Module 4 — Event Registration & Attendance Management
 
+Author: Wee Jun Ze
+
 How to run, demo and test Module 4 of the TAR UMT Event Management System.
 Backend: `tarumt-ems-api` (Laravel 12). Frontend: `tarumt-ems-web` (React + Vite).
 

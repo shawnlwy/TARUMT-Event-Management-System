@@ -1,4 +1,11 @@
 /**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.6 QR Code Check-in
+ * Purpose:  Picks the session a check-in desk is most likely serving now.
+ */
+
+/**
  * The session a check-in desk is most likely serving right now: the one
  * under way, otherwise the next one to start. Once every session has ended,
  * the last one.

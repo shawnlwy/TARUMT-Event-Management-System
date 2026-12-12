@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.9 Reminders & Event Analytics
+ * Purpose:  Scheduled command (every minute) that sends due reminders and retries failures.
+ */
+
 namespace App\Console\Commands;
 
 use App\Models\EventRegistration;

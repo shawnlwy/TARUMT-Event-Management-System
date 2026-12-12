@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.9 Reminders & Event Analytics
+ * Purpose:  Tests: calendar view data, reminders and analytics.
+ */
+
 namespace Tests\Feature;
 
 use App\Models\AttendanceLog;

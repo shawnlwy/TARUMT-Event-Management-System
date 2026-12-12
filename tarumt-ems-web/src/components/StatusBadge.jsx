@@ -1,3 +1,10 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.2 Registration Management & Cancellation
+ * Purpose:  Badge for a registration status (confirmed, waiting, cancelled).
+ */
+
 import { Badge } from 'react-bootstrap'
 
 const VARIANTS = {

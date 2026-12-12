@@ -1,3 +1,10 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: Shared by all Module 4 functions
+ * Purpose:  Only shows a page to the roles allowed to use it.
+ */
+
 import { Button } from 'react-bootstrap'
 import { Link, Outlet } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'

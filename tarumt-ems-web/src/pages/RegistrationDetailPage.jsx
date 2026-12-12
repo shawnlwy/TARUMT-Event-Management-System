@@ -1,3 +1,12 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.2 Registration Management & Cancellation
+ *           2.3 Waiting List Management
+ *           2.4 QR Code Ticket Generation
+ * Purpose:  Ticket page: QR code, queue position, calendar links, cancel and reissue.
+ */
+
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, Button, Col, Dropdown, Row, Spinner } from 'react-bootstrap'
 import { Link, useLocation, useParams } from 'react-router-dom'

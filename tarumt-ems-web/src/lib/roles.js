@@ -1,4 +1,11 @@
 /**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: Shared by all Module 4 functions
+ * Purpose:  Which roles can use which pages.
+ */
+
+/**
  * Who can use which side of the module — the same split the API enforces
  * with its `role:` route middleware (routes/api.php). The frontend uses it
  * to show each account only the pages it can actually use; the API is still

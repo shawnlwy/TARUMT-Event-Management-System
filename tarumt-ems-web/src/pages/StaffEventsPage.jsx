@@ -1,3 +1,10 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.7 Attendance Tracking & Event Staff
+ * Purpose:  Events the member has been approved to help run.
+ */
+
 import { useEffect, useState } from 'react'
 import { Alert, Badge, Button, Col, Row } from 'react-bootstrap'
 import { Link } from 'react-router-dom'

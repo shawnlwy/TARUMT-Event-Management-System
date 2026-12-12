@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.5 Participant & Capacity Management
+ * Purpose:  Looks up a walk-in by university ID and gives them a free seat at the door.
+ */
+
 namespace App\Http\Controllers\Api;
 
 use App\Exceptions\CheckInFailedException;

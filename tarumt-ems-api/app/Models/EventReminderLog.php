@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.9 Reminders & Event Analytics
+ * Purpose:  Entity: one reminder due/sent, so no reminder is sent twice.
+ */
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;

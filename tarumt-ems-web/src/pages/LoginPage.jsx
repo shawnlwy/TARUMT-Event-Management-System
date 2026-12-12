@@ -1,3 +1,10 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: Sign-in shim for testing Module 4 (accounts belong to Module 1)
+ * Purpose:  Sign-in page used to test Module 4.
+ */
+
 import { useState } from 'react'
 import { Alert, Button, Col, Form, Row, Spinner } from 'react-bootstrap'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'

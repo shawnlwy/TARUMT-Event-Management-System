@@ -1,5 +1,13 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.6 QR Code Check-in
+ *           2.7 Attendance Tracking & Event Staff
+ * Purpose:  Check-in (chooses the QR or manual strategy), live check-in count, check-in log and undo.
+ */
+
 namespace App\Http\Controllers\Api;
 
 use App\Exceptions\CheckInFailedException;

@@ -1,5 +1,16 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.1 Event Browsing & Registration
+ *           2.2 Registration Management & Cancellation
+ *           2.3 Waiting List Management
+ *           2.4 QR Code Ticket Generation
+ *           2.5 Participant & Capacity Management
+ * Purpose:  Register, preview, cancel, queue position, ticket QR/calendar/reissue, participant list, roster export and seat changes.
+ */
+
 namespace App\Http\Controllers\Api;
 
 use App\Exceptions\RegistrationException;

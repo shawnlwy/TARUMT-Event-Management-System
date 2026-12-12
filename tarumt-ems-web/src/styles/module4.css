@@ -1,3 +1,10 @@
+/*
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: Shared by all Module 4 functions
+ * Purpose:  Styles for all Module 4 pages, including the print layout of the report.
+ */
+
 /* ==========================================================================
  * Module 4 — Event Registration & Attendance Management
  *
@@ -128,15 +135,6 @@ a {
   border: 1px solid var(--line);
   border-radius: 10px;
   box-shadow: none;
-}
-
-.stat-card {
-  border-radius: 10px;
-}
-
-.stat-card .display-6 {
-  font-family: var(--font-display);
-  font-weight: 600;
 }
 
 /* --- Tables -------------------------------------------------------------*/
@@ -284,23 +282,6 @@ a {
 .ticket-row-lg .ticket-stub {
   flex-basis: 260px;
   padding: 1.5rem;
-}
-
-/* A single session in a multi-session event's list — a thinner, flatter
-   row than a ticket-row: real event programs don't put a boxed card
-   around every single time slot, just a rule between them. */
-.session-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0.5rem 1rem;
-  padding: 0.75rem 0;
-  border-bottom: 1px dashed var(--line);
-}
-
-.session-row:last-child {
-  border-bottom: none;
 }
 
 /* Half-circle notches, like the actual die-cut on a ticket stub's tear
@@ -495,40 +476,6 @@ a.ticket-row:focus-visible { outline: 2px solid var(--brand); outline-offset: 2p
 .fact-list.compact { gap: 0.35rem; font-size: 0.9rem; }
 .fact-list.compact > div { grid-template-columns: 6.5rem 1fr; }
 
-/* --- Stepper: a genuine sequence, so it's numbered -------------------- */
-.stepper {
-  display: flex;
-  gap: 0.5rem;
-  list-style: none;
-  padding: 0;
-  counter-reset: none;
-}
-.stepper li {
-  flex: 1 1 0;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding-bottom: 0.6rem;
-  border-bottom: 2px solid var(--line);
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-.stepper li.current { color: var(--paper); border-bottom-color: var(--brand); }
-.stepper li.done { color: var(--paper); border-bottom-color: var(--teal); }
-.stepper-index {
-  display: inline-grid;
-  place-items: center;
-  width: 1.6rem;
-  height: 1.6rem;
-  border-radius: 50%;
-  border: 1px solid var(--line-strong);
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  flex: none;
-}
-.stepper li.current .stepper-index { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
-.stepper li.done .stepper-index { border-color: var(--teal); color: var(--teal); }
-
 .form-control, .form-select {
   background-color: var(--surface-raised);
   border-color: var(--line-strong);
@@ -555,16 +502,6 @@ a.ticket-row:focus-visible { outline: 2px solid var(--brand); outline-offset: 2p
 }
 .form-check-label { cursor: pointer; }
 .form-check-input:focus { box-shadow: 0 0 0 0.2rem rgba(227, 179, 65, 0.25); }
-
-.review-section { padding: 0.9rem 0; border-bottom: 1px dashed var(--line); }
-.review-section:first-of-type { padding-top: 0; }
-
-.consent-box {
-  padding: 1rem;
-  border: 1px solid var(--line-strong);
-  border-radius: 8px;
-  background: var(--surface-raised);
-}
 
 .mini-date {
   display: flex;

@@ -1,3 +1,10 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.8 Attendance Report Generation
+ * Purpose:  Attendance report page with charts, list and print/CSV.
+ */
+
 import { useEffect, useState } from 'react'
 import { Alert, Button, Col, Form, Row, Spinner, Table } from 'react-bootstrap'
 import { useParams } from 'react-router-dom'

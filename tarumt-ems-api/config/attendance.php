@@ -1,5 +1,13 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.6 QR Code Check-in
+ *           2.8 Attendance Report Generation
+ * Purpose:  Settings: check-in window and late-arrival threshold.
+ */
+
 return [
     /*
     | How early before a session starts its check-in desk opens. 30 minutes
