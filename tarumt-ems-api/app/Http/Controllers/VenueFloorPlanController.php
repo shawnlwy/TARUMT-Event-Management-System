@@ -1,0 +1,103 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Venue;
+use App\Models\VenueFloorPlan;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+class VenueFloorPlanController extends Controller
+{
+    private const ICONS = [
+        'entrance', 'exit', 'emergency-exit', 'stage', 'registration', 'information',
+        'ticket', 'accessible', 'stairs', 'lift', 'restroom', 'first-aid', 'fire-extinguisher',
+        'security', 'microphone', 'speaker', 'screen', 'camera', 'lights', 'power', 'wifi',
+        'food', 'drinks', 'water', 'table', 'booth', 'parking', 'waste', 'recycling',
+    ];
+
+    public function show(int $venueId): JsonResponse
+    {
+        Venue::findOrFail($venueId);
+
+        return response()->json(['plan' => VenueFloorPlan::find($venueId)]);
+    }
+
+    public function update(Request $request, int $venueId): JsonResponse
+    {
+        $data = $request->validate([
+            'width' => ['sometimes', 'required', 'integer', 'between:180,1800'],
+            'height' => ['sometimes', 'required', 'integer', 'between:180,1800'],
+            'layout' => ['present', 'array', 'list', 'max:750'],
+            'layout.*' => ['required', 'array:type,x,y,x2,y2,size,text,color,symbol,fontSize,textWidth,bold,italic'],
+            'layout.*.type' => ['required', 'in:seat,line,text,circle,square,icon'],
+            'layout.*.symbol' => ['required_if:layout.*.type,icon', Rule::in(self::ICONS)],
+            'layout.*.x' => ['required', 'numeric', 'between:0,1800'],
+            'layout.*.y' => ['required', 'numeric', 'between:0,1800'],
+            'layout.*.color' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/D'],
+            'layout.*.x2' => ['required_if:layout.*.type,line', 'numeric', 'between:0,1800'],
+            'layout.*.y2' => ['required_if:layout.*.type,line', 'numeric', 'between:0,1800'],
+            'layout.*.size' => ['required_if:layout.*.type,seat,circle,square,icon', 'numeric', 'between:10,1800'],
+            'layout.*.text' => ['required_if:layout.*.type,text', 'string', 'max:100'],
+            'layout.*.fontSize' => ['sometimes', 'required', 'numeric', 'between:10,1800'],
+            'layout.*.textWidth' => ['sometimes', 'required', 'numeric', 'between:10,1800'],
+            'layout.*.bold' => ['sometimes', 'boolean'],
+            'layout.*.italic' => ['sometimes', 'boolean'],
+            'preview_png' => ['required', 'string', 'max:4000000'],
+        ]);
+
+        $prefix = 'data:image/png;base64,';
+        $bytes = str_starts_with($data['preview_png'], $prefix)
+            ? base64_decode(substr($data['preview_png'], strlen($prefix)), true)
+            : false;
+        $image = $bytes === false || $bytes === '' ? false : @getimagesizefromstring($bytes);
+
+        $legacyDefault = !isset($data['width'], $data['height'])
+            && $image && $image[0] === 960 && $image[1] === 600;
+        $data['width'] = (int) ($data['width'] ?? ($legacyDefault ? 960 : 1800));
+        $data['height'] = (int) ($data['height'] ?? ($legacyDefault ? 600 : 1800));
+        if (!$image || $image[0] !== $data['width'] || $image[1] !== $data['height'] || $image[2] !== IMAGETYPE_PNG) {
+            throw ValidationException::withMessages(['preview_png' => 'The PNG preview must match the floor frame dimensions.']);
+        }
+
+        foreach ($data['layout'] as $index => $object) {
+            $right = match ($object['type']) {
+                'seat', 'circle', 'square', 'icon' => $object['x'] + $object['size'],
+                'line' => max($object['x'], $object['x2']),
+                'text' => $object['x'] + ($object['textWidth'] ?? 0),
+                default => $object['x'],
+            };
+            $bottom = match ($object['type']) {
+                'seat', 'circle', 'square', 'icon' => $object['y'] + $object['size'],
+                'line' => max($object['y'], $object['y2']),
+                'text' => $object['y'] + ($object['fontSize'] ?? 0),
+                default => $object['y'],
+            };
+            if ($right > $data['width'] + 0.000001 || $bottom > $data['height'] + 0.000001) {
+                throw ValidationException::withMessages(["layout.{$index}" => 'Each element must fit within the floor frame.']);
+            }
+        }
+
+        $plan = DB::transaction(function () use ($venueId, $data) {
+            $venue = Venue::query()->lockForUpdate()->findOrFail($venueId);
+            $plan = VenueFloorPlan::firstOrNew(['venue_id' => $venue->getKey()]);
+            foreach (['width', 'height'] as $axis) {
+                if ($data[$axis] < 400 && $data[$axis] !== $plan->{$axis}) {
+                    throw ValidationException::withMessages([$axis => 'The minimum floor frame dimension is 400 px.']);
+                }
+            }
+
+            $plan->fill([
+                ...$data,
+                'no_of_seats' => collect($data['layout'])->where('type', 'seat')->count(),
+            ])->save();
+
+            return $plan;
+        }, 3);
+
+        return response()->json(['plan' => $plan]);
+    }
+}
