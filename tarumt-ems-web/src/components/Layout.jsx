@@ -32,11 +32,13 @@ export default function Layout() {
   const links = [
     ...(admin ? [
       { to: '/admin/home', title: 'Home', icon: 'speedometer2' },
+      { to: '/admin/event-planning', title: 'Event Approval', icon: 'calendar-check' },
       { to: '/venues', title: 'Venues', icon: 'geo-alt' },
       { to: '/venue-bookings', title: 'Venue Booking', icon: 'calendar-check' },
     ] : []),
     { to: '/events', title: 'Events', icon: 'calendar3' },
-    ...(roleOf(user) === 'organizer' ? [{ to: '/organizer/venues', title: 'Venue', icon: 'geo-alt' }] : []),
+    ...(roleOf(user) === 'organizer' ? [{ to: '/organizer/planning', title: 'Event Planning', icon: 'calendar-plus' },
+      { to: '/organizer/venues', title: 'Venue', icon: 'geo-alt' }] : []),
     ...(canAttend(user) ? [{ to: '/my/registrations', title: 'My registrations', icon: 'ticket-perforated' }] : []),
     ...(canManage(user) ? [{ to: '/organizer/events', title: admin ? 'All events' : 'My events', icon: 'clipboard-check' }] : []),
     ...(canManage(user) ? [{ to: '/organizer/analytics', title: 'Analytics', icon: 'graph-up' }] : []),

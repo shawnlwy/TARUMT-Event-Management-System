@@ -1,0 +1,134 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Event;
+use App\Models\VenueBooking;
+use App\Services\VenueBookingService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Http\Request;
+
+class VenueBookingController extends Controller
+{
+    public function __construct(protected VenueBookingService $venueService) {}
+
+    public function index(Request $request, int $id)
+    {
+        $event = Event::findOrFail($id);
+        abort_unless($event->canBeManagedBy($request->user()), 403);
+
+        return response()->json([
+            'data' => $this->venueService->availableFor($event)->map(fn ($venue) => $venue->only([
+                'venue_id', 'venue_name', 'max_capacity', 'floor',
+            ])),
+        ]);
+    }
+    public function store(Request $request, int $id)
+    {
+        $event = Event::findOrFail($id);
+
+        if (!$event->canBeManagedBy($request->user())) {
+            return response()->json(['message' => 'Unauthorized: You do not own this event.'], 403);
+        }
+
+        $validated = $request->validate([
+            'venue_id'       => 'required|integer|exists:venues,venue_id',
+            'remarks'        => 'nullable|string|max:500',
+        ]);
+
+        $booking = $this->venueService->createBooking(
+            $event,
+            $validated['venue_id'],
+            $request->user()->id,
+            $validated['remarks'] ?? null,
+        );
+        return response()->json([
+            'message' => 'Venue booking submitted for admin approval.',
+            'booking' => $booking->load('venue:venue_id,venue_name,max_capacity,floor'),
+        ], 201);
+    }
+
+    /**
+     * Organizer or Admin: Cancel a pending or approved venue booking.
+     * PATCH /api/venue-bookings/{booking}/cancel
+     */
+    public function cancel(Request $request, VenueBooking $booking)
+    {
+        $user = $request->user();
+        $canManage = $user->role?->name === 'admin'
+            || ($booking->event && $booking->event->canBeManagedBy($user));
+
+        if (!$canManage) {
+            return response()->json(['message' => 'Unauthorized: You cannot cancel this venue booking.'], 403);
+        }
+
+        $validated = $request->validate([
+            'remarks' => 'nullable|string|max:500',
+        ]);
+
+        DB::transaction(function () use ($booking, $validated) {
+            $current = VenueBooking::query()->lockForUpdate()->findOrFail($booking->id);
+            abort_unless($current->event_id, 404);
+            $current->state()->cancel($validated['remarks'] ?? null);
+        }, 3);
+
+        return response()->json([
+            'message' => 'Venue booking cancelled.',
+            'booking' => $booking->fresh('venue:venue_id,venue_name'),
+        ]);
+    }
+
+    /**
+     * Admin: List venue bookings (filterable by ?status=pending).
+     * GET /api/admin/venue-bookings
+     */
+    public function adminIndex(Request $request)
+    {
+        if ($request->user()->role?->name !== 'admin') {
+            return response()->json(['message' => 'Unauthorized: Admin access required.'], 403);
+        }
+
+        $query = VenueBooking::whereNotNull('event_id')->with([
+            'venue:venue_id,venue_name,max_capacity,floor,parent_venue_id',
+            'event:id,title,status,organizer_id',
+            'event.organizer:id,full_name,faculty',
+            'requester:id,full_name,email',
+        ])->latest();
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+
+        return response()->json(['data' => $query->get()]);
+    }
+
+    /**
+     * Admin: Approve or reject a pending venue booking.
+     * PATCH /api/admin/venue-bookings/{booking}/review
+     */
+    public function review(Request $request, VenueBooking $booking)
+    {
+        if ($request->user()->role?->name !== 'admin') {
+            return response()->json(['message' => 'Unauthorized: Admin access required.'], 403);
+        }
+
+        $validated = $request->validate([
+            'decision' => 'required|in:approved,rejected',
+            'remarks'  => 'nullable|string|max:500',
+        ]);
+
+        DB::transaction(function () use ($booking, $request, $validated) {
+            $current = VenueBooking::query()->lockForUpdate()->findOrFail($booking->id);
+            abort_unless($current->event_id, 404);
+            match ($validated['decision']) {
+                'approved' => $current->state()->approve($request->user()->id, $validated['remarks'] ?? null),
+                'rejected' => $current->state()->reject($request->user()->id, $validated['remarks'] ?? null),
+            };
+        }, 3);
+        return response()->json([
+            'message' => "Venue booking {$validated['decision']}.",
+            'booking' => $booking->fresh(['venue:venue_id,venue_name', 'event:id,title,status']),
+        ]);
+    }
+}

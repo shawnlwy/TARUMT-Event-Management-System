@@ -7,6 +7,11 @@
 
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import Layout from './components/Layout'
+import EventPlanningWorkspace from './components/EventPlanningWorkspace'
+import EventPlanningPage from './pages/EventPlanningPage'
+import AdminPage from './pages/AdminPage'
+import SeriesPage from './pages/SeriesPage'
+import CalendarPage from './pages/CalendarPage'
 import ProtectedRoute from './components/ProtectedRoute'
 import RoleRoute from './components/RoleRoute'
 import { ATTENDEE_ROLES, DOOR_ROLES, MANAGER_ROLES, RUNNER_ROLES, HELPER_ROLES } from './lib/roles'
@@ -90,6 +95,9 @@ export const router = createBrowserRouter([
           {
             element: <RoleRoute roles={['organizer']} area="Browsing venues" />,
             children: [
+              { path: 'organizer/planning', element: <EventPlanningWorkspace Page={EventPlanningPage} /> },
+              { path: 'organizer/planning/series', element: <EventPlanningWorkspace Page={SeriesPage} /> },
+              { path: 'organizer/planning/calendar', element: <EventPlanningWorkspace Page={CalendarPage} /> },
               { path: 'organizer/venues', element: <OrganizerVenuePage /> },
               { path: 'organizer/venues/:venueId', element: <OrganizerVenuePage /> },
             ],
@@ -115,6 +123,7 @@ export const router = createBrowserRouter([
           {
             element: <RoleRoute roles={['admin']} area="Administration" />,
             children: [
+              { path: 'admin/event-planning', element: <EventPlanningWorkspace Page={AdminPage} admin /> },
               { path: 'admin/home', element: <AdminHomePage /> },
               { path: 'admin/users', element: <AdminUsersPage /> },
               { path: 'admin/audit-logs', element: <AccountAuditLogsPage /> },

@@ -185,3 +185,5 @@ Route::middleware(['auth:sanctum', 'account.active', 'admin.mfa', 'role:admin'])
     Route::put('/venues/{venueId}', [VenueController::class, 'update'])->whereNumber('venueId');
     Route::delete('/venues/{venueId}', [VenueController::class, 'destroy'])->whereNumber('venueId');
 });
+
+require __DIR__.'/event-planning.php';
