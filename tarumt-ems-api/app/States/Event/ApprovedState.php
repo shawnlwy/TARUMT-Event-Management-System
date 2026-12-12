@@ -10,6 +10,10 @@ class ApprovedState extends EventState
             abort(422, 'Please upload at least one banner image before publishing this event.');
         }
 
+        if ($this->event->requires_venue && !$this->event->venueBookings()->where('status', 'approved')->exists()) {
+            abort(422, 'Please book and get an approved venue before publishing this event.');
+        }
+
         $this->event->update([
             'status'       => 'published',
             'published_at' => now(),

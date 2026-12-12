@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\EventImageController;
 use App\Http\Controllers\Api\EventSeriesController;
 use App\Http\Controllers\Api\EventStaffController;
 use App\Http\Controllers\Api\ResourceController;
+use App\Http\Controllers\Api\VenueBookingController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -50,6 +51,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/resource-allocations/{allocation}/return', [ResourceController::class, 'submitReturn']);
     Route::patch('/resource-allocations/{allocation}/missing', [ResourceController::class, 'markMissing']);
 
+    // Venues & Venue Bookings
+    Route::get('/venues', [VenueBookingController::class, 'index']);
+    Route::post('/events/{id}/venue-bookings', [VenueBookingController::class, 'store']);
+    Route::patch('/venue-bookings/{booking}/cancel', [VenueBookingController::class, 'cancel']);
+
     // Event Series Control
     Route::get('/series', [EventSeriesController::class, 'index']);
     Route::post('/series/{series}/co-organizers', [EventSeriesController::class, 'grantCoOrganizer']);
@@ -73,5 +79,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/resources/{resource}', [ResourceController::class, 'update']);
         Route::delete('/resources/{resource}', [ResourceController::class, 'destroy']);
         Route::patch('/resource-allocations/{allocation}/review', [ResourceController::class, 'reviewAllocation']);
+
+        Route::get('/venue-bookings', [VenueBookingController::class, 'adminIndex']);
+        Route::patch('/venue-bookings/{booking}/review', [VenueBookingController::class, 'review']);
     });
 });

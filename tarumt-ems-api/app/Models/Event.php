@@ -12,11 +12,11 @@ class Event extends Model
 {
     protected $fillable = [
         'organizer_id', 'series_id', 'category_id', 'title', 'edition_label', 'description',
-        'banner_url', 'requires_registration', 'max_capacity', 'registration_deadline',
+        'banner_url', 'requires_registration', 'requires_venue', 'max_capacity', 'registration_deadline',
         'status', 'cancellation_reason', 'suspension_reason', 'published_at'
     ];
 
-    protected $casts = ['requires_registration' => 'boolean', 'registration_deadline' => 'datetime', 'published_at' => 'datetime'];
+    protected $casts = ['requires_registration' => 'boolean', 'requires_venue' => 'boolean', 'registration_deadline' => 'datetime', 'published_at' => 'datetime'];
 
     public function organizer() { return $this->belongsTo(User::class, 'organizer_id'); }
     public function category() { return $this->belongsTo(EventCategory::class, 'category_id'); }

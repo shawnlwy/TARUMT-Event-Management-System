@@ -48,6 +48,7 @@ class EventApprovalController extends Controller
             'series:id,name,status',
             'schedules',
             'resourceAllocations.resource',
+            'venueBookings.venue:venue_id,venue_name,max_capacity,floor',
         ])
             ->where('status', 'pending_approval')
             ->latest()

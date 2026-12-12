@@ -23,6 +23,7 @@ class UpdateEventRequest extends FormRequest
             'description'             => $submitNow ? 'required|string|min:20' : 'nullable|string',
             'banner_url'              => 'nullable|url|max:255',
             'requires_registration'   => 'sometimes|boolean',
+            'requires_venue'          => 'sometimes|boolean',
             'max_capacity'            => 'nullable|integer|min:1|max:5000',
             'registration_deadline'   => 'nullable|date|after:now',
             'submit_now'              => 'sometimes|boolean',

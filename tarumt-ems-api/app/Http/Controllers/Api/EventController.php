@@ -58,6 +58,7 @@ class EventController extends Controller
             'bannerImages',
             'galleryImages',
             'resourceAllocations.resource',
+            'venueBookings.venue:venue_id,venue_name,max_capacity,floor',
             'staff',
             'approvals.admin:id,full_name',
         ])
@@ -173,6 +174,7 @@ class EventController extends Controller
             'bannerImages',
             'galleryImages',
             'resourceAllocations.resource',
+            'venueBookings.venue:venue_id,venue_name,max_capacity,floor',
             'staff',
             'approvals.admin:id,full_name',
             'series:id,name,status,owner_id'
@@ -205,6 +207,7 @@ class EventController extends Controller
             'schedules',
             'bannerImages',
             'resourceAllocations.resource',
+            'venueBookings.venue:venue_id,venue_name,max_capacity,floor',
             'staff',
             'approvals.admin:id,full_name',
             'series:id,name,status,owner_id'

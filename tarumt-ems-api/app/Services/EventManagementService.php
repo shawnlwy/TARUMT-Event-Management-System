@@ -86,6 +86,7 @@ class EventManagementService
                 'description'           => $data['description'] ?? null,
                 'banner_url'            => $data['banner_url'] ?? null,
                 'requires_registration' => $requiresReg,
+                'requires_venue'        => $data['requires_venue'] ?? true,
                 'max_capacity'          => $requiresReg ? ($data['max_capacity'] ?? null) : null,
                 'registration_deadline' => $requiresReg ? ($data['registration_deadline'] ?? null) : null,
                 'status'                => $status,

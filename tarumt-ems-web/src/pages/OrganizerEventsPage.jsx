@@ -5,6 +5,7 @@ import EventFormModal from '../components/EventFormModal'
 import EventImagesModal from '../components/EventImagesModal'
 import EventStaffModal from '../components/EventStaffModal'
 import ResourceBookingModal from '../components/ResourceBookingModal'
+import VenueBookingModal from '../components/VenueBookingModal'
 import StatusBadge from '../components/StatusBadge'
 
 export default function OrganizerEventsPage({ notify }) {
@@ -19,6 +20,7 @@ export default function OrganizerEventsPage({ notify }) {
   const [resourceEvent, setResourceEvent] = useState(null)
   const [imagesEvent, setImagesEvent] = useState(null)
   const [staffEvent, setStaffEvent] = useState(null)
+  const [venueEvent, setVenueEvent] = useState(null)
 
   const fetchMyEvents = useCallback(async () => {
     try {
@@ -181,6 +183,11 @@ export default function OrganizerEventsPage({ notify }) {
                         Publish
                       </button>
                     )}
+                    {['approved', 'published'].includes(ev.status) && ev.requires_venue !== false && (
+                      <button className="btn btn-primary btn-sm" onClick={() => setVenueEvent(ev)}>
+                        Venue ({ev.venue_bookings?.length || 0})
+                      </button>
+                    )}
                     {canBookResources && (
                       <button className="btn btn-primary btn-sm" onClick={() => setResourceEvent(ev)}>
                         Resources ({ev.resource_allocations?.length || 0})
@@ -256,6 +263,15 @@ export default function OrganizerEventsPage({ notify }) {
           event={staffEvent}
           notify={notify}
           onClose={() => setStaffEvent(null)}
+          onUpdated={fetchMyEvents}
+        />
+      )}
+
+      {venueEvent && (
+        <VenueBookingModal
+          event={venueEvent}
+          notify={notify}
+          onClose={() => setVenueEvent(null)}
           onUpdated={fetchMyEvents}
         />
       )}

@@ -7,6 +7,7 @@ export default function AdminPage({ notify }) {
   const [tab, setTab] = useState('pending')
   const [pendingEvents, setPendingEvents] = useState([])
   const [allEvents, setAllEvents] = useState([])
+  const [venueBookings, setVenueBookings] = useState([])
   const [resources, setResources] = useState([])
   const [categories, setCategories] = useState([])
   const [detailEvent, setDetailEvent] = useState(null)
@@ -15,12 +16,13 @@ export default function AdminPage({ notify }) {
   const [resForm, setResForm] = useState({ id: null, name: '', category: '', total_quantity: 1, status: 'available' })
   const [catForm, setCatForm] = useState({ id: null, name: '', description: '' })
 
-  const applyAdminData = (pRes, aRes, rRes, cRes) => {
+  const applyAdminData = (pRes, aRes, rRes, cRes, vbRes) => {
     setPendingEvents(pRes.data.data || [])
     const evs = aRes.data.data || []
     setAllEvents(evs)
     setResources(rRes.data.data || [])
     setCategories(cRes.data.data || [])
+    setVenueBookings(vbRes.data.data || [])
 
     const initInputs = {}
     evs.forEach((ev) => {
@@ -37,13 +39,14 @@ export default function AdminPage({ notify }) {
 
   const loadAll = useCallback(async () => {
     try {
-      const [pRes, aRes, rRes, cRes] = await Promise.all([
+      const [pRes, aRes, rRes, cRes, vbRes] = await Promise.all([
         api.get('/admin/events/pending'),
         api.get('/admin/events', { params: { per_page: 50 } }),
         api.get('/resources'),
         api.get('/categories'),
+        api.get('/admin/venue-bookings'),
       ])
-      applyAdminData(pRes, aRes, rRes, cRes)
+      applyAdminData(pRes, aRes, rRes, cRes, vbRes)
     } catch (err) {
       notify(getErrorMessage(err, 'Failed to load admin data.'), 'error')
     }
@@ -56,9 +59,10 @@ export default function AdminPage({ notify }) {
       api.get('/admin/events', { params: { per_page: 50 } }),
       api.get('/resources'),
       api.get('/categories'),
+      api.get('/admin/venue-bookings'),
     ])
-      .then(([pRes, aRes, rRes, cRes]) => {
-        if (active) applyAdminData(pRes, aRes, rRes, cRes)
+      .then(([pRes, aRes, rRes, cRes, vbRes]) => {
+        if (active) applyAdminData(pRes, aRes, rRes, cRes, vbRes)
       })
       .catch((err) => {
         if (active) notify(getErrorMessage(err, 'Failed to load admin data.'), 'error')
@@ -92,6 +96,16 @@ export default function AdminPage({ notify }) {
       loadAll()
     } catch (err) {
       notify(getErrorMessage(err, 'Failed to suspend event.'), 'error')
+    }
+  }
+
+  const reviewVenueBooking = async (bookingId, decision) => {
+    try {
+      await api.patch(`/admin/venue-bookings/${bookingId}/review`, { decision })
+      notify(`Venue booking ${decision}.`)
+      loadAll()
+    } catch (err) {
+      notify(getErrorMessage(err, 'Failed to review venue booking.'), 'error')
     }
   }
 
@@ -206,6 +220,9 @@ export default function AdminPage({ notify }) {
         </button>
         <button className={`tab-btn ${tab === 'events' ? 'active' : ''}`} onClick={() => setTab('events')}>
           All Events &amp; Resource Review ({allEvents.length})
+        </button>
+        <button className={`tab-btn ${tab === 'venues' ? 'active' : ''}`} onClick={() => setTab('venues')}>
+          Venue Bookings ({venueBookings.length})
         </button>
         <button className={`tab-btn ${tab === 'resources' ? 'active' : ''}`} onClick={() => setTab('resources')}>
           Resources ({resources.length})
@@ -420,6 +437,55 @@ export default function AdminPage({ notify }) {
               </div>
             )
           })}
+        </div>
+      )}
+
+      {tab === 'venues' && (
+        <div className="card table-wrap">
+          {venueBookings.length === 0 ? (
+            <div className="empty-state">No venue bookings found.</div>
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th>Event</th>
+                  <th>Venue</th>
+                  <th>Window</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {venueBookings.map((b) => (
+                  <tr key={b.id}>
+                    <td>
+                      <strong>{b.event?.title || `Event #${b.event_id}`}</strong>
+                      <div className="muted">{b.event?.organizer?.full_name}</div>
+                    </td>
+                    <td>{b.venue?.venue_name || `Venue #${b.venue_id}`}</td>
+                    <td className="muted">
+                      {formatDateTime(b.start_datetime)} → {formatDateTime(b.end_datetime)}
+                    </td>
+                    <td>
+                      <StatusBadge status={b.status} />
+                    </td>
+                    <td>
+                      {b.status === 'pending' && (
+                        <div className="actions-row">
+                          <button className="btn btn-success btn-sm" onClick={() => reviewVenueBooking(b.id, 'approved')}>
+                            Approve
+                          </button>
+                          <button className="btn btn-danger btn-sm" onClick={() => reviewVenueBooking(b.id, 'rejected')}>
+                            Reject
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
       )}
 

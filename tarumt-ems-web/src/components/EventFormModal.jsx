@@ -43,6 +43,7 @@ function buildPayload(form, schedules, bannerImages, isNew, submitNow) {
     description: form.description.trim() || null,
     banner_url: form.banner_url.trim() || null,
     requires_registration: form.requires_registration,
+    requires_venue: form.requires_venue,
     max_capacity: form.requires_registration && form.max_capacity ? Number(form.max_capacity) : null,
     registration_deadline: form.requires_registration && form.registration_deadline ? form.registration_deadline : null,
     edition_label: form.edition_label.trim() || null,
@@ -97,6 +98,7 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
           description: event.description || '',
           banner_url: event.banner_url || '',
           requires_registration: Boolean(event.requires_registration),
+          requires_venue: event.requires_venue !== undefined ? Boolean(event.requires_venue) : true,
           max_capacity: event.max_capacity ?? '',
           registration_deadline: toInputDateTime(event.registration_deadline),
         }
@@ -110,6 +112,7 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
           description: '',
           banner_url: '',
           requires_registration: true,
+          requires_venue: true,
           max_capacity: '',
           registration_deadline: '',
         }
@@ -269,6 +272,16 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
           </div>
 
           <div className="form-row">
+            <div className="form-group">
+              <label>Event Format / Venue</label>
+              <select
+                value={form.requires_venue ? '1' : '0'}
+                onChange={(e) => updateForm({ requires_venue: e.target.value === '1' })}
+              >
+                <option value="1">Physical Event (Requires Approved Venue)</option>
+                <option value="0">Online Event (No Venue Needed)</option>
+              </select>
+            </div>
             <div className="form-group">
               <label>Registration Type</label>
               <select

@@ -64,6 +64,9 @@ export default function EventDetailModal({ event, onClose }) {
               <span>
                 Registration: {event.requires_registration ? `Required (Max ${event.max_capacity ?? 'Unlimited'})` : 'Walk-in'}
               </span>
+              <span>
+                Venue: {event.requires_venue === false ? 'Online (No Venue)' : 'Physical Venue Required'}
+              </span>
               {event.registration_deadline && <span>Deadline: {formatDateTime(event.registration_deadline)}</span>}
             </div>
           </div>
