@@ -267,6 +267,12 @@ export default function VenueFloorPlan({ venueId }) {
   const [previewing, setPreviewing] = useState(false)
   const [layout, setLayout] = useState(emptyLayout)
   const [saved, setSaved] = useState(null)
+  const [uploadedImage, setUploadedImage] = useState(null)
+  const [venueSeats, setVenueSeats] = useState(0)
+  const [showUploaded, setShowUploaded] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState('')
+  const [uploadNotice, setUploadNotice] = useState('')
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -302,7 +308,7 @@ export default function VenueFloorPlan({ venueId }) {
   const maximumSize = Math.min(width, height)
   const batchCount = layout.filter((item) => (item.symbol ?? item.type) === batchType).length
   const validBatchSize = Number.isFinite(Number(batchSize)) && Number(batchSize) >= 10 && Number(batchSize) <= maximumSize
-  const disabled = loading || loadFailed || saving
+  const disabled = loading || loadFailed || saving || uploading
   const full = layout.length >= objectLimit
   const previewFrame = saved ?? defaultFrame
   const savedLayout = saved?.layout ?? emptyLayout
@@ -313,6 +319,9 @@ export default function VenueFloorPlan({ venueId }) {
     axios.get(`/api/venues/${venueId}/floor-plan`, { signal: controller.signal })
       .then(({ data }) => {
         setSaved(data.plan)
+        setUploadedImage(data.floor_plan_image)
+        setShowUploaded(Boolean(data.floor_plan_image))
+        setVenueSeats(data.no_of_seats)
         setLayout(data.plan?.layout ?? emptyLayout)
         setFrame(data.plan ? { width: data.plan.width, height: data.plan.height } : defaultFrame)
       })
@@ -788,6 +797,28 @@ export default function VenueFloorPlan({ venueId }) {
     editor.current.close()
   }
 
+  async function uploadImage(event) {
+    event.preventDefault()
+    const form = event.currentTarget
+    setUploading(true)
+    setUploadError('')
+    setUploadNotice('')
+    try {
+      const { data } = await axios.post(`/api/venues/${venueId}/floor-plan/image`, new FormData(form))
+      setUploadedImage(data.floor_plan_image)
+      setVenueSeats(data.no_of_seats)
+      setShowUploaded(true)
+      setUploadNotice('Uploaded floor plan image.')
+      form.reset()
+    } catch (failure) {
+      const validation = failure.response?.data?.errors
+      setUploadError(validation ? Object.values(validation).flat()[0]
+        : 'Could not upload the image. Choose a PNG, JPEG or WebP file up to 2 MB.')
+    } finally {
+      setUploading(false)
+    }
+  }
+
   async function save(exitAfter = false) {
     setSaving(true)
     setNotice('')
@@ -800,7 +831,9 @@ export default function VenueFloorPlan({ venueId }) {
       const { data } = await axios.put(`/api/venues/${venueId}/floor-plan`, { width, height, layout, preview_png: preview.toDataURL('image/png') })
       setSaved(data.plan)
       setLayout(data.plan.layout)
-      setNotice(`Saved floor plan with ${data.plan.no_of_seats} ${data.plan.no_of_seats === 1 ? 'seat' : 'seats'}.`)
+      setShowUploaded(false)
+      setVenueSeats(data.no_of_seats)
+      setNotice(`Saved floor plan with ${data.no_of_seats} ${data.no_of_seats === 1 ? 'seat' : 'seats'}.`)
       if (exitAfter) {
         exitDialog.current.close()
         editor.current.close()
@@ -816,14 +849,37 @@ export default function VenueFloorPlan({ venueId }) {
   return <section className="create-panel floor-plan" aria-labelledby="floor-plan-title">
     <header className="floor-plan-heading">
       <div><h2 id="floor-plan-title">Floor plan</h2>
-        {!loading && !loadFailed && <p>{saved ? `${saved.no_of_seats} ${saved.no_of_seats === 1 ? 'seat' : 'seats'}` : 'No floor plan saved yet.'}</p>}
+        {!loading && !loadFailed && <p>{saved || uploadedImage
+          ? `${venueSeats} ${venueSeats === 1 ? 'seat' : 'seats'} recorded for this venue`
+          : 'No floor plan saved yet.'}</p>}
       </div>
       <button className="primary" type="button" onClick={openEditor} disabled={disabled}>Edit fullscreen</button>
     </header>
     {loading && <p role="status">Loading floor plan…</p>}
     {loadFailed && <p role="alert">Could not load the floor plan. Refresh the page to try again.</p>}
+    {saved && uploadedImage && <div className="actions floor-plan-sources" aria-label="Floor plan source">
+      <button type="button" aria-pressed={showUploaded} onClick={() => setShowUploaded(true)}>Uploaded image</button>
+      <button type="button" aria-pressed={!showUploaded} onClick={() => setShowUploaded(false)}>Website drawing</button>
+    </div>}
+    {uploadedImage && showUploaded && <img className="floor-preview-canvas" src={uploadedImage} alt="Uploaded venue floor plan" />}
     <canvas ref={previewCanvas} width={previewFrame.width} height={previewFrame.height} className="floor-preview-canvas"
-      hidden={loading || loadFailed} role="img" aria-label="Saved floor plan preview" />
+      hidden={loading || loadFailed || (Boolean(uploadedImage) && showUploaded)} role="img" aria-label="Saved floor plan preview" />
+    {!loading && !loadFailed && <form className="floor-plan-upload" onSubmit={uploadImage}>
+      <fieldset disabled={disabled}>
+        <legend>Upload a floor plan image</legend>
+        <div className="floor-tools">
+          <label>Image (PNG, JPEG or WebP, up to 2 MB)
+            <input name="image" type="file" accept="image/png,image/jpeg,image/webp" required />
+          </label>
+          <label>Seat count (optional)
+            <input name="no_of_seats" type="number" min="0" max="4294967295" step="1" />
+          </label>
+          <button className="primary" type="submit">{uploading ? 'Uploading…' : uploadedImage ? 'Replace image' : 'Upload image'}</button>
+        </div>
+      </fieldset>
+      {uploadError && <p role="alert">{uploadError}</p>}
+      {uploadNotice && <p role="status" className="notice">{uploadNotice}</p>}
+    </form>}
     <dialog ref={editor} className="floor-editor" aria-labelledby="floor-editor-title" onKeyDown={handleEditorShortcut} onCancel={(event) => {
       event.preventDefault()
       requestExit()

@@ -50,7 +50,7 @@ export default function LoginPage() {
     <Row className="justify-content-center">
       <Col xs={12} sm={9} md={6} lg={4}>
         <div className="text-center mb-4">
-          <img src="/logo-icon.png" alt="TAR UMT EMS" width="64" height="64" />
+          <img src="/logo-icon.png" alt="TARUMT EMS" width="64" height="64" />
           <h1 className="h3 mt-2 mb-0">Sign in</h1>
         </div>
 

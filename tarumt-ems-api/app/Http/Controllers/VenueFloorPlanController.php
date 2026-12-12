@@ -21,9 +21,39 @@ class VenueFloorPlanController extends Controller
 
     public function show(int $venueId): JsonResponse
     {
-        Venue::findOrFail($venueId);
+        $venue = Venue::query()->select(['venue_id', 'no_of_seats', 'floor_plan_image'])->findOrFail($venueId);
 
-        return response()->json(['plan' => VenueFloorPlan::find($venueId)]);
+        return response()->json([
+            'plan' => VenueFloorPlan::find($venueId),
+            'no_of_seats' => $venue->no_of_seats,
+            'floor_plan_image' => $venue->floor_plan_image,
+        ]);
+    }
+
+    public function uploadImage(Request $request, int $venueId): JsonResponse
+    {
+        $data = $request->validate([
+            'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=8192,max_height=8192'],
+            'no_of_seats' => ['nullable', 'integer', 'min:0', 'max:4294967295'],
+        ]);
+
+        $image = $data['image'];
+        $encoded = 'data:'.$image->getMimeType().';base64,'.base64_encode($image->getContent());
+        $venue = DB::transaction(function () use ($venueId, $data, $encoded) {
+            $venue = Venue::query()->select(['venue_id', 'no_of_seats'])->lockForUpdate()->findOrFail($venueId);
+            $venue->floor_plan_image = $encoded;
+            if (isset($data['no_of_seats'])) {
+                $venue->no_of_seats = $data['no_of_seats'];
+            }
+            $venue->save();
+
+            return $venue;
+        }, 3);
+
+        return response()->json([
+            'floor_plan_image' => $encoded,
+            'no_of_seats' => $venue->no_of_seats,
+        ]);
     }
 
     public function update(Request $request, int $venueId): JsonResponse
@@ -81,8 +111,8 @@ class VenueFloorPlanController extends Controller
             }
         }
 
-        $plan = DB::transaction(function () use ($venueId, $data) {
-            $venue = Venue::query()->lockForUpdate()->findOrFail($venueId);
+        $result = DB::transaction(function () use ($venueId, $data) {
+            $venue = Venue::query()->select(['venue_id', 'no_of_seats'])->lockForUpdate()->findOrFail($venueId);
             $plan = VenueFloorPlan::firstOrNew(['venue_id' => $venue->getKey()]);
             foreach (['width', 'height'] as $axis) {
                 if ($data[$axis] < 400 && $data[$axis] !== $plan->{$axis}) {
@@ -90,14 +120,13 @@ class VenueFloorPlanController extends Controller
                 }
             }
 
-            $plan->fill([
-                ...$data,
-                'no_of_seats' => collect($data['layout'])->where('type', 'seat')->count(),
-            ])->save();
+            $plan->fill($data)->save();
+            $venue->no_of_seats = collect($data['layout'])->where('type', 'seat')->count();
+            $venue->save();
 
-            return $plan;
+            return ['plan' => $plan, 'no_of_seats' => $venue->no_of_seats];
         }, 3);
 
-        return response()->json(['plan' => $plan]);
+        return response()->json($result);
     }
 }

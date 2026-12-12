@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Button, Container, Nav, Navbar } from 'react-bootstrap'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -7,81 +8,89 @@ import { canAttend, canManage, homeFor, canHelpRun, roleOf } from '../lib/roles'
 export default function Layout() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const [expanded, setExpanded] = useState(false)
+  const [theme, setTheme] = useState(() => document.documentElement.dataset.bsTheme)
+  const admin = roleOf(user) === 'admin'
+  const nextTheme = theme === 'dark' ? 'light' : 'dark'
+
+  function toggleTheme() {
+    document.documentElement.dataset.bsTheme = nextTheme
+    setTheme(nextTheme)
+    try {
+      localStorage.setItem('tarumt-ems-theme', nextTheme)
+    } catch {
+      // The current theme still works when storage is unavailable.
+    }
+  }
 
   async function handleLogout() {
     await logout()
+    setExpanded(false)
     navigate('/login')
   }
 
+  const links = [
+    ...(admin ? [
+      { to: '/admin/home', title: 'Home', icon: 'speedometer2' },
+      { to: '/venues', title: 'Venues', icon: 'geo-alt' },
+    ] : []),
+    { to: '/events', title: 'Events', icon: 'calendar3' },
+    ...(canAttend(user) ? [{ to: '/my/registrations', title: 'My registrations', icon: 'ticket-perforated' }] : []),
+    ...(canManage(user) ? [{ to: '/organizer/events', title: admin ? 'All events' : 'My events', icon: 'clipboard-check' }] : []),
+    ...(canHelpRun(user) ? [{ to: '/staff/events', title: 'Staff events', icon: 'people' }] : []),
+    ...(user ? [{ to: '/feedback', title: 'Feedback', icon: 'chat-square-text' }] : []),
+  ]
+
   return (
     <>
-      <Navbar expand="lg" bg="dark" variant="dark" className="border-bottom border-secondary-subtle shadow-sm">
-        <Container>
-          <Navbar.Brand as={NavLink} to={homeFor(user)} className="d-flex align-items-center gap-2">
-            <img src="/logo-icon.png" alt="" width="28" height="28" />
-            <span className="brand-name">TAR UMT EMS</span>
-            <span className="brand-tag d-none d-xl-inline">Registration, Attendance &amp; Feedback</span>
+      <Navbar expand="xl" expanded={expanded} onToggle={setExpanded} className="app-topbar" aria-label="Main navigation">
+        <Container fluid className="app-topbar-inner">
+          <Navbar.Brand as={NavLink} to={homeFor(user)} onClick={() => setExpanded(false)} className="app-brand">
+            <span className="app-brand-mark"><img src="/logo-icon.png" alt="" width="27" height="27" /></span>
+            <span className="app-brand-wordmark">TARUMT<small>Event Management</small></span>
           </Navbar.Brand>
-          <Navbar.Toggle aria-controls="main-nav" />
-          <Navbar.Collapse id="main-nav">
-            <Nav className="me-auto">
-              {roleOf(user) === 'admin' && (
-                <Nav.Link as={NavLink} to="/admin/home">
-                  Home
+
+          <div className="app-topbar-mobile d-xl-none">
+            <Button type="button" className="app-theme-toggle" onClick={toggleTheme} aria-label={`Switch to ${nextTheme} mode`}>
+              <i className={`bi bi-${nextTheme === 'light' ? 'sun' : 'moon-stars'}`} aria-hidden="true" />
+            </Button>
+            <Navbar.Toggle aria-controls="app-menu" aria-label="Toggle navigation" />
+          </div>
+
+          <Navbar.Collapse id="app-menu" className="app-menu">
+            <Nav className="app-nav-links me-xl-auto">
+              {links.map(({ to, title, icon }) => (
+                <Nav.Link as={NavLink} to={to} key={to} onClick={() => setExpanded(false)}>
+                  <i className={`bi bi-${icon}`} aria-hidden="true" />
+                  {title}
                 </Nav.Link>
-              )}
-              {roleOf(user) === 'admin' && (
-                <Nav.Link as={NavLink} to="/venues">
-                  Venues
-                </Nav.Link>
-              )}
-              <Nav.Link as={NavLink} to="/events">
-                Events
-              </Nav.Link>
-              {/* Each account sees only the sides of the module it can use
-                  (lib/roles.js — the same split the API enforces). */}
-              {canAttend(user) && (
-                <Nav.Link as={NavLink} to="/my/registrations" end={false}>
-                  My registrations
-                </Nav.Link>
-              )}
-              {canManage(user) && (
-                <Nav.Link as={NavLink} to="/organizer/events">
-                  {roleOf(user) === 'admin' ? 'All events' : 'My events'}
-                </Nav.Link>
-              )}
-              {canHelpRun(user) && (
-                <Nav.Link as={NavLink} to="/staff/events">
-                  Staff events
-                </Nav.Link>
-              )}
-              {user && (
-                <Nav.Link as={NavLink} to="/feedback">
-                  Feedback &amp; Evaluation
-                </Nav.Link>
-              )}
+              ))}
             </Nav>
-            <Nav className="align-items-lg-center gap-2">
+            <div className="app-account-actions">
+              <Button type="button" className="app-theme-toggle d-none d-xl-inline-flex" onClick={toggleTheme}
+                aria-label={`Switch to ${nextTheme} mode`} title={`Switch to ${nextTheme} mode`}>
+                <i className={`bi bi-${nextTheme === 'light' ? 'sun' : 'moon-stars'}`} aria-hidden="true" />
+                {nextTheme === 'light' ? 'Light' : 'Dark'}
+              </Button>
               {user ? (
                 <>
-                  <span className="text-secondary small">
-                    <i className="bi bi-person-circle me-1" />
-                    {user.full_name} <span className="badge text-bg-secondary ms-1">{user.role?.name}</span>
+                  <span className="app-account" title={user.full_name}>
+                    <i className="bi bi-person-circle" aria-hidden="true" />
+                    <span className="app-account-label">
+                      <strong>{user.full_name}</strong>
+                      <small>{user.role?.name}</small>
+                    </span>
                   </span>
-                  <Button size="sm" variant="outline-light" onClick={handleLogout}>
-                    Sign out
-                  </Button>
+                  <Button type="button" className="app-account-link" onClick={handleLogout}>Sign out</Button>
                 </>
               ) : (
-                <Nav.Link as={NavLink} to="/login">
-                  Sign in
-                </Nav.Link>
+                <Button as={NavLink} to="/login" className="app-account-link app-sign-in" onClick={() => setExpanded(false)}>Sign in</Button>
               )}
-            </Nav>
+            </div>
           </Navbar.Collapse>
         </Container>
       </Navbar>
-      <Container className="py-4">
+      <Container className="app-content">
         <StatusChangeNotices />
         <Outlet />
       </Container>

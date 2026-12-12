@@ -12,6 +12,8 @@ class Venue extends Model
 
     protected $appends = ['venue_code'];
 
+    protected $hidden = ['floor_plan_image'];
+
     protected $fillable = [
         'venue_name', 'venue_type', 'parent_venue_id', 'has_children',
         'capacity', 'floor', 'description', 'is_bookable', 'status',
@@ -21,6 +23,7 @@ class Venue extends Model
         'has_children' => 'boolean',
         'is_bookable' => 'boolean',
         'capacity' => 'integer',
+        'no_of_seats' => 'integer',
     ];
 
     public function getVenueCodeAttribute(): string

@@ -1,0 +1,242 @@
+:root {
+  --app-nav-hover: rgba(227, 179, 65, 0.08);
+  --app-nav-active: rgba(227, 179, 65, 0.13);
+  --app-header-shadow: #0003;
+}
+
+:root[data-bs-theme="light"] {
+  --ink: #f6f5f0;
+  --surface: #fffefa;
+  --surface-raised: #eeebe2;
+  --line: #e2ded1;
+  --line-strong: #cdc6b6;
+  --paper: #232825;
+  --muted: #555d57;
+  --brand: #855900;
+  --brand-ink: #fffdf5;
+  --teal: #187264;
+  --clay: #a1392b;
+  --amber: #865807;
+  --bs-body-color: var(--paper);
+  --bs-body-color-rgb: 35, 40, 37;
+  --bs-body-bg: var(--ink);
+  --bs-body-bg-rgb: 246, 245, 240;
+  --bs-border-color: var(--line);
+  --bs-border-color-translucent: var(--line-strong);
+  --bs-secondary-color: var(--muted);
+  --bs-secondary-rgb: 85, 93, 87;
+  --bs-secondary-bg: var(--surface-raised);
+  --bs-tertiary-bg: var(--surface);
+  --bs-success-rgb: 24, 114, 100;
+  --bs-warning-rgb: 134, 88, 7;
+  --bs-danger-rgb: 161, 57, 43;
+  --bs-info-rgb: 133, 89, 0;
+  --bs-link-color: var(--brand);
+  --bs-link-color-rgb: 133, 89, 0;
+  --bs-link-hover-color: #664200;
+  --bs-link-hover-color-rgb: 102, 66, 0;
+  --app-nav-hover: #f3efe4;
+  --app-nav-active: #f6ead0;
+  --app-header-shadow: #382b1412;
+}
+
+.app-topbar.navbar {
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+  padding: 0;
+  box-shadow: 0 3px 15px var(--app-header-shadow);
+}
+
+.app-topbar-inner {
+  width: min(100%, 1536px);
+  min-height: 72px;
+  padding-inline: clamp(14px, 3vw, 40px);
+  column-gap: clamp(12px, 1.7vw, 26px);
+}
+
+.app-topbar .app-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--paper);
+  padding-block: 8px;
+}
+
+.app-brand-mark {
+  display: grid;
+  place-items: center;
+  width: 39px;
+  height: 39px;
+  background: var(--app-nav-active);
+  border: 1px solid var(--line-strong);
+  border-radius: 11px;
+}
+
+.app-brand-wordmark {
+  display: grid;
+  gap: 2px;
+  font-family: var(--font-body);
+  font-size: 0.92rem;
+  font-weight: 750;
+  line-height: 1.1;
+  letter-spacing: 0.03em;
+}
+
+.app-brand-wordmark small {
+  color: var(--muted);
+  font-size: 0.66rem;
+  font-weight: 550;
+  letter-spacing: 0;
+}
+
+.app-topbar-mobile,
+.app-account-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-topbar .app-nav-links {
+  gap: 3px;
+}
+
+.app-topbar .app-nav-links .nav-link {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 0.83rem;
+  font-weight: 600;
+}
+
+.app-topbar .app-nav-links .nav-link:hover {
+  background: var(--app-nav-hover);
+  color: var(--paper);
+}
+
+.app-topbar .app-nav-links .nav-link.active {
+  background: var(--app-nav-active);
+  color: var(--brand);
+}
+
+.app-topbar .btn,
+.app-topbar .navbar-toggler {
+  padding: 7px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--paper);
+  font-size: 0.79rem;
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+.app-topbar .btn:hover,
+.app-topbar .navbar-toggler:hover {
+  background: var(--app-nav-hover);
+  border-color: var(--brand);
+  color: var(--paper);
+}
+
+.app-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.app-topbar :is(.btn, .nav-link, .navbar-toggler):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.app-topbar .app-sign-in {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--brand-ink);
+}
+
+.app-topbar .app-sign-in:hover {
+  background: var(--brand);
+  color: var(--brand-ink);
+  filter: brightness(1.12);
+}
+
+.app-account {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+  padding-inline: 5px;
+}
+
+.app-account > i { color: var(--brand); font-size: 1.1rem; }
+
+.app-account-label {
+  display: grid;
+  min-width: 0;
+  max-width: 122px;
+  line-height: 1.15;
+}
+
+.app-account-label strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.76rem;
+}
+
+.app-account-label small {
+  color: var(--muted);
+  font-size: 0.68rem;
+  text-transform: capitalize;
+}
+
+.app-content {
+  padding-top: clamp(22px, 3vw, 44px);
+  padding-bottom: 48px;
+}
+
+.app-content .page-header h1 { margin-bottom: 0.3rem; }
+
+[data-bs-theme="light"] .btn-brand:is(:hover, :focus) {
+  background: #6f4800;
+  border-color: #6f4800;
+}
+
+[data-bs-theme="light"] .btn-link { --bs-btn-hover-color: #664200; }
+[data-bs-theme="light"] .form-check-input { border-color: var(--line-strong); }
+[data-bs-theme="light"] .form-check-input:checked { border-color: var(--brand); background-color: var(--brand); }
+
+[data-bs-theme="light"] .event-cover-generated {
+  background-image: radial-gradient(#55452324 1px, transparent 1.5px);
+}
+
+[data-bs-theme="light"] .event-cover-generated.tone-0 { background-color: #dce7eb; }
+[data-bs-theme="light"] .event-cover-generated.tone-1 { background-color: #f0e4c9; }
+[data-bs-theme="light"] .event-cover-generated.tone-2 { background-color: #dcebe2; }
+
+[data-bs-theme="light"] .m5-page :is(.badge-success, .alert-success) { color: #116451; }
+[data-bs-theme="light"] .m5-page :is(.badge-info, .m5-section-completed) { color: #24568e; }
+[data-bs-theme="light"] .m5-page :is(.badge-warning, .alert-warning, .m5-section-upcoming) { color: #754d05; }
+[data-bs-theme="light"] .m5-page :is(.badge-muted, .muted) { color: var(--muted); }
+[data-bs-theme="light"] .m5-page .alert-error { color: #8a2f24; }
+[data-bs-theme="light"] .venue-module .danger:not(.floor-editor *) { color: #91283c; }
+[data-bs-theme="light"] .venue-module .primary:hover:not(.floor-editor *) { background: #6f4800; }
+
+@media (max-width: 1199px) {
+  .app-topbar-inner { min-height: 62px; }
+  .app-topbar .app-menu { padding-bottom: 12px; }
+  .app-topbar .app-nav-links { padding: 4px 0 8px; }
+  .app-account-actions { border-top: 1px solid var(--line); padding-top: 10px; }
+  .app-account { margin-right: auto; }
+  .app-account-label { max-width: 50vw; }
+}
+
+@media print {
+  .app-content { padding-block: 0; }
+}

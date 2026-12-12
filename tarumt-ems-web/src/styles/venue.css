@@ -112,6 +112,11 @@
   .floor-plan-heading { justify-content: space-between; margin-bottom: 18px; }
   .seat-count { padding: 5px 12px; border-radius: 99px; color: #3e35ad; background: #eeecff; }
   .floor-preview-canvas:not([hidden]) { display: block; margin-inline: auto; max-width: 100%; max-height: min(58dvh, 680px); border: 2px solid #141414; background: white; }
+  .floor-plan-sources { justify-content: center; margin-bottom: 12px; }
+  .floor-plan-sources button[aria-pressed=true] { color: var(--brand); border-color: var(--brand); }
+  .floor-plan-upload { margin-top: 20px; }
+  .floor-plan-upload .floor-tools { align-items: end; }
+  .floor-plan-upload label { max-width: 100%; }
   .floor-editor { --panel: #fff; --line: #e1e5ef; --line-strong: #cbd2e0; --muted: #57617a; --primary: #4338ca; --brand-ink: #fff; color: #182039; position: fixed; inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; overflow: hidden; }
   .floor-editor-shell { height: 100%; display: flex; flex-direction: column; background: #f8f9fd; }
   .floor-editor [hidden] { display: none; }

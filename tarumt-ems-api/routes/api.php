@@ -163,6 +163,7 @@ Route::middleware(['auth:sanctum', 'account.active', 'role:admin'])->group(funct
     Route::get('/venues/{venueId}/bookings', [VenueController::class, 'bookings'])->whereNumber('venueId');
     Route::get('/venues/{venueId}/floor-plan', [VenueFloorPlanController::class, 'show'])->whereNumber('venueId');
     Route::put('/venues/{venueId}/floor-plan', [VenueFloorPlanController::class, 'update'])->whereNumber('venueId');
+    Route::post('/venues/{venueId}/floor-plan/image', [VenueFloorPlanController::class, 'uploadImage'])->whereNumber('venueId');
     Route::post('/venues', [VenueController::class, 'store']);
     Route::put('/venues/{venueId}', [VenueController::class, 'update'])->whereNumber('venueId');
     Route::delete('/venues/{venueId}', [VenueController::class, 'destroy'])->whereNumber('venueId');

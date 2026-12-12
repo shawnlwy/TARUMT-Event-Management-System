@@ -10,7 +10,7 @@ class VenueFloorPlan extends Model
 
     public $incrementing = false;
 
-    protected $fillable = ['venue_id', 'layout', 'preview_png', 'no_of_seats', 'width', 'height'];
+    protected $fillable = ['venue_id', 'layout', 'preview_png', 'width', 'height'];
 
-    protected $casts = ['layout' => 'array', 'no_of_seats' => 'integer', 'width' => 'integer', 'height' => 'integer'];
+    protected $casts = ['layout' => 'array', 'width' => 'integer', 'height' => 'integer'];
 }

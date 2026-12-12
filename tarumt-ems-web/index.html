@@ -2,6 +2,15 @@
 <html lang="en" data-bs-theme="dark">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      (() => {
+        let preference
+        try { preference = localStorage.getItem('tarumt-ems-theme') } catch {}
+        const systemTheme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+        document.documentElement.dataset.bsTheme =
+          preference === 'light' || preference === 'dark' ? preference : systemTheme
+      })()
+    </script>
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/logo-icon-192.png" />
     <link rel="apple-touch-icon" href="/logo-icon-192.png" />
@@ -12,7 +21,7 @@
       href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap"
       rel="stylesheet"
     />
-    <title>TAR UMT Event Management System</title>
+    <title>TARUMT Event Management System</title>
   </head>
   <body>
     <div id="root"></div>
