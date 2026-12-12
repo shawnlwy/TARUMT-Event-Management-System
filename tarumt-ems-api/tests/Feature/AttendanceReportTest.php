@@ -160,4 +160,32 @@ class AttendanceReportTest extends TestCase
             array_slice($faculties, 1),
         );
     }
+
+    public function test_a_correction_recorded_after_the_session_is_not_counted_late(): void
+    {
+        $event = Event::factory()->create(['max_capacity' => 5]);
+        $session = EventSchedule::create([
+            'event_id' => $event->id,
+            'session_title' => 'Keynote',
+            'start_datetime' => now()->addDay()->setTime(9, 0),
+            'end_datetime' => now()->addDay()->setTime(12, 0),
+        ]);
+        $organizer = User::find($event->organizer_id);
+        $phoneDied = User::factory()->role('member')->create();
+        $id = $this->actingAs($phoneDied)->postJson("/api/events/{$event->id}/register", $this->registrationPayload())->json('id');
+
+        // The organiser fixes the record that evening.
+        $this->travelTo($session->end_datetime->copy()->addHours(6));
+        $this->actingAs($organizer)->postJson("/api/events/{$event->id}/check-in", [
+            'method' => 'manual', 'registration_id' => $id, 'schedule_id' => $session->id,
+        ])->assertCreated();
+
+        $this->actingAs($organizer)->getJson("/api/events/{$event->id}/attendance-report")
+            ->assertOk()
+            ->assertJsonPath('attended_count', 1)
+            ->assertJsonPath('late_count', 0)
+            ->assertJsonPath('attendees.0.minutes_late', null);
+        $this->actingAs($organizer)->getJson("/api/events/{$event->id}/attendance")
+            ->assertJsonPath('0.minutes_late', null);
+    }
 }

@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\Event;
 use App\Models\EventRegistration;
 use App\Notifications\RegistrationStatusChanged;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -27,13 +28,25 @@ class Module4ServiceProvider extends ServiceProvider
                 return;
             }
 
-            EventRegistration::with('user')
-                ->where('event_id', $event->id)
-                ->whereIn('status', ['registered', 'waitlisted'])
-                ->get()
-                ->each(fn (EventRegistration $registration) => $registration->user?->notify(
-                    new RegistrationStatusChanged($registration->id, 'event_cancelled'),
-                ));
+            // Only once Module 2's change has committed (straight away if it
+            // isn't in a transaction): nobody is told about a cancellation
+            // that was then rolled back.
+            DB::afterCommit(function () use ($event) {
+                EventRegistration::with('user')
+                    ->where('event_id', $event->id)
+                    ->whereIn('status', ['registered', 'waitlisted'])
+                    ->get()
+                    ->each(function (EventRegistration $registration) {
+                        // One failed email must neither fail Module 2's cancel
+                        // request (the event is already cancelled) nor stop
+                        // the rest of the list from being told.
+                        try {
+                            $registration->user?->notify(new RegistrationStatusChanged($registration->id, 'event_cancelled'));
+                        } catch (\Throwable $e) {
+                            report($e);
+                        }
+                    });
+            });
         });
     }
 }

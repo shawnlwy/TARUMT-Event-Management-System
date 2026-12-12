@@ -17,11 +17,21 @@ class AttendanceLog extends Model
      * Whole minutes after the session started, when that is past the grace
      * period in config('attendance.late_after_minutes'); otherwise null.
      * Worked out from the times already stored, so nothing new is saved.
+     *
+     * A check-in recorded after the session ended is the organiser
+     * correcting the record (someone whose phone died at the door), so its
+     * time says when the record was fixed, not when the person arrived: it
+     * is never counted as late.
      */
     public function minutesLate(): ?int
     {
         $start = $this->schedule?->start_datetime;
         if (! $start || ! $this->checked_in_at) {
+            return null;
+        }
+
+        $end = $this->schedule->end_datetime;
+        if ($end && $this->checked_in_at->gt($end)) {
             return null;
         }
 

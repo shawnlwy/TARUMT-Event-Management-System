@@ -27,7 +27,10 @@ class EventBrowseController extends Controller
 
     public function index(Request $request)
     {
-        $userId = $request->user()?->id;
+        // These routes are public, so no auth middleware resolves the user:
+        // ask the Sanctum guard, which accepts the SPA session and a Bearer
+        // token (Module 1's login) alike.
+        $userId = $request->user('sanctum')?->id;
 
         $events = Event::query()
             ->where('status', 'published')
@@ -65,7 +68,7 @@ class EventBrowseController extends Controller
 
     public function show(Request $request, Event $event)
     {
-        $user = $request->user();
+        $user = $request->user('sanctum'); // public route: session or Bearer token
 
         $myRegistration = $user
             ? EventRegistration::where('event_id', $event->id)->where('user_id', $user->id)->first()

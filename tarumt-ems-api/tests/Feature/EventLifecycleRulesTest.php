@@ -8,6 +8,11 @@ use App\Models\EventSchedule;
 use App\Models\User;
 use App\Notifications\RegistrationStatusChanged;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use App\Services\Registration\RegistrationService;
+use Illuminate\Notifications\Events\NotificationSending;
+use Illuminate\Notifications\Events\NotificationSent;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event as Events;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
@@ -103,8 +108,8 @@ class EventLifecycleRulesTest extends TestCase
         $this->sessionFor($event, 24);
 
         $this->getJson("/api/events/{$event->id}/schedules")->assertNotFound();
-        $this->actingAs($this->student())->getJson("/api/events/{$event->id}/schedules")->assertNotFound();
-        $this->actingAs(User::find($event->organizer_id))->getJson("/api/events/{$event->id}/schedules")->assertOk();
+        $this->actingAs($this->student(), 'sanctum')->getJson("/api/events/{$event->id}/schedules")->assertNotFound();
+        $this->actingAs(User::find($event->organizer_id), 'sanctum')->getJson("/api/events/{$event->id}/schedules")->assertOk();
     }
 
     public function test_only_the_attendee_ever_receives_their_ticket_token(): void
@@ -224,5 +229,98 @@ class EventLifecycleRulesTest extends TestCase
         $this->actingAs($organizer)->getJson('/api/organizer/events')
             ->assertJsonPath('0.registered_count', 1)
             ->assertJsonPath('0.checked_in_count', 1);
+    }
+
+    public function test_one_failed_cancellation_email_does_not_fail_module2_or_the_others(): void
+    {
+        $event = Event::factory()->create(['max_capacity' => 5]);
+        $unlucky = $this->student();
+        $others = [$this->student(), $this->student()];
+        foreach ([$unlucky, ...$others] as $person) {
+            app(RegistrationService::class)->register($event, $person);
+        }
+
+        $told = [];
+        Events::listen(NotificationSending::class, function (NotificationSending $e) use ($unlucky) {
+            if ($e->notifiable->id === $unlucky->id) {
+                throw new \RuntimeException('SMTP is down');
+            }
+        });
+        Events::listen(NotificationSent::class, function (NotificationSent $e) use (&$told) {
+            $told[] = $e->notifiable->id;
+        });
+
+        // Module 2's cancel goes through without an error...
+        $event->update(['status' => 'cancelled', 'cancellation_reason' => 'Hall flooded.']);
+
+        $this->assertSame('cancelled', $event->fresh()->status);
+        // ...and everyone else is still told.
+        $this->assertEqualsCanonicalizing(collect($others)->pluck('id')->all(), array_unique($told));
+    }
+
+    public function test_no_one_is_told_about_a_cancellation_that_was_rolled_back(): void
+    {
+        $event = Event::factory()->create(['max_capacity' => 5]);
+        app(RegistrationService::class)->register($event, $this->student());
+        Notification::fake();
+
+        try {
+            DB::transaction(function () use ($event) {
+                $event->update(['status' => 'cancelled']);
+                throw new \RuntimeException('something later in the request failed');
+            });
+        } catch (\RuntimeException) {
+        }
+
+        $this->assertSame('published', $event->fresh()->status);
+        Notification::assertNothingSent();
+    }
+
+    public function test_public_event_pages_recognise_a_bearer_token_from_module1_login(): void
+    {
+        $event = Event::factory()->create(['max_capacity' => 5]);
+        $member = $this->student();
+        $registration = app(RegistrationService::class)->register($event, $member);
+        $draft = Event::factory()->create(['status' => 'draft']);
+        $organizer = User::find($draft->organizer_id);
+        // Each call is a fresh request: forget whoever the guards resolved last time.
+        $bearer = function (User $u) {
+            $this->app['auth']->forgetGuards();
+
+            return ['Authorization' => 'Bearer '.$u->createToken('test')->plainTextToken];
+        };
+
+        $this->getJson("/api/registration/events/{$event->id}", $bearer($member))
+            ->assertOk()
+            ->assertJsonPath('my_registration.id', $registration->id);
+        $this->getJson('/api/registration/events', $bearer($member))
+            ->assertOk()
+            ->assertJsonPath('0.my_registration_id', $registration->id);
+
+        // The organizer still reaches their own unpublished event and is known as its organizer.
+        $this->getJson("/api/registration/events/{$draft->id}", $bearer($organizer))
+            ->assertOk()
+            ->assertJsonPath('is_organizer', true);
+        $this->getJson("/api/events/{$draft->id}/schedules", $bearer($organizer))->assertOk();
+
+        // Without a token it stays hidden.
+        $this->app['auth']->forgetGuards();
+        $this->getJson("/api/registration/events/{$draft->id}")->assertNotFound();
+    }
+
+    public function test_door_count_for_a_one_session_event_needs_no_session_id(): void
+    {
+        $event = Event::factory()->create(['max_capacity' => 5]);
+        $session = $this->sessionFor($event, 1);
+        $organizer = User::find($event->organizer_id);
+        $ticket = $this->actingAs($this->student())->postJson("/api/events/{$event->id}/register")->json('qr_token');
+        $this->travelTo($session->start_datetime);
+
+        $this->actingAs($organizer)->postJson("/api/events/{$event->id}/check-in", ['method' => 'qr_scan', 'qr_token' => $ticket])
+            ->assertCreated();
+
+        $this->actingAs($organizer)->getJson("/api/events/{$event->id}/check-in-stats")
+            ->assertOk()
+            ->assertJson(['registered' => 1, 'checked_in' => 1]);
     }
 }
