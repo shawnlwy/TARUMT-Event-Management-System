@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: Web Services between modules
+ * Purpose:  Checks the calling module's X-Service-Key (constant-time compare) for module-to-module calls.
+ */
+
 namespace App\Http\Middleware;
 
 use Closure;

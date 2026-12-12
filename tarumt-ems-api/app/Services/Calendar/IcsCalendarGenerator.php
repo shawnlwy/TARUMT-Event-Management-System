@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.4 QR Code Ticket Generation
+ * Purpose:  Builds the .ics calendar file for a ticket's sessions.
+ */
+
 namespace App\Services\Calendar;
 
 use App\Models\EventRegistration;
@@ -40,9 +47,9 @@ class IcsCalendarGenerator
 
         // Where and how to get back to the ticket — what a calendar entry
         // is actually opened for on the day.
-        $venue = $event->venueBookings()->where('status', 'approved')->with('venue:id,name,block_location')->first()?->venue;
-        $location = $venue ? trim("{$venue->name}, {$venue->block_location}", ', ') : null;
-        $ticketUrl = rtrim((string) config('app.frontend_url', 'http://localhost:5173'), '/')."/my/registrations/{$registration->id}";
+        $venue = $event->venueBookings()->whereIn('status', ['approved', 'completed'])->with('venue:venue_id,venue_name')->orderBy('start_datetime')->first()?->venue;
+        $location = $venue?->venue_name;
+        $ticketUrl = config('attendance.frontend_url')."/my/registrations/{$registration->id}";
 
         foreach ($schedules as $schedule) {
             $summary = $schedules->count() > 1

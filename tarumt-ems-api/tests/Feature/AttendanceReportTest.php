@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.8 Attendance Report Generation
+ * Purpose:  Tests: attendance report and late arrivals.
+ */
+
 namespace Tests\Feature;
 
 use App\Models\Event;

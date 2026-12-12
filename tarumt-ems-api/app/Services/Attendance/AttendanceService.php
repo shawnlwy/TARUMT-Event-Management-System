@@ -1,5 +1,13 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.6 QR Code Check-in
+ *           2.7 Attendance Tracking & Event Staff
+ * Purpose:  Context of the Strategy pattern: runs every check-in rule and records/undoes attendance.
+ */
+
 namespace App\Services\Attendance;
 
 use App\Exceptions\CheckInFailedException;

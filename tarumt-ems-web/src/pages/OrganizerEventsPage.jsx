@@ -1,3 +1,10 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.7 Attendance Tracking & Event Staff
+ * Purpose:  Organizer's events with seat, queue and check-in counts.
+ */
+
 import { useEffect, useState } from 'react'
 import { Alert, Badge, Button, Form, ProgressBar } from 'react-bootstrap'
 import { Link, useSearchParams } from 'react-router-dom'

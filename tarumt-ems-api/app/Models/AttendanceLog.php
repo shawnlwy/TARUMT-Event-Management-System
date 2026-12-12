@@ -1,5 +1,15 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.6 QR Code Check-in
+ *           2.7 Attendance Tracking & Event Staff
+ *           2.8 Attendance Report Generation
+ * Purpose:  Entity: one check-in for one session; minutesLate() works out late arrivals.
+ * Note:     Model skeleton came from the team's initial schema setup; Module 4 logic by Wee Jun Ze.
+ */
+
 namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 

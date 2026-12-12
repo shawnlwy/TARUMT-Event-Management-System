@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.7 Attendance Tracking & Event Staff
+ * Purpose:  E-mail about an event staff application (received, approved, declined, removed).
+ */
+
 namespace App\Notifications;
 
 use App\Models\EventStaff;
@@ -26,7 +33,7 @@ class StaffApplicationChanged extends Notification
         $application = EventStaff::with('event:id,title', 'user:id,full_name')->find($this->applicationId);
         $title = $application?->event?->title ?? 'your event';
         $eventId = $application?->event_id;
-        $frontend = rtrim(config('app.frontend_url', 'http://localhost:5173'), '/');
+        $frontend = config('attendance.frontend_url');
 
         $mail = (new MailMessage)->greeting("Hi {$notifiable->full_name},");
 

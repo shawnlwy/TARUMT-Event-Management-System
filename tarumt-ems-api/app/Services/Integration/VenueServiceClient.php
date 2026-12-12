@@ -1,5 +1,13 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: Web Services between modules
+ *           2.5 Participant & Capacity Management
+ * Purpose:  Consumes Module 3's venue service to cap an event's seats at the room's capacity.
+ */
+
 namespace App\Services\Integration;
 
 use App\Models\Event;

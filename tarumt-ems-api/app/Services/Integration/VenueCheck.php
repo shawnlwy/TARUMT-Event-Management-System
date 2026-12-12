@@ -1,5 +1,13 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: Web Services between modules
+ *           2.5 Participant & Capacity Management
+ * Purpose:  Result object of the Module 3 venue check (found / no venue / unavailable).
+ */
+
 namespace App\Services\Integration;
 
 /** The outcome of asking Module 3 about an event's venue. */

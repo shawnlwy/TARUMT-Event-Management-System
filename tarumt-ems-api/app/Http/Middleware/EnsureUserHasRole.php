@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: Shared by all Module 4 functions
+ * Purpose:  Route middleware 'role:' - rejects a request when the user's role is not allowed.
+ */
+
 namespace App\Http\Middleware;
 
 use Closure;

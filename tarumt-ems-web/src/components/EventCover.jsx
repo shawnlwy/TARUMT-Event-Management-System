@@ -1,3 +1,10 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.1 Event Browsing & Registration
+ * Purpose:  Generated cover image for an event (icon by category).
+ */
+
 import { useState } from 'react'
 import { API_BASE } from '../api/client'
 

@@ -1,5 +1,13 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: Shared by all Module 4 functions
+ * Purpose:  Entity: one user registered for one event (status, waiting-list position, hidden QR token).
+ * Note:     Model skeleton came from the team's initial schema setup; Module 4 logic by Wee Jun Ze.
+ */
+
 namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;

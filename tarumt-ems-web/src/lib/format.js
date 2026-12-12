@@ -1,8 +1,15 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: Shared by all Module 4 functions
+ * Purpose:  Date/time formatting in Malaysia time.
+ */
+
 // TAR UMT is a Malaysian campus — every date is shown in Malaysia time,
 // whatever timezone the viewer's laptop happens to be set to.
 const TZ = 'Asia/Kuala_Lumpur'
 
-export const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
 
 export function formatDate(value) {
   if (!value) return null
@@ -39,4 +46,15 @@ export function timeAgo(value) {
   const hours = Math.round(minutes / 60)
   if (hours < 24) return `${hours} h ago`
   return formatDateTime(value)
+}
+
+/** "in 3 days", "in 5 h", "in 20 min" — how long until a session starts. */
+export function timeUntil(value) {
+  const minutes = Math.round((new Date(value).getTime() - Date.now()) / 60000)
+  if (minutes <= 0) return 'now'
+  if (minutes < 60) return `in ${minutes} min`
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return `in ${hours} h`
+  const days = Math.round(hours / 24)
+  return days === 1 ? 'tomorrow' : `in ${days} days`
 }

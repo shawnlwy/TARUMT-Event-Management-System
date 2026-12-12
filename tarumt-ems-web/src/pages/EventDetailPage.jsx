@@ -1,3 +1,11 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.1 Event Browsing & Registration
+ *           2.7 Attendance Tracking & Event Staff
+ * Purpose:  Event details, register button and "help run this event" application.
+ */
+
 import { useEffect, useState } from 'react'
 import { Alert, Badge, Button, Col, Form, ProgressBar, Row, Spinner } from 'react-bootstrap'
 import { Link, useParams } from 'react-router-dom'

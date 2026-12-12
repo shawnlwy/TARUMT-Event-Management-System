@@ -1,3 +1,10 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.7 Attendance Tracking & Event Staff
+ * Purpose:  Badge for an event staff application status.
+ */
+
 import { Badge } from 'react-bootstrap'
 
 /** Where a staff member's application to help run an event stands. */

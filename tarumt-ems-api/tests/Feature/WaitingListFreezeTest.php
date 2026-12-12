@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.3 Waiting List Management
+ * Purpose:  Tests: waiting list freeze 24 hours before the event.
+ */
+
 namespace Tests\Feature;
 
 use App\Models\Event;

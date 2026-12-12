@@ -39,6 +39,7 @@ export default function Layout() {
     ...(roleOf(user) === 'organizer' ? [{ to: '/organizer/venues', title: 'Venue', icon: 'geo-alt' }] : []),
     ...(canAttend(user) ? [{ to: '/my/registrations', title: 'My registrations', icon: 'ticket-perforated' }] : []),
     ...(canManage(user) ? [{ to: '/organizer/events', title: admin ? 'All events' : 'My events', icon: 'clipboard-check' }] : []),
+    ...(canManage(user) ? [{ to: '/organizer/analytics', title: 'Analytics', icon: 'graph-up' }] : []),
     ...(canHelpRun(user) ? [{ to: '/staff/events', title: 'Staff events', icon: 'people' }] : []),
     ...(user ? [{ to: '/feedback', title: 'Feedback', icon: 'chat-square-text' }, { to: '/profile', title: 'My Account', icon: 'person-circle' }] : []),
   ]

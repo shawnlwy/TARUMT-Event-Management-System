@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: Shared by all Module 4 functions
+ * Purpose:  Tests: series owners can run every edition.
+ */
+
 namespace Tests\Feature;
 
 use App\Models\Event;

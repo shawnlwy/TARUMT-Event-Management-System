@@ -1,5 +1,16 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.1 Event Browsing & Registration
+ *           2.2 Registration Management & Cancellation
+ *           2.3 Waiting List Management
+ *           2.4 QR Code Ticket Generation
+ *           2.5 Participant & Capacity Management
+ * Purpose:  Register, preview, cancel, queue position, ticket QR/calendar/reissue, participant list, roster export and seat changes.
+ */
+
 namespace App\Http\Controllers\Api;
 
 use App\Exceptions\RegistrationException;
@@ -109,7 +120,7 @@ class EventRegistrationController extends Controller
 
         // Where it is — for the ticket and the "add to calendar" links.
         $registration->event->venue = $registration->event->venueBookings()
-            ->where('status', 'approved')->with('venue:id,name,block_location')->first()?->venue;
+            ->whereIn('status', ['approved', 'completed'])->with('venue:venue_id,venue_name')->orderBy('start_datetime')->first()?->venue;
 
         // Module 5 hand-off: "Give feedback" once it's over, for attendees.
         // Loaded onto the event already in hand — load('event.…') would reload

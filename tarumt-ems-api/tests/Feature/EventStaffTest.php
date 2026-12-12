@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.7 Attendance Tracking & Event Staff
+ * Purpose:  Tests: event staff applications and permissions.
+ */
+
 namespace Tests\Feature;
 
 use App\Models\Event;

@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: Web Services between modules
+ * Purpose:  Settings: service keys of calling modules and the Module 3 venue service URL.
+ */
+
 /*
 |--------------------------------------------------------------------------
 | Module 4 — web services between modules

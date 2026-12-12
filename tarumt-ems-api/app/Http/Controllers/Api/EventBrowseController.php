@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.1 Event Browsing & Registration
+ * Purpose:  Lists published events (with seat/queue figures and calendar sessions) and shows one event.
+ */
+
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
@@ -43,6 +50,11 @@ class EventBrowseController extends Controller
 
         $events->each(function (Event $event) {
             $this->decorate($event);
+            // Every session's time, for the calendar view — a multi-session
+            // event shows on each day it runs, not only its first.
+            $event->calendar_sessions = $event->schedules
+                ->map(fn ($s) => $s->only(['id', 'session_title', 'start_datetime', 'end_datetime']))
+                ->values();
             unset($event->schedules); // only the derived summary is needed in the list
         });
 
