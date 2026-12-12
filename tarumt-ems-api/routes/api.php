@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\EventScheduleController;
 use App\Http\Controllers\Api\EventStaffController;
 use App\Http\Controllers\Api\WalkInController;
 use App\Http\Controllers\Api\Integration\AttendanceServiceController;
+use App\Http\Controllers\Api\Integration\RegistrationSummaryController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -149,3 +150,9 @@ Route::prefix('integration/v1')
         Route::get('/events/{event}/attendees', [AttendanceServiceController::class, 'attendees']);
         Route::get('/users/{user}/attendance', [AttendanceServiceController::class, 'history']);
     });
+
+// Module 1 (Account Management) asks for the signed-in person's own
+// registration summary, forwarding that person's Sanctum token — so this one
+// authenticates the user, not a service key. See RegistrationSummaryController.
+Route::get('/integration/v1/me/registration-summary', [RegistrationSummaryController::class, 'show'])
+    ->middleware(['auth:sanctum', 'account.active', 'throttle:60,1']);
