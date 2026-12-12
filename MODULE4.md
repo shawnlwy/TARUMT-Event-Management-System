@@ -277,6 +277,39 @@ $res = Http::withHeaders(['X-Service-Key' => config('services.module4.key')])
 $mayGiveFeedback = $res->ok() && $res->json('attended') === true;
 ```
 
+### Registration summary for Module 1 (called with the user's own login)
+
+Module 1's `EventRegistrationSummaryService` (already on its branch) asks
+Module 4 for the signed-in person's figures, to show on their account page.
+This one is authenticated by **that user's Sanctum token**, which Module 1
+forwards — not a service key — so the answer is always about the person
+asking; there is no user id in the URL to swap.
+
+```
+GET /api/integration/v1/me/registration-summary
+Authorization: Bearer <the user's token from Module 1's login>
+X-Request-ID: <uuid>              echoed back as request_id
+X-Request-Timestamp: <ISO 8601>   refused (400) if more than 5 minutes off — no replays
+
+200 {"request_id": "…", "status": "success", "status_code": 200,
+     "response_timestamp": "2026-12-12T11:00:00+08:00",
+     "data": {"total_registered": 2, "total_attended": 1,
+              "upcoming_events": 1, "cancelled_registrations": 1}}
+```
+
+- `total_registered` — seats held (`registered`), not counting events Module 2 cancelled or the waiting list
+- `total_attended` — of those, checked in to at least one session
+- `upcoming_events` — of those, published events with a session still to come
+- `cancelled_registrations` — registrations the person (or the organiser) cancelled
+
+`401` without a valid token, `403` for a suspended account, throttled at
+60/min, `Cache-Control: no-store`. Only the four counts are returned.
+To connect it, set Module 1's `EVENT_REGISTRATION_SUMMARY_URL` (in `.env`)
+to this URL. Code: `app/Http/Controllers/Api/Integration/RegistrationSummaryController.php`;
+tests: `tests/Feature/RegistrationSummaryServiceTest.php`, which check every
+condition Module 1's client checks. It was also run end to end with Module
+1's client file unchanged, calling the endpoint over HTTP.
+
 ### Hand-off to Module 5 (Feedback) in the app
 
 Once an event has ended, an attendee's ticket shows **Give feedback** when
@@ -331,7 +364,7 @@ checked — one module being unavailable never blocks another.
 | Security threat 2 — overbooking under concurrent registrations | `RegistrationService` — DB transaction + `lockForUpdate()` on the event row for register / cancel / capacity changes |
 | Access control | `EnsureUserHasRole`, `RegistrationPolicy`, `AttendancePolicy` |
 | Input validation | `RegisterForEventRequest`, `CheckInRequest` (client can't set status, queue position or user) |
-| Web service — between modules | Expose: `app/Http/Controllers/Api/Integration/AttendanceServiceController.php`, `AuthenticateService` (per-module keys, constant-time compare). Consume: `app/Services/Integration/VenueServiceClient.php` (Module 3). Tests: `tests/Feature/ModuleIntegrationTest.php` |
+| Web service — between modules | Expose: `app/Http/Controllers/Api/Integration/AttendanceServiceController.php`, `AuthenticateService` (per-module keys, constant-time compare); `RegistrationSummaryController` — consumed by Module 1's `EventRegistrationSummaryService` (user's Bearer token, echoed request id, 5-minute timestamp window). Consume: `app/Services/Integration/VenueServiceClient.php` (Module 3). Tests: `tests/Feature/ModuleIntegrationTest.php` |
 | Attendance report | `AttendanceReportController` (figures, per-session and per-faculty breakdown, late arrivals worked out by `AttendanceLog::minutesLate()` from stored times, CSV with a Minutes Late column). Page: `tarumt-ems-web/src/pages/AttendanceReportPage.jsx` (CSS bar charts, "Print or save as PDF" uses the `@media print` layout in `module4.css`) |
 | Web service — app API | `routes/api.php` + controllers, consumed by `tarumt-ems-web/src/api/client.js` |
 
