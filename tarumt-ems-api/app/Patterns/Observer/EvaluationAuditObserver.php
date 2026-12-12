@@ -30,14 +30,20 @@ class EvaluationAuditObserver implements FeedbackObserverInterface
             return ['status' => 'skipped'];
         }
 
+        $evalType = $submission->evaluation_type ?? 'event';
+        $displayName = $submission->is_anonymous
+            ? ($evalType === 'organizer' ? 'Anonymous Staff' : 'Anonymous Participant')
+            : ($user?->full_name ?? "User #{$submission->user_id}");
+
         $entry = [
             'action' => $action,
-            'evaluation_type' => $submission->evaluation_type ?? 'event',
+            'evaluation_type' => $evalType,
+            'is_anonymous' => (bool) ($submission->is_anonymous ?? false),
             'form_id' => $form->id,
             'event_id' => $form->event_id,
             'submission_id' => $submission->id,
-            'user_id' => $submission->user_id,
-            'user_name' => $user?->full_name ?? "User #{$submission->user_id}",
+            'user_id' => $submission->is_anonymous ? null : $submission->user_id,
+            'user_name' => $displayName,
             'overall_rating' => (int) $submission->overall_rating,
             'timestamp' => $payload['triggered_at'] ?? now()->toIso8601String(),
         ];

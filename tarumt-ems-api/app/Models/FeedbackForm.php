@@ -5,7 +5,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class FeedbackForm extends Model
 {
-    protected $fillable = ['event_id', 'title', 'description', 'is_open', 'closes_at'];
+    protected $fillable = ['event_id', 'title', 'description', 'is_open', 'closes_at', 'reflection_notes'];
     protected $casts = ['is_open' => 'boolean', 'closes_at' => 'datetime'];
 
     public function event() { return $this->belongsTo(Event::class); }

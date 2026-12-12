@@ -125,6 +125,7 @@ export default function AdminAnalyticsDashboard({ compactHeader = false }) {
   const {
     totals,
     status_breakdown,
+    category_performance = [],
     event_rating_distribution,
     organizer_rating_distribution,
     event_performance,
@@ -453,7 +454,73 @@ export default function AdminAnalyticsDashboard({ compactHeader = false }) {
         </div>
       </div>
 
-      {/* Row 3: Event Status Donut Chart + 1-5 Star Distribution Comparison */}
+      {/* Row 3: Feature #7 Category Performance Chart */}
+      {category_performance.length > 0 && (
+        <div className="card mb-3">
+          <div className="card-header">
+            <div>
+              <h3>Category Performance Chart</h3>
+              <p className="muted">
+                Average Event Rating &amp; Organizer Rating grouped by university event category
+              </p>
+            </div>
+          </div>
+
+          <div className="m5-chart-legend mb-2">
+            <span>
+              <i className="m5-legend-dot" style={{ background: '#3fa796' }} /> Event Rating (Participants)
+            </span>
+            <span>
+              <i className="m5-legend-dot" style={{ background: '#e3b341' }} /> Organizer Rating (Staff)
+            </span>
+          </div>
+
+          <div className="two-col">
+            {category_performance.map((cat) => (
+              <div key={cat.category} className="m5-perf-row">
+                <div className="row-between">
+                  <strong>{cat.category}</strong>
+                  <small className="muted">
+                    {cat.completed_events}/{cat.total_events} completed
+                  </small>
+                </div>
+                <div className="m5-dual-bars mt-xs">
+                  <div className="m5-mini-bar-row">
+                    <span className="m5-mini-label">Events</span>
+                    <div className="bar-track">
+                      <div
+                        className="bar-fill-teal"
+                        style={{ width: `${(cat.event_avg_rating / 5) * 100}%` }}
+                      />
+                    </div>
+                    <span className="bar-meta">
+                      {cat.event_response_count > 0
+                        ? `${cat.event_avg_rating}★ (${cat.event_response_count})`
+                        : 'No ratings'}
+                    </span>
+                  </div>
+                  <div className="m5-mini-bar-row">
+                    <span className="m5-mini-label">Organizers</span>
+                    <div className="bar-track">
+                      <div
+                        className="bar-fill-gold"
+                        style={{ width: `${(cat.organizer_avg_rating / 5) * 100}%` }}
+                      />
+                    </div>
+                    <span className="bar-meta">
+                      {cat.organizer_response_count > 0
+                        ? `${cat.organizer_avg_rating}★ (${cat.organizer_response_count})`
+                        : 'No evals'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Row 4: Event Status Donut Chart + 1-5 Star Distribution Comparison */}
       <div className="two-col">
         <div className="card">
           <h3>Event Status Distribution</h3>

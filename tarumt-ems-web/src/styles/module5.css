@@ -845,6 +845,127 @@
   font-weight: 600;
 }
 
+/* Feature #4: Shareable QR Code box */
+.m5-qr-share-box {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.m5-qr-preview {
+  background: #ffffff;
+  padding: 0.65rem;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.m5-qr-preview svg {
+  width: 150px;
+  height: 150px;
+  display: block;
+}
+
+.m5-qr-details {
+  flex: 1;
+  min-width: 240px;
+}
+
+/* Feature #5: Anonymous Feedback toggle box */
+.m5-anon-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  padding: 0.8rem 0.95rem;
+  border: 1px solid var(--line-strong, rgba(237, 232, 219, 0.18));
+  border-radius: 8px;
+  background: var(--surface-raised, #1c212b);
+  cursor: pointer;
+}
+
+.m5-anon-box input {
+  width: auto;
+  margin-top: 0.2rem;
+}
+
+/* Feature #6: Live Form Preview box */
+.m5-preview-box {
+  padding: 0.9rem;
+  border: 1px dashed var(--brand, #e3b341);
+  border-radius: 10px;
+  background: rgba(227, 179, 65, 0.04);
+}
+
+/* Feature #1: Sentiment bar & Keyword chips */
+.m5-sentiment-bar {
+  display: flex;
+  height: 16px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(237, 232, 219, 0.1);
+}
+
+.m5-sent-pos { background: var(--teal, #3fa796); }
+.m5-sent-neu { background: #64748b; }
+.m5-sent-neg { background: var(--clay, #d9684e); }
+
+.m5-sentiment-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.m5-page .badge-danger-soft {
+  background: rgba(217, 104, 78, 0.2);
+  color: #f6a38f;
+  border: 1px solid rgba(217, 104, 78, 0.4);
+}
+
+.m5-keyword-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.m5-kw-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  border: 1px solid var(--line-strong, rgba(237, 232, 219, 0.18));
+  background: var(--surface-raised, #1c212b);
+  color: var(--paper, #ede8db);
+}
+
+.m5-kw-positive { border-color: rgba(63, 167, 150, 0.5); color: #67d4c2; }
+.m5-kw-negative { border-color: rgba(217, 104, 78, 0.55); color: #f6a38f; }
+
+/* Feature #8: Print-only Official Header */
+.print-only {
+  display: none;
+}
+
+@media print {
+  .print-only {
+    display: block !important;
+  }
+  .m5-print-banner {
+    border-bottom: 2px solid #0f2544;
+    padding-bottom: 0.65rem;
+    margin-bottom: 1rem;
+  }
+  .m5-print-banner h2 {
+    margin: 0 0 0.25rem;
+    font-size: 1.25rem;
+    color: #0f2544 !important;
+  }
+}
+
 .m5-page .bar-warn { background: linear-gradient(90deg, var(--clay, #d9684e), #f97316); }
 .m5-page .bar-meta { text-align: right; color: var(--muted, #9195a1); font-size: 0.82rem; }
 

@@ -44,6 +44,7 @@ class StoreFeedbackSubmissionRequest extends FormRequest
         return [
             'overall_rating' => ['required', 'integer', 'min:1', 'max:5'],
             'comments' => ['nullable', 'string', 'max:2000'],
+            'is_anonymous' => ['sometimes', 'boolean'],
             'answers' => ['nullable', 'array'],
             'answers.*.question_id' => ['required', 'integer', 'distinct'],
             'answers.*.rating_value' => ['nullable', 'integer', 'min:1', 'max:5'],

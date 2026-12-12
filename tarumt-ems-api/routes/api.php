@@ -123,6 +123,8 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
         Route::get('/forms/{formId}', [FeedbackFormController::class, 'show'])->whereNumber('formId');
         Route::put('/forms/{formId}', [FeedbackFormController::class, 'update'])->whereNumber('formId');
         Route::patch('/forms/{formId}/toggle-status', [FeedbackFormController::class, 'toggleStatus'])->whereNumber('formId');
+        Route::get('/forms/{formId}/qr-code', [FeedbackFormController::class, 'qrCode'])->whereNumber('formId');
+        Route::patch('/forms/{formId}/reflection', [FeedbackFormController::class, 'updateReflection'])->whereNumber('formId');
         Route::delete('/forms/{formId}', [FeedbackFormController::class, 'destroy'])->whereNumber('formId');
 
         // 2. Feedback Question Management
@@ -137,6 +139,7 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
         Route::post('/forms/{formId}/submissions', [FeedbackSubmissionController::class, 'store'])->whereNumber('formId');
         Route::get('/forms/{formId}/submissions', [FeedbackSubmissionController::class, 'index'])->whereNumber('formId');
         Route::get('/my-submissions', [FeedbackSubmissionController::class, 'mySubmissions']);
+        Route::put('/submissions/{submissionId}', [FeedbackSubmissionController::class, 'update'])->whereNumber('submissionId');
         Route::delete('/submissions/{submissionId}', [FeedbackSubmissionController::class, 'destroy'])->whereNumber('submissionId');
 
         // 6, 7, 8. Feedback Analysis, Statistics & Evaluation Report Export

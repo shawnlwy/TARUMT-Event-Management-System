@@ -26,6 +26,13 @@ export const feedbackApi = {
     await ensureCsrf();
     return client.patch(`/api/feedback/forms/${formId}/toggle-status`);
   },
+  getFormQrCode: (formId) => client.get(`/api/feedback/forms/${formId}/qr-code`),
+  updateReflectionNotes: async (formId, reflectionNotes) => {
+    await ensureCsrf();
+    return client.patch(`/api/feedback/forms/${formId}/reflection`, {
+      reflection_notes: reflectionNotes,
+    });
+  },
   deleteForm: async (formId) => {
     await ensureCsrf();
     return client.delete(`/api/feedback/forms/${formId}`);
@@ -53,10 +60,14 @@ export const feedbackApi = {
     return client.delete(`/api/feedback/questions/${questionId}`);
   },
 
-  // 3, 4, 5. Submission, Rating & Response Management
+  // 3, 4, 5. Submission, Rating, Edit Own Feedback & Response Management
   submitFeedback: async (formId, payload) => {
     await ensureCsrf();
     return client.post(`/api/feedback/forms/${formId}/submissions`, payload);
+  },
+  updateSubmission: async (submissionId, payload) => {
+    await ensureCsrf();
+    return client.put(`/api/feedback/submissions/${submissionId}`, payload);
   },
   listResponses: (formId, params = {}) =>
     client.get(`/api/feedback/forms/${formId}/submissions`, { params }),
@@ -72,7 +83,7 @@ export const feedbackApi = {
   downloadCsvReport: (formId) =>
     client.get(`/api/feedback/forms/${formId}/report/csv`, { responseType: 'blob' }),
 
-  // Inter-Module Web Service (Public Event & Organizer Rating Summary)
+  // Inter-Module Web Service (Public Event Rating Summary)
   getEventRatingWebService: (eventId) =>
     client.get(`/api/webservices/events/${eventId}/rating-summary`),
 };

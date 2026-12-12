@@ -2,9 +2,11 @@
  * Author: [Your Full Name]
  * Module: Module 5 - Event Feedback & Evaluation Module
  * Functions: 5. Response Management, 6. Feedback Analysis, 7. Statistics & Visualization, 8. Evaluation Report
- * Visibility:
- *   - Organizer: views Event Feedback (Participant) analytics, observer telemetry, responses, and reports ONLY.
- *   - Admin: views BOTH Event Feedback (Participant) AND Staff Organizer Evaluation analytics, observer telemetry, and reports.
+ * Enhancements:
+ *   - Sentiment Breakdown (Positive / Neutral / Negative) & Top Keywords Cloud
+ *   - Official Printable TAR UMT Evaluation Summary Header & Post-Event Reflection Notes / Action Plan
+ *   - Anonymous response privacy badges (identity masked server-side for Organizers)
+ *   - 4-Observer live telemetry panel
  */
 
 import { useEffect, useState } from 'react';
@@ -26,6 +28,11 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
+  // Feature #8: Organizer / Admin Reflection Notes & Action Plan
+  const [reflectionNotes, setReflectionNotes] = useState('');
+  const [savingNotes, setSavingNotes] = useState(false);
+  const [notesNotice, setNotesNotice] = useState(null);
+
   const loadData = async () => {
     if (!form || !canManage) return;
     setLoading(true);
@@ -39,7 +46,9 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
           ...(searchTerm ? { search: searchTerm } : {}),
         }),
       ]);
-      setAnalytics(analyticsRes.data.data);
+      const anaData = analyticsRes.data.data;
+      setAnalytics(anaData);
+      setReflectionNotes(anaData?.form?.reflection_notes || '');
       setResponses(responsesRes.data.data || []);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load analytics.');
@@ -51,12 +60,31 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
   useEffect(() => {
     setAnalytics(null);
     setResponses([]);
+    setNotesNotice(null);
     loadData();
   }, [form?.id, canManage, ratingFilter, evalTypeFilter, isAdmin]);
 
   const handleSearch = (e) => {
     e.preventDefault();
     loadData();
+  };
+
+  const handleSaveReflection = async (e) => {
+    e.preventDefault();
+    if (!form) return;
+    setSavingNotes(true);
+    setNotesNotice(null);
+    try {
+      const res = await feedbackApi.updateReflectionNotes(form.id, reflectionNotes);
+      setNotesNotice({ type: 'success', text: res.data.message });
+      setAnalytics((prev) =>
+        prev ? { ...prev, form: { ...prev.form, reflection_notes: res.data.data.reflection_notes } } : prev
+      );
+    } catch (err) {
+      setNotesNotice({ type: 'error', text: err.response?.data?.message || 'Failed to save reflection notes.' });
+    } finally {
+      setSavingNotes(false);
+    }
   };
 
   const handleExportCsv = async () => {
@@ -78,7 +106,7 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
   };
 
   const handleDeleteResponse = async (submissionId) => {
-    if (!window.confirm('Delete this feedback response? Observers will automatically recalculate statistics.')) return;
+    if (!window.confirm('Delete this feedback response? All 4 Observers will automatically recalculate statistics.')) return;
     try {
       await feedbackApi.deleteSubmission(submissionId);
       await onRefresh();
@@ -107,8 +135,7 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
         <h3>No Feedback Form Created Yet</h3>
         <p className="muted mt-xs">
           <strong>{event.title}</strong> does not have a feedback form yet. Switch to the{' '}
-          <strong>Manage Form &amp; Questions</strong> tab above to create one, or select an event that says{' '}
-          <strong>Form Open</strong> (such as <em>TAR UMT Full-Stack Web Security Workshop 2026</em>).
+          <strong>Manage Form &amp; Questions</strong> tab above to create one.
         </p>
       </div>
     );
@@ -119,6 +146,7 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
   const organizerQuestions = canViewOrganizerEval
     ? (analytics?.question_breakdown || []).filter((q) => q.target_type === 'organizer')
     : [];
+  const sentiment = analytics?.sentiment_analysis;
 
   const renderQuestionList = (list) => (
     <div className="stack">
@@ -181,6 +209,18 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
     <div className="stack">
       {error && <div className="alert alert-error">{error}</div>}
 
+      {/* Official Print-Only Report Header */}
+      {analytics && (
+        <div className="m5-print-banner print-only">
+          <h2>TAR UMT Event Management System — Official Evaluation Summary</h2>
+          <p>
+            <strong>Event:</strong> {event.title} ({event.category || 'Event'} · {event.status}) |{' '}
+            <strong>Organizer:</strong> {event.organizer_name} | <strong>Generated:</strong>{' '}
+            {new Date(analytics.generated_at).toLocaleString()}
+          </p>
+        </div>
+      )}
+
       <div className="card no-print">
         <div className="card-header">
           <div>
@@ -191,7 +231,8 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
             </h3>
             <p className="muted">
               {event.title} ({event.status}) · Organizer: {event.organizer_name}
-              {!canViewOrganizerEval && ' · Showing Participant Event Feedback only (Staff Organizer Evaluations are Admin-only)'}
+              {!canViewOrganizerEval &&
+                ' · Showing Participant Event Feedback only (Staff Organizer Evaluations are Admin-only)'}
             </p>
           </div>
           <div className="row gap-sm">
@@ -199,7 +240,7 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
               Refresh
             </button>
             <button type="button" className="btn btn-secondary" onClick={() => window.print()}>
-              Print Report
+              Print Official Report
             </button>
             <button type="button" className="btn btn-primary" onClick={handleExportCsv}>
               Export CSV Report
@@ -249,9 +290,81 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
               <div className="kpi-card">
                 <span className="kpi-label">Low-Rating Alerts (≤ 2★)</span>
                 <div className="kpi-value">{analytics.summary.low_rating_count}</div>
-                <small className="muted">Monitored by LowRatingAlertObserver</small>
+                <small className="muted">Monitored by LowRatingAlert &amp; EmailAlert Observers</small>
               </div>
             </div>
+
+            {/* Feature #1: Sentiment & Top Keywords Analysis */}
+            {sentiment && (
+              <div className="card">
+                <div className="card-header">
+                  <div>
+                    <h3>Sentiment &amp; Top Keywords Analysis</h3>
+                    <p className="muted">
+                      Automated sentiment breakdown and recurring themes extracted from comments and text answers
+                    </p>
+                  </div>
+                </div>
+
+                <div className="two-col">
+                  <div>
+                    <div className="m5-sentiment-bar" aria-label="Sentiment distribution bar">
+                      {sentiment.positive.percentage > 0 && (
+                        <div
+                          className="m5-sent-pos"
+                          style={{ width: `${sentiment.positive.percentage}%` }}
+                          title={`Positive: ${sentiment.positive.percentage}%`}
+                        />
+                      )}
+                      {sentiment.neutral.percentage > 0 && (
+                        <div
+                          className="m5-sent-neu"
+                          style={{ width: `${sentiment.neutral.percentage}%` }}
+                          title={`Neutral: ${sentiment.neutral.percentage}%`}
+                        />
+                      )}
+                      {sentiment.negative.percentage > 0 && (
+                        <div
+                          className="m5-sent-neg"
+                          style={{ width: `${sentiment.negative.percentage}%` }}
+                          title={`Negative: ${sentiment.negative.percentage}%`}
+                        />
+                      )}
+                    </div>
+
+                    <div className="m5-sentiment-legend mt-sm">
+                      <span className="badge badge-success">
+                        Positive: {sentiment.positive.count} ({sentiment.positive.percentage}%)
+                      </span>
+                      <span className="badge badge-muted">
+                        Neutral: {sentiment.neutral.count} ({sentiment.neutral.percentage}%)
+                      </span>
+                      <span className="badge badge-danger-soft">
+                        Negative: {sentiment.negative.count} ({sentiment.negative.percentage}%)
+                      </span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h4 className="mb-xs">Top Recurring Keywords</h4>
+                    {(sentiment.top_keywords || []).length === 0 ? (
+                      <p className="muted">No written comments or text answers to analyze yet.</p>
+                    ) : (
+                      <div className="m5-keyword-chips">
+                        {sentiment.top_keywords.map((kw) => (
+                          <span
+                            key={kw.word}
+                            className={`m5-kw-chip m5-kw-${kw.sentiment}`}
+                          >
+                            {kw.word} <strong>×{kw.count}</strong>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Star Distribution Charts */}
             <div className={canViewOrganizerEval ? 'two-col' : ''}>
@@ -315,12 +428,47 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
               </div>
             )}
 
+            {/* Feature #8: Official Evaluation Summary / Organizer Reflection Notes & Action Plan */}
+            <div className="card">
+              <div className="card-header">
+                <div>
+                  <h3>Post-Event Reflection Notes &amp; Action Plan</h3>
+                  <p className="muted">
+                    Document key takeaways and concrete improvements for future TAR UMT events (included in Official
+                    Printed Report &amp; CSV Export).
+                  </p>
+                </div>
+              </div>
+
+              {notesNotice && <div className={`alert alert-${notesNotice.type} mb-xs`}>{notesNotice.text}</div>}
+
+              {/* Print view renders clean paragraph */}
+              <div className="print-only">
+                <p>{reflectionNotes || 'No post-event reflection notes recorded.'}</p>
+              </div>
+
+              <form onSubmit={handleSaveReflection} className="stack-sm no-print">
+                <textarea
+                  rows={3}
+                  maxLength={3000}
+                  placeholder="e.g., Test hall Wi-Fi and AV microphones 30 minutes prior; extend hands-on lab Q&A by 20 minutes next semester..."
+                  value={reflectionNotes}
+                  onChange={(e) => setReflectionNotes(e.target.value)}
+                />
+                <div>
+                  <button type="submit" className="btn btn-primary btn-sm" disabled={savingNotes}>
+                    {savingNotes ? 'Saving Notes...' : 'Save Reflection Notes'}
+                  </button>
+                </div>
+              </form>
+            </div>
+
             {/* Observer Pattern Activity Panel */}
             <div className="card observer-card">
-              <h3>Observer Pattern Live Telemetry</h3>
+              <h3>Observer Pattern Live Telemetry (4 Observers Active)</h3>
               <p className="muted">
-                Real-time state updated by <code>RatingStatisticsObserver</code>, <code>LowRatingAlertObserver</code>,
-                and <code>EvaluationAuditObserver</code>.
+                Real-time state updated by <code>RatingStatisticsObserver</code>, <code>LowRatingAlertObserver</code>,{' '}
+                <code>EvaluationAuditObserver</code>, and <code>EmailAlertObserver</code>.
               </p>
 
               <div className="two-col mt-sm">
@@ -359,6 +507,7 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
                           >
                             {entry.evaluation_type || 'event'}
                           </span>{' '}
+                          {entry.is_anonymous && <span className="badge badge-muted">Anon</span>}{' '}
                           <strong>{entry.user_name}</strong> ({entry.overall_rating} ★)
                         </div>
                       ))}
@@ -423,18 +572,23 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
                       {responses.map((sub) => (
                         <tr key={sub.id}>
                           <td>
-                            <span
-                              className={`badge ${
-                                sub.evaluation_type === 'organizer' ? 'badge-role' : 'badge-success'
-                              }`}
-                            >
-                              {sub.evaluation_type === 'organizer' ? 'Staff → Organizer' : 'Participant → Event'}
-                            </span>
+                            <div className="stack-xs">
+                              <span
+                                className={`badge ${
+                                  sub.evaluation_type === 'organizer' ? 'badge-role' : 'badge-success'
+                                }`}
+                              >
+                                {sub.evaluation_type === 'organizer' ? 'Staff → Organizer' : 'Participant → Event'}
+                              </span>
+                              {sub.is_anonymous && <span className="badge badge-muted">Anonymous</span>}
+                              {sub.updated_at && <span className="badge badge-info">Edited</span>}
+                            </div>
                           </td>
                           <td>
                             <strong>{sub.user?.full_name}</strong>
                             <div className="muted">
-                              {sub.user?.university_id} · {sub.user?.role?.name}
+                              {sub.user?.university_id}
+                              {sub.user?.faculty && sub.user?.faculty !== '—' ? ` · ${sub.user.faculty}` : ''}
                             </div>
                           </td>
                           <td>
@@ -451,7 +605,12 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
                               ))}
                             </div>
                           </td>
-                          <td>{new Date(sub.submitted_at).toLocaleString()}</td>
+                          <td>
+                            {new Date(sub.submitted_at).toLocaleString()}
+                            {sub.updated_at && (
+                              <div className="muted">Edited: {new Date(sub.updated_at).toLocaleString()}</div>
+                            )}
+                          </td>
                           {isAdmin && (
                             <td className="no-print">
                               <button
