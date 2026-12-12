@@ -34,9 +34,19 @@ class TeamDemoSeeder extends Seeder
             throw new RuntimeException('TeamDemoSeeder is for local and testing environments.');
         }
 
-        $password = env('TEAM_DEMO_PASSWORD');
-        if (!is_string($password) || strlen($password) < 12) {
-            throw new RuntimeException('Set TEAM_DEMO_PASSWORD to a shared test password of at least 12 characters.');
+        $password = 'Password123!';
+
+        $accountsOnly = env('TEAM_DEMO_ACCOUNTS_ONLY', false) === true;
+        $this->call(RoleSeeder::class);
+        if ($accountsOnly) {
+            DB::transaction(function () use ($password) {
+                $this->account('admin', 'admin', $password);
+                $this->account('organizer', 'organizer', $password);
+                $this->account('member', 'attendee', $password);
+            });
+            $this->command?->info('Created team demo accounts for Admin, Organizer and Member.');
+
+            return;
         }
 
         $date = env('TEAM_DEMO_START_DATE', '2026-12-14');
@@ -122,7 +132,7 @@ class TeamDemoSeeder extends Seeder
 
     private function account(string $roleName, string $alias, string $password): User
     {
-        $role = Role::firstOrCreate(['name' => $roleName]);
+        $role = Role::where('name', $roleName)->firstOrFail();
         return User::firstOrCreate(['email' => $alias.'@ems-demo.test'], [
             'role_id' => $role->id, 'university_id' => 'TEAM-'.strtoupper($alias),
             'full_name' => 'Team Demo '.ucfirst($alias), 'password' => $password, 'status' => 'active',
