@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import axios from '../api/client'
+import { venueDisplayName } from '../lib/venueDisplayName'
 import VenuePagination from './VenuePagination'
 import { bookingSlotMinutes, bookingTimes, bookingTimeValue, clockLabel } from '../lib/venueBookingTimes'
 
@@ -126,14 +127,14 @@ export default function VenueAvailabilitySearch({ organizer = false }) {
                 <tr key={venue.venue_id}>
                   {!organizer && <td><span className="venue-code">{venue.venue_code}</span></td>}
                   <td className="venue-name">{organizer
-                    ? <Link className="organizer-venue-name" to={venueDetailsPath(venue.venue_id)}>{venue.venue_name}</Link>
-                    : venue.venue_name}</td>
+                    ? <Link className="organizer-venue-name" to={venueDetailsPath(venue.venue_id)}>{venueDisplayName(venue.venue_name)}</Link>
+                    : venueDisplayName(venue.venue_name)}</td>
                   <td>{venue.venue_type}</td>
                   <td>{venue.floor || '—'}</td>
                   <td>{venue.max_capacity ?? '—'}</td>
                   <td><div className="venue-row-actions">
                     <Link className="venue-view-link" to={venueDetailsPath(venue.venue_id)}
-                      title="View" aria-label={'View ' + venue.venue_name}>
+                      title="View" aria-label={'View ' + venueDisplayName(venue.venue_name)}>
                       <i className="bi bi-eye" aria-hidden="true" />
                     </Link>
                   </div></td>

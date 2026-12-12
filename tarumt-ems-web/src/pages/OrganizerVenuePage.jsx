@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import axios from '../api/client'
+import { useAuth } from '../context/AuthContext'
+import { roleOf } from '../lib/roles'
+import { venueDisplayName } from '../lib/venueDisplayName'
 import CampusMapButton from '../components/CampusMapButton'
 import PageHeader from '../components/PageHeader'
 import VenueAvailabilitySearch from '../components/VenueAvailabilitySearch'
@@ -8,7 +11,7 @@ import VenueFloorPlanPreview from '../components/VenueFloorPlanPreview'
 import '../styles/venue.css'
 import '../styles/venue-overview.css'
 
-function RelatedVenueList({ title, venues, showFloor, search }) {
+function RelatedVenueList({ title, venues, showFloor, search, detailsPath }) {
   if (!venues.length) return null
 
   return (
@@ -25,15 +28,15 @@ function RelatedVenueList({ title, venues, showFloor, search }) {
           </tr></thead>
           <tbody>{venues.map((venue) => (
             <tr key={venue.venue_id}>
-              <td className="venue-name"><Link className="organizer-venue-name" to={'/organizer/venues/' + venue.venue_id + search}>
-                {venue.venue_name}
+              <td className="venue-name"><Link className="organizer-venue-name" to={detailsPath + venue.venue_id + search}>
+                {venueDisplayName(venue.venue_name)}
               </Link></td>
               <td>{venue.venue_type}</td>
               {showFloor && <td>{venue.floor || '—'}</td>}
               <td>{venue.is_bookable ? 'Yes' : 'No'}</td>
               <td><div className="venue-row-actions">
-                <Link className="venue-view-link" to={'/organizer/venues/' + venue.venue_id + search}
-                  title="View" aria-label={'View ' + venue.venue_name}>
+                <Link className="venue-view-link" to={detailsPath + venue.venue_id + search}
+                  title="View" aria-label={'View ' + venueDisplayName(venue.venue_name)}>
                   <i className="bi bi-eye" aria-hidden="true" />
                 </Link>
               </div></td>
@@ -47,6 +50,9 @@ function RelatedVenueList({ title, venues, showFloor, search }) {
 
 function OrganizerVenueDetails({ venueId }) {
   const { search } = useLocation()
+  const { user } = useAuth()
+  const member = roleOf(user) === 'member'
+  const detailsPath = member ? '/venues/details/' : '/organizer/venues/'
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
 
@@ -66,8 +72,8 @@ function OrganizerVenueDetails({ venueId }) {
 
   return (
     <main className="venue-module venue-overview">
-      <PageHeader title={venue?.venue_name ?? 'Venue Details'} actions={
-        <Link className="venue-overview-link" to={'/organizer/venues' + search}>Back to Venues</Link>
+      <PageHeader title={venue ? venueDisplayName(venue.venue_name) : 'Venue Details'} actions={
+        <Link className="venue-overview-link" to={member ? '/events' : '/organizer/venues' + search}>{member ? 'Back to Events' : 'Back to Venues'}</Link>
       } />
       {venue ? <>
         <div className="organizer-venue-grid">
@@ -87,8 +93,8 @@ function OrganizerVenueDetails({ venueId }) {
             </dl>
           </section>
         </div>
-        <RelatedVenueList title="Parent Venue" venues={data.parent ? [data.parent] : []} search={search} />
-        <RelatedVenueList title="Child Venues" venues={data.children} showFloor search={search} />
+        <RelatedVenueList title="Parent Venue" venues={data.parent ? [data.parent] : []} search={search} detailsPath={detailsPath} />
+        <RelatedVenueList title="Child Venues" venues={data.children} showFloor search={search} detailsPath={detailsPath} />
       </> : <p className="list-message" role={error ? 'alert' : 'status'}>{error || 'Loading venue…'}</p>}
     </main>
   )

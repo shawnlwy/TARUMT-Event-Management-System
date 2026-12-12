@@ -11,6 +11,7 @@ import { useAuth } from '../context/AuthContext'
 import { markSeen } from '../lib/statusChanges'
 import ConfirmDialog from '../components/ConfirmDialog'
 import StaffStatusBadge from '../components/StaffStatusBadge'
+import { venueDisplayName } from '../lib/venueDisplayName'
 import { canHelpRun, roleOf } from '../lib/roles'
 import { dateParts, formatDate, formatDateTime, formatTime } from '../lib/format'
 
@@ -50,8 +51,8 @@ export default function EventDetailPage() {
   }
   if (!event) return <PageLoading />
 
-  const venueName = event.venue?.venue_name ?? event.venue?.name ?? '—'
-  const canOpenVenue = roleOf(user) === 'organizer' && event.venue?.status === 'active' && event.venue.venue_id
+  const venueName = venueDisplayName(event.venue?.venue_name ?? event.venue?.name)
+  const canOpenVenue = ['member', 'organizer'].includes(roleOf(user)) && event.venue?.status === 'active' && event.venue.venue_id
   const sessions = event.schedules ?? []
   const date = dateParts(event.next_session_at)
   const taken = event.max_capacity - (event.seats_left ?? 0)
@@ -116,7 +117,7 @@ export default function EventDetailPage() {
             <div>
               <dt><i className="bi bi-geo-alt" /> Where</dt>
               <dd>{canOpenVenue
-                ? <Link to={'/organizer/venues/' + event.venue.venue_id}>{venueName}</Link>
+                ? <Link to={(roleOf(user) === 'member' ? '/venues/details/' : '/organizer/venues/') + event.venue.venue_id}>{venueName}</Link>
                 : venueName}</dd>
             </div>
             <div>

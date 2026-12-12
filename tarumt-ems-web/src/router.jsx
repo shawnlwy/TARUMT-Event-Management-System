@@ -38,6 +38,7 @@ export const router = createBrowserRouter([
           {
             element: <RoleRoute roles={ATTENDEE_ROLES} area="Registering for events" />,
             children: [
+              { path: 'venues/details/:venueId', element: <OrganizerVenuePage /> },
               { path: 'my/registrations', element: <MyRegistrationsPage /> },
               { path: 'my/registrations/:registrationId', element: <RegistrationDetailPage /> },
               { path: 'events/:eventId/register', element: <RegisterEventPage /> },

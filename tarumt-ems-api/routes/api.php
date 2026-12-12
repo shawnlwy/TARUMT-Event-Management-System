@@ -168,7 +168,7 @@ Route::get('/integration/v1/me/registration-summary', [RegistrationSummaryContro
 Route::get('/venues/availability', [VenueController::class, 'availability'])
     ->middleware(['auth:sanctum', 'account.active', 'role:admin,organizer']);
 
-Route::middleware(['auth:sanctum', 'account.active', 'role:organizer'])->prefix('organizer/venues')->group(function () {
+Route::middleware(['auth:sanctum', 'account.active', 'role:organizer,member'])->prefix('organizer/venues')->group(function () {
     Route::get('/{venueId}', [VenueController::class, 'organizerDetails'])->whereNumber('venueId');
     Route::get('/{venueId}/floor-plan', [VenueFloorPlanController::class, 'organizerPreview'])->whereNumber('venueId');
 });
