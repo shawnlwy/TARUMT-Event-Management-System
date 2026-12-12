@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import axios from './api/client'
+import { bookingSlotMinutes, bookingTimes, clockLabel } from './lib/venueBookingTimes'
 import VenueBookingDetails, { BookingDate } from './components/VenueBookingDetails'
 
 const timeZone = 'Asia/Kuala_Lumpur'
 const campusOffset = '+08:00'
 const formatDate = new Intl.DateTimeFormat('en-MY', { timeZone, day: 'numeric', month: 'short' })
 const formatDay = new Intl.DateTimeFormat('en-MY', { timeZone, weekday: 'short' })
-const slotLength = 30 * 60_000
-const slots = Array.from({ length: 26 }, (_, index) => {
-  const minutes = 8 * 60 + index * 30
-  return [minutes, minutes + 30]
-})
+const bookingColumns = ['Event', 'Starts At', 'Ends At', 'Status', 'Actions']
+const slotLength = bookingSlotMinutes * 60_000
+const slots = bookingTimes.slice(0, -1).map((start) => [start, start + bookingSlotMinutes])
 
 function dateKey(date) {
   return date.toISOString().slice(0, 10)
@@ -30,12 +30,8 @@ function mondayOf(key) {
   const day = new Date(key + 'T00:00:00Z').getUTCDay()
   return moveDays(key, -((day + 6) % 7))
 }
-function clockLabel(minutes) {
-  const hour = Math.floor(minutes / 60)
-  return `${hour % 12 || 12}:${String(minutes % 60).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`
-}
-
-export default function VenueBookingSchedule({ venueId }) {
+export default function VenueBookingSchedule({ venueId, venueCode }) {
+  const navigate = useNavigate()
   const [selectedDate, setSelectedDate] = useState(today)
   const [viewedBooking, setViewedBooking] = useState(null)
   const week = mondayOf(selectedDate)
@@ -46,7 +42,7 @@ export default function VenueBookingSchedule({ venueId }) {
   const loading = response?.key !== requestKey
   const error = !loading && response.error
   const bookings = loading ? [] : response.bookings
-  const occupied = bookings.filter(({ status }) => status === 'pending' || status === 'approved').map((booking) => ({
+  const occupied = bookings.filter(({ status }) => ['pending', 'approved', 'completed'].includes(status)).map((booking) => ({
     ...booking, start: Date.parse(booking.starts_at), end: Date.parse(booking.ends_at),
   }))
 
@@ -81,7 +77,9 @@ export default function VenueBookingSchedule({ venueId }) {
           <table className="schedule-grid">
             <thead><tr>
               <th scope="col">Time</th>
-              {days.map((day) => <th scope="col" key={day}>{formatDay.format(dayStart(day))}<small>{formatDate.format(dayStart(day))}</small></th>)}
+              {days.map((day) => <th scope="col" key={day}>
+                {formatDay.format(dayStart(day))}<small>{formatDate.format(dayStart(day))}</small>
+              </th>)}
             </tr></thead>
             <tbody>{slots.map(([minutes, endMinutes], index) => <tr key={minutes}>
               <th scope="row">{clockLabel(minutes)}<small>to {clockLabel(endMinutes)}</small></th>
@@ -89,11 +87,12 @@ export default function VenueBookingSchedule({ venueId }) {
                 const start = dayStart(day) + minutes * 60_000
                 const matches = occupied.filter((booking) => booking.start < start + slotLength && booking.end > start)
                 const labels = matches.filter((booking) => index === 0 || booking.start >= start)
-                const description = matches.map((booking) => `${booking.event_title} (${booking.status})`).join(', ')
-                const tone = matches.some((booking) => booking.status === 'approved') ? 'booking-approved' : 'booking-pending'
+                const description = matches.map((booking) => `${booking.event_title ?? 'Manual Booking'} (${booking.status})`).join(', ')
+                const tone = matches.some((booking) => booking.status === 'approved') ? 'booking-approved'
+                  : matches.some((booking) => booking.status === 'completed') ? 'booking-completed' : 'booking-pending'
                 return <td key={day} className={matches.length ? tone : undefined} title={description || undefined}>
                   {description && <span className="sr-only">{description}</span>}
-                  {labels.map((booking) => <span aria-hidden="true" className="slot-title" key={booking.id}>{booking.event_title}</span>)}
+                  {labels.map((booking) => <span aria-hidden="true" className="slot-title" key={booking.id}>{booking.event_title ?? 'Manual Booking'}</span>)}
                 </td>
               })}
             </tr>)}</tbody>
@@ -102,31 +101,41 @@ export default function VenueBookingSchedule({ venueId }) {
       <div className="schedule-legend" aria-label="Booking status legend">
         <span className="status booking-approved">Approved</span>
         <span className="status booking-pending">Pending</span>
+        <span className="status booking-completed">Completed</span>
       </div>
     </section>
     <section className="directory" aria-labelledby="booking-list-title">
       <div className="section-heading booking-list-heading">
         <h2 id="booking-list-title">This Week's Bookings</h2>
-        {!loading && !error && <span aria-live="polite">{bookings.length} {bookings.length === 1 ? 'booking' : 'bookings'}</span>}
+        {!loading && !error && <span aria-live="polite">{bookings.length} {bookings.length === 1 ? 'Booking' : 'Bookings'}</span>}
       </div>
-      {!loading && !error && (bookings.length ? <div className="table-wrap booking-list">
+      {!loading && !error && <div className="table-wrap booking-list">
         <table className="venue-table" aria-labelledby="booking-list-title">
           <thead><tr>
-            {['Event', 'Starts At', 'Ends At', 'Status', 'Actions'].map((heading) => <th key={heading} scope="col">{heading}</th>)}
+            {bookingColumns.map((heading) => <th key={heading} scope="col">{heading}</th>)}
           </tr></thead>
-          <tbody>{bookings.map((booking) => <tr key={booking.id}>
-            <td className="venue-name">{booking.event_title}</td>
+          <tbody>{bookings.length ? bookings.map((booking) => <tr key={booking.id}>
+            <td className="venue-name">{booking.event_title ?? '—'}</td>
             <td><BookingDate value={booking.starts_at} /></td>
             <td><BookingDate value={booking.ends_at} /></td>
             <td><span className={`status booking-${booking.status}`}>{booking.status}</span></td>
             <td><div className="venue-row-actions">
-              <button type="button" title="View" aria-label={`View booking for ${booking.event_title}`} onClick={() => setViewedBooking(booking)}>
+              <button type="button" title="View" aria-label={`View booking for ${booking.event_title ?? 'manual booking'}`} onClick={() => setViewedBooking(booking)}>
                 <i className="bi bi-eye" aria-hidden="true" />
               </button>
             </div></td>
-          </tr>)}</tbody>
+          </tr>) : <tr><td colSpan={bookingColumns.length} className="booking-empty">No bookings this week.</td></tr>}</tbody>
         </table>
-      </div> : <p className="list-message">No bookings this week.</p>)}
+      </div>}
+      <footer className="booking-list-actions">
+        <button className="primary" type="button" onClick={() =>
+          navigate('/venue-bookings?' + new URLSearchParams({ create: '1', venueId: String(venueId), venue: venueCode }))}>
+          Add Booking
+        </button>
+        <button type="button" onClick={() => navigate('/venue-bookings?' + new URLSearchParams({ venue: venueCode }))}>
+          View All Booking History
+        </button>
+      </footer>
     </section>
   </>
 }

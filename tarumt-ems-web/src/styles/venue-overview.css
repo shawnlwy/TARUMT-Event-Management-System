@@ -1,0 +1,193 @@
+.venue-overview-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 13px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--paper);
+  text-decoration: none;
+  font-size: 0.88rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.venue-overview-link:hover {
+  background: var(--surface-raised);
+  color: var(--paper);
+}
+
+.venue-overview {
+  .venue-overview-charts {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .venue-overview-chart {
+    padding: 18px;
+    margin: 0;
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+  }
+
+  .venue-overview-chart:hover {
+    border-color: var(--line-strong);
+    box-shadow: 0 8px 24px #242a4720;
+  }
+  .venue-overview-chart h2 { font-size: 1rem; }
+
+  .venue-overview-ring {
+    display: grid;
+    place-items: center;
+    width: min(136px, 100%);
+    aspect-ratio: 1;
+    margin: 18px auto;
+    border-radius: 50%;
+    background-color: var(--surface-raised);
+    animation: venue-chart-appear 360ms ease-out both;
+    transition: scale 180ms ease;
+  }
+
+  .venue-overview-chart:nth-child(2) .venue-overview-ring { animation-delay: 50ms; }
+  .venue-overview-chart:nth-child(3) .venue-overview-ring { animation-delay: 100ms; }
+  .venue-overview-chart:nth-child(4) .venue-overview-ring { animation-delay: 150ms; }
+  .venue-overview-chart:hover .venue-overview-ring { scale: 1.045; }
+
+  .venue-overview-ring div {
+    display: grid;
+    place-content: center;
+    width: 73%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--surface);
+    text-align: center;
+  }
+
+  .venue-overview-ring strong { font-size: 1.55rem; line-height: 1.1; }
+  .venue-overview-ring span { color: var(--muted); font-size: 0.78rem; }
+
+  .venue-overview-legend {
+    display: grid;
+    gap: 7px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.8rem;
+  }
+
+  .venue-overview-legend li {
+    display: grid;
+    grid-template-columns: 10px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 7px;
+    overflow-wrap: anywhere;
+    border-radius: 5px;
+    padding: 2px 4px;
+    transition: background-color 160ms ease;
+  }
+
+  .venue-overview-legend li:hover { background-color: var(--surface-raised); }
+  .venue-overview-legend li > :last-child { font-variant-numeric: tabular-nums; }
+  .venue-overview-legend small { color: var(--muted); font-size: inherit; }
+  .venue-overview-swatch { width: 9px; height: 9px; border-radius: 3px; }
+
+  .venue-overview-ranking { padding: 20px 22px; }
+  .venue-overview-ranking h2 { margin-bottom: 16px; }
+  .venue-overview-ranking ol { display: grid; gap: 12px; margin: 0; padding-inline-start: 22px; }
+  .venue-overview-ranking li { padding-inline-start: 4px; }
+  .venue-overview-ranking li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .venue-overview-ranking-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 4px 14px;
+    overflow-wrap: anywhere;
+  }
+  .venue-overview-ranking-row .venue-code { margin-inline-end: 6px; }
+  .venue-overview-ranking-row > span { color: var(--muted); font-size: 0.86rem; white-space: nowrap; }
+  .venue-overview-ranking-track { margin-top: 5px; height: 6px; border-radius: 10px; background: var(--surface-raised); }
+  .venue-overview-ranking-track > div { height: 100%; border-radius: inherit; background: #4269b1; }
+
+  .venue-overview-search {
+    display: grid;
+    grid-template-columns: minmax(145px, 200px) minmax(185px, 235px) auto;
+    justify-content: start;
+    align-items: end;
+    gap: 12px;
+    padding: 14px 22px 20px;
+  }
+
+  .venue-overview-availability > [role=alert] { margin: 0 22px 18px; }
+
+  dialog.venue-overview-map {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(680px, calc(100% - 28px));
+    max-height: calc(100dvh - 28px);
+    padding: 18px;
+  }
+
+  .venue-overview-map header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .venue-overview-map header h2 { margin: 0; }
+  .venue-overview-map img {
+    display: block;
+    max-width: 100%;
+    max-height: 66dvh;
+    width: auto;
+    height: auto;
+    margin-inline: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .venue-overview-chart, .venue-overview-legend li { transition: none; }
+    .venue-overview-ring { animation: none; transition: none; }
+    .venue-overview-chart:hover .venue-overview-ring { scale: 1; }
+  }
+  @media (max-width: 960px) {
+    .venue-overview-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  @media (max-width: 620px) {
+    .venue-overview-ranking { padding: 20px 22px; }
+  .venue-overview-ranking h2 { margin-bottom: 16px; }
+  .venue-overview-ranking ol { display: grid; gap: 12px; margin: 0; padding-inline-start: 22px; }
+  .venue-overview-ranking li { padding-inline-start: 4px; }
+  .venue-overview-ranking li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .venue-overview-ranking-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 4px 14px;
+    overflow-wrap: anywhere;
+  }
+  .venue-overview-ranking-row .venue-code { margin-inline-end: 6px; }
+  .venue-overview-ranking-row > span { color: var(--muted); font-size: 0.86rem; white-space: nowrap; }
+  .venue-overview-ranking-track { margin-top: 5px; height: 6px; border-radius: 10px; background: var(--surface-raised); }
+  .venue-overview-ranking-track > div { height: 100%; border-radius: inherit; background: #4269b1; }
+
+  .venue-overview-search { grid-template-columns: minmax(0, 1fr); justify-content: stretch; }
+    .venue-overview-search button { justify-self: start; }
+  }
+
+  @media (max-width: 390px) {
+    .venue-overview-charts { grid-template-columns: minmax(0, 1fr); }
+  }
+}
+
+@keyframes venue-chart-appear {
+  from { opacity: 0; transform: scale(0.88) rotate(-8deg); }
+  to { opacity: 1; transform: scale(1) rotate(0); }
+}

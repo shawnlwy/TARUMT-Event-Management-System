@@ -160,10 +160,14 @@ Route::prefix('integration/v1')
 
 Route::middleware(['auth:sanctum', 'account.active', 'role:admin'])->group(function () {
     Route::get('/venues', [VenueController::class, 'index']);
+    Route::get('/venues/overview', [VenueController::class, 'overview']);
+    Route::get('/venues/availability', [VenueController::class, 'availability']);
     Route::get('/venue-bookings', [VenueController::class, 'bookingIndex']);
+    Route::post('/venue-bookings', [VenueController::class, 'storeBooking']);
     Route::get('/venues/{venueId}/bookings', [VenueController::class, 'bookings'])->whereNumber('venueId');
     Route::get('/venues/{venueId}/floor-plan', [VenueFloorPlanController::class, 'show'])->whereNumber('venueId');
     Route::put('/venues/{venueId}/floor-plan', [VenueFloorPlanController::class, 'update'])->whereNumber('venueId');
+    Route::patch('/venues/{venueId}/floor-plan/type', [VenueFloorPlanController::class, 'updateType'])->whereNumber('venueId');
     Route::post('/venues/{venueId}/floor-plan/image', [VenueFloorPlanController::class, 'uploadImage'])->whereNumber('venueId');
     Route::post('/venues', [VenueController::class, 'store']);
     Route::put('/venues/{venueId}', [VenueController::class, 'update'])->whereNumber('venueId');

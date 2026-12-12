@@ -18,6 +18,7 @@ import FeedbackEvaluationPage from './pages/FeedbackEvaluationPage'
 import AdminHomePage from './pages/AdminHomePage'
 import VenueBookingPage from './pages/VenueBookingPage'
 import VenueManagementPage from './pages/VenueManagementPage'
+import VenueOverviewPage from './pages/VenueOverviewPage'
 
 export const router = createBrowserRouter([
   {
@@ -73,6 +74,7 @@ export const router = createBrowserRouter([
             children: [
               { path: 'admin/home', element: <AdminHomePage /> },
               { path: 'venues', element: <VenueManagementPage /> },
+              { path: 'venues/overview', element: <VenueOverviewPage /> },
               { path: 'venue-bookings', element: <VenueBookingPage /> },
             ],
           },

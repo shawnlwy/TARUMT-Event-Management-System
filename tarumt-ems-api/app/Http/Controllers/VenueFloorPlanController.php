@@ -32,6 +32,21 @@ class VenueFloorPlanController extends Controller
         ]);
     }
 
+    public function updateType(Request $request, int $venueId): JsonResponse
+    {
+        $data = $request->validate([
+            'floor_plan_type' => ['present', 'nullable', Rule::in(['drawn', 'upload'])],
+        ]);
+
+        $venue = Venue::findOrFail($venueId);
+        $venue->update($data);
+
+        return response()->json([
+            'floor_plan_type' => $venue->floor_plan_type,
+            'updated_at' => $venue->updated_at?->toIso8601String(),
+        ]);
+    }
+
     public function uploadImage(Request $request, int $venueId): JsonResponse
     {
         $data = $request->validate([

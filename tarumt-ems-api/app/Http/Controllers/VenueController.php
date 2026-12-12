@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Venue;
 use App\Models\VenueBooking;
+use App\Services\VenueBooking\VenueAvailability;
+use App\Services\VenueBooking\VenueBookingFacade;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -24,9 +26,41 @@ class VenueController extends Controller
         'is_bookable' => ['required', 'boolean'],
     ];
 
+    public function __construct(
+        private readonly VenueBookingFacade $bookingFacade,
+        private readonly VenueAvailability $venueAvailability,
+    ) {
+    }
+
     public function index(): JsonResponse
     {
         return response()->json(Venue::query()->orderByDesc('updated_at')->orderByDesc('venue_id')->get());
+    }
+
+    public function overview(): JsonResponse
+    {
+        $venues = Venue::query()
+            ->select(['venue_id', 'venue_name', 'venue_type', 'parent_venue_id', 'status', 'is_bookable'])
+            ->withCount('bookings')
+            ->orderByDesc('bookings_count')
+            ->orderBy('venue_id')
+            ->get();
+
+        return response()->json($venues);
+    }
+
+    public function availability(Request $request): JsonResponse
+    {
+        $format = 'Y-m-d\TH:i';
+        $data = $request->validate([
+            'starts_at' => ['required', 'date_format:'.$format],
+        ], [], ['starts_at' => 'start time']);
+        $start = CarbonImmutable::createFromFormat('!'.$format, $data['starts_at'], 'Asia/Kuala_Lumpur');
+        if ($start->format('H:i') < '08:00' || $start->format('H:i') >= '21:00' || $start->minute % 30 !== 0) {
+            throw ValidationException::withMessages(['starts_at' => 'Choose a half-hour slot between 8:00 AM and 9:00 PM.']);
+        }
+
+        return response()->json($this->venueAvailability->availableVenues($start, $start->addMinutes(30)));
     }
 
     public function bookings(Request $request, int $venueId): JsonResponse
@@ -59,12 +93,37 @@ class VenueController extends Controller
         return response()->json($bookings);
     }
 
+    public function storeBooking(Request $request): JsonResponse
+    {
+        $dateFormat = 'Y-m-d\TH:i';
+        $data = $request->validate([
+            'venue_id' => ['required', 'integer', 'exists:venues,venue_id'],
+            'event_id' => ['nullable', 'integer', 'exists:events,id'],
+            'starts_at' => ['required', 'date_format:'.$dateFormat],
+            'ends_at' => ['required', 'date_format:'.$dateFormat, 'after:starts_at'],
+            'remarks' => ['nullable', 'string', 'max:16000'],
+        ], [], ['starts_at' => 'start time', 'ends_at' => 'end time']);
+        $start = CarbonImmutable::createFromFormat('!'.$dateFormat, $data['starts_at'], 'Asia/Kuala_Lumpur');
+        $end = CarbonImmutable::createFromFormat('!'.$dateFormat, $data['ends_at'], 'Asia/Kuala_Lumpur');
+        $booking = $this->bookingFacade->create(
+            $data['venue_id'],
+            $start,
+            $end,
+            $request->user()->getAuthIdentifier(),
+            $data['event_id'] ?? null,
+            $data['remarks'] ?? null,
+        );
+        $booking->load(['venue:venue_id,venue_name', 'event:id,title', 'requester:id,full_name', 'approver:id,full_name']);
+        return response()->json($this->bookingData($booking), 201);
+    }
+
     private function bookingData(VenueBooking $booking): array
     {
         return [
             'id' => $booking->id,
             'venue' => $booking->venue,
-            'event_title' => $booking->event->title,
+            'event_id' => $booking->event_id,
+            'event_title' => $booking->event?->title,
             'requester' => $booking->requester,
             'approver' => $booking->approver,
             'requested_at' => $booking->created_at?->toIso8601String(),
@@ -195,9 +254,12 @@ class VenueController extends Controller
                 unset($data['floor']);
             }
             $affectedIds = [];
-            if ($data['status'] === 'inactive') {
-                $affectedIds = $this->deactivate($venue);
+            $status = $data['status'];
+            if ($status !== 'active') {
                 $data['is_bookable'] = false;
+                if ($status !== $venue->status) {
+                    $affectedIds = $this->setUnavailable($venue, $status, 'set this venue to '.ucfirst($status));
+                }
             }
             $venue->fill($data)->touch();
 
@@ -227,7 +289,11 @@ class VenueController extends Controller
         $result = DB::transaction(function () use ($venueId) {
             $venue = Venue::query()->lockForUpdate()->findOrFail($venueId);
 
-            $affectedIds = $this->deactivate($venue, deleting: true);
+            if ($venue->status === 'inactive') {
+                abort(409, 'Cannot delete this venue. It is already inactive.');
+            }
+
+            $affectedIds = $this->setUnavailable($venue, 'inactive', 'delete this venue');
 
             return [
                 'venue_ids' => $affectedIds,
@@ -238,39 +304,22 @@ class VenueController extends Controller
         return response()->json($result);
     }
 
-    private function deactivate(Venue $venue, bool $deleting = false): array
+    private function setUnavailable(Venue $venue, string $status, string $action): array
     {
-        $affected = collect([$venue->getKey()]);
-        $parents = $affected;
+        $affected = $this->venueAvailability->lockSubtree($venue);
+        $booking = VenueBooking::query()
+            ->whereIn('venue_id', $affected)
+            ->where('status', 'approved')
+            ->lockForUpdate()
+            ->first(['venue_id']);
 
-        while ($parents->isNotEmpty()) {
-            $parents = Venue::query()
-                ->whereIn('parent_venue_id', $parents)
-                ->whereNotIn('venue_id', $affected)
-                ->lockForUpdate()
-                ->pluck('venue_id');
-            $affected = $affected->merge($parents);
-        }
-
-        $bookings = VenueBooking::query()->whereIn('venue_id', $affected);
-        if ($deleting) {
-            $bookings->where('status', 'approved');
-        } else {
-            $bookings->whereIn('status', ['pending', 'approved'])
-                ->where('end_datetime', '>', now())
-                ->whereHas('event', fn ($query) => $query->whereNotIn('status', ['cancelled', 'completed']));
-        }
-
-        $booking = $bookings->lockForUpdate()->first(['venue_id']);
         if ($booking) {
             $location = $booking->venue_id == $venue->getKey() ? 'This venue' : 'One of its child venues';
-            $message = $deleting
-                ? "Cannot delete this venue. {$location} has an approved booking."
-                : "Cannot set this venue to Inactive. {$location} has an active event booking.";
-            abort(409, $message);
+            abort(409, "Cannot {$action}. {$location} has an approved booking.");
         }
+
         Venue::query()->whereKey($affected->all())->update([
-            'status' => 'inactive',
+            'status' => $status,
             'is_bookable' => false,
             'updated_at' => now(),
         ]);

@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import axios from '../api/client'
 import FeedbackDialog from '../components/FeedbackDialog'
 import PageHeader from '../components/PageHeader'
+import { FloorPlanImagePicker, FloorPlanTypeSelect } from '../components/FloorPlanControls'
 import VenuePagination from '../components/VenuePagination'
 import '../styles/venue.css'
 import VenueBookingSchedule from '../VenueBookingSchedule'
 import VenueFloorPlan from '../VenueFloorPlan'
+import VenueFloorPlanPreview from '../components/VenueFloorPlanPreview'
 
 const statuses = ['active', 'inactive', 'maintenance']
 const venueTypes = ['Building', 'Hall', 'Classroom', 'Meeting Room', 'Laboratory', 'Court']
@@ -19,6 +22,12 @@ const defaultSort = { field: 'updated_at', direction: 'descending' }
 
 const emptyVenue = {
   venue_name: '', venue_type: '', max_capacity: '', description: '', is_bookable: true, floor_plan_type: '',
+}
+
+function floorPlanLabel(type) {
+  if (type === 'drawn') return 'Draw Floor Plan'
+  if (type === 'upload') return 'Upload Floor Plan'
+  return 'No Floor Plan'
 }
 
 function venueDate(value) {
@@ -37,6 +46,7 @@ function hasChildData(child) {
 function VenueFields({ venue, onChange, isChild = false, creating = false, required = true }) {
   const set = (field, value) => onChange({ ...venue, [field]: value })
   const legacyType = !creating && venue.venue_type && !venueTypes.includes(venue.venue_type)
+  const bookableAllowed = creating || venue.status === 'active'
 
   return (
     <div className="fields">
@@ -53,34 +63,33 @@ function VenueFields({ venue, onChange, isChild = false, creating = false, requi
         Bookable
         <span className="venue-bookable-control">
           <input className="venue-switch" type="checkbox" role="switch"
-            checked={venue.status !== 'inactive' && Boolean(venue.is_bookable)}
-            disabled={venue.status === 'inactive'}
+            checked={bookableAllowed && Boolean(venue.is_bookable)}
+            disabled={!bookableAllowed}
             onChange={(event) => set('is_bookable', event.target.checked)} />
-          <span aria-hidden="true">{venue.status !== 'inactive' && venue.is_bookable ? 'Yes' : 'No'}</span>
+          <span aria-hidden="true">{bookableAllowed && venue.is_bookable ? 'Yes' : 'No'}</span>
         </span>
       </label>
       {isChild &&
         <label>Floor<input required={creating && required} maxLength={255} value={venue.floor} onChange={(event) => set('floor', event.target.value)} /></label>
       }
       {creating && <div className="wide venue-floor-choice">
-        <label>Floor Plan Type
-          <select value={venue.floor_plan_type} onChange={(event) => onChange({ ...venue, floor_plan_type: event.target.value, floorImage: null })}>
-            <option value="">No Floor Plan</option>
-            <option value="drawn">Draw Floor Plan</option>
-            <option value="upload">Upload Floor Plan</option>
+        <FloorPlanTypeSelect value={venue.floor_plan_type}
+          onChange={(type) => onChange({ ...venue, floor_plan_type: type, floorImage: null })} />
+        {venue.floor_plan_type === 'drawn' && <VenueFloorPlan initialDraft={venue.drawing} onDraftSave={(drawing) => set('drawing', drawing)} />}
+        {venue.floor_plan_type === 'upload' && <FloorPlanImagePicker fileName={venue.floorImage?.name}
+          onChoose={(file) => set('floorImage', file)} />}
+      </div>}
+      {!creating && <>
+        <div className="venue-edit-value"><span>Floor Plan Type</span><p>{floorPlanLabel(venue.floor_plan_type)}</p></div>
+        <label>Status
+          <select value={venue.status} onChange={(event) => set('status', event.target.value)}>
+            {statuses.map((value) => <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>)}
           </select>
         </label>
-        {venue.floor_plan_type === 'drawn' && <VenueFloorPlan initialDraft={venue.drawing} onDraftSave={(drawing) => set('drawing', drawing)} />}
-        {venue.floor_plan_type === 'upload' && <label className="venue-file-picker">
-          <input className="visually-hidden" type="file" aria-label="Choose floor plan image" accept="image/png,image/jpeg,image/webp"
-            onChange={(event) => {
-              if (event.target.files[0]) set('floorImage', event.target.files[0])
-            }} />
-          <span className="venue-file-button" aria-hidden="true"><i className="bi bi-upload" /> Choose File</span>
-          <span className="venue-file-name" title={venue.floorImage?.name} aria-live="polite">{venue.floorImage?.name ?? 'No file chosen'}</span>
-        </label>}
-      </div>}
-      <label className="wide"><span>Description <small className="optional">(optional)</small></span><textarea maxLength={16000} value={venue.description} onChange={(event) => set('description', event.target.value)} /></label>
+        <div className="venue-edit-value"><span>Created At</span><p>{venueDate(venue.created_at)}</p></div>
+        <div className="venue-edit-value"><span>Updated At</span><p>{venueDate(venue.updated_at)}</p></div>
+      </>}
+      <label className="wide"><span>Description {creating && <small className="optional">(optional)</small>}</span><textarea maxLength={16000} value={venue.description} onChange={(event) => set('description', event.target.value)} /></label>
     </div>
   )
 }
@@ -119,9 +128,9 @@ export default function VenueManagementPage() {
   const [saving, setSaving] = useState(false)
   const [errors, setErrors] = useState([])
   const [notice, setNotice] = useState('')
-  const [viewId, setViewId] = useState(null)
+  const [params, setParams] = useSearchParams()
+  const viewId = Number(params.get('view')) || null
   const [venueTab, setVenueTab] = useState('details')
-  const [floorPlanVenueId, setFloorPlanVenueId] = useState(null)
   const [deleting, setDeleting] = useState(false)
   const [pendingDelete, setPendingDelete] = useState(null)
   const [editVenue, setEditVenue] = useState(null)
@@ -129,6 +138,7 @@ export default function VenueManagementPage() {
   const [editErrors, setEditErrors] = useState([])
   const nextChildId = useRef(0)
   const deleteDialog = useRef(null)
+  const statusDialog = useRef(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -249,21 +259,28 @@ export default function VenueManagementPage() {
   }
 
   function viewVenue(item) {
-    setViewId(item.venue_id)
+    setParams((current) => {
+      current.set('view', String(item.venue_id))
+      return current
+    }, { replace: true })
     setVenueTab('details')
     setEditVenue(null)
     setEditErrors([])
     window.scrollTo(0, 0)
   }
 
-  function openEditor(item) {
+  function openEditor(item, tab = 'details') {
     viewVenue(item)
+    setVenueTab(tab)
     setEditVenue({ ...item, floor: item.floor ?? '', description: item.description ?? '' })
   }
 
   function backToDirectory() {
     resetForm()
-    setViewId(null)
+    setParams((current) => {
+      current.delete('view')
+      return current
+    }, { replace: true })
     setEditVenue(null)
     setEditErrors([])
   }
@@ -319,8 +336,16 @@ export default function VenueManagementPage() {
     setRequestedPage(1)
   }
 
-  async function saveEdit(event) {
+  function requestSaveEdit(event) {
     event.preventDefault()
+    if (editVenue.status !== 'active' && editVenue.status !== viewedVenue.status) {
+      statusDialog.current.showModal()
+      return
+    }
+    saveEdit()
+  }
+
+  async function saveEdit() {
     setEditing(true)
     setEditErrors([])
     setNotice('')
@@ -366,10 +391,10 @@ export default function VenueManagementPage() {
     <div className="venue-module">
       <main>
         {viewedVenue ? <PageHeader
-          title={editVenue ? `Edit ${viewedVenue.venue_name}` : viewedVenue.venue_name}
+          title={viewedVenue.venue_name}
           actions={<>
             <button type="button" onClick={backToDirectory} disabled={editing}>Back to Venues</button>
-            {!editVenue && <button className="primary" type="button" onClick={() => openEditor(viewedVenue)}>Edit Venue</button>}
+            {!editVenue && <button className="primary" type="button" onClick={() => openEditor(viewedVenue, venueTab === 'floor-plan' ? 'floor-plan' : 'details')}>Edit Venue</button>}
           </>}
         ><p className="venue-code">{viewedVenue.venue_code}</p></PageHeader> : creating ? <PageHeader
           title="Create Venue"
@@ -377,9 +402,14 @@ export default function VenueManagementPage() {
         /> : <PageHeader
           title="Venue Management"
           subtitle="Manage campus venues, floors, and booking availability."
-          actions={<button className="primary" type="button" onClick={() => setCreating(true)} disabled={loading || !!listError}>
-            <i className="bi bi-plus-lg me-1" aria-hidden="true" /> Create Venue
-          </button>}
+          actions={<>
+            <button className="primary" type="button" onClick={() => setCreating(true)} disabled={loading || !!listError}>
+              <i className="bi bi-plus-lg me-1" aria-hidden="true" /> Create Venue
+            </button>
+            <Link className="venue-overview-link" to="/venues/overview">
+              <i className="bi bi-pie-chart me-1" aria-hidden="true" /> Venue Overview
+            </Link>
+          </>}
         />}
 
       {(notice || errors.length > 0 || editErrors.length > 0) && (
@@ -393,46 +423,51 @@ export default function VenueManagementPage() {
           }}
         />
       )}
-      <dialog className="delete-dialog" ref={deleteDialog} aria-labelledby="delete-title" onCancel={(event) => {
+      <dialog className="venue-confirm-dialog" ref={deleteDialog} aria-labelledby="delete-title" onCancel={(event) => {
         if (deleting) event.preventDefault()
       }}>
-        <header className="venue-delete-heading">
-          <h2 id="delete-title">Delete Venue?</h2>
-          <div className="venue-delete-actions">
-            <button type="button" onClick={() => deleteDialog.current.close()} disabled={deleting}>Cancel</button>
-            <button className="danger-solid" type="button" onClick={deleteVenue} disabled={deleting}>{deleting ? 'Deleting…' : 'Delete Venue'}</button>
-          </div>
-        </header>
+        <h2 id="delete-title">Delete Venue?</h2>
         {pendingDelete && <p><strong>{pendingDelete.venue_name}</strong> and all its child venues will become inactive and unbookable.</p>}
+        <footer className="venue-confirm-actions">
+          <button type="button" onClick={() => deleteDialog.current.close()} disabled={deleting}>Cancel</button>
+          <button className="danger-solid" type="button" onClick={deleteVenue} disabled={deleting}>{deleting ? 'Deleting…' : 'Delete Venue'}</button>
+        </footer>
+      </dialog>
+      <dialog className="venue-confirm-dialog" ref={statusDialog} aria-labelledby="venue-status-confirm-title">
+        <h2 id="venue-status-confirm-title">Confirm Status Change</h2>
+        {editVenue && <p>
+          <strong>{editVenue.venue_name}</strong> and all its child venues will become
+          {' '}<strong className="venue-status-text">{editVenue.status}</strong> and unbookable.
+        </p>}
+        <footer className="venue-confirm-actions">
+          <button type="button" onClick={() => statusDialog.current.close()}>Cancel</button>
+          <button className="primary" type="button" onClick={() => {
+            statusDialog.current.close()
+            saveEdit()
+          }}>Save Changes</button>
+        </footer>
       </dialog>
       {viewedVenue && <nav className="venue-tabs" aria-label="Venue sections">
         <button type="button" aria-pressed={venueTab === 'details'} onClick={() => setVenueTab('details')}>Details</button>
         <button type="button" aria-pressed={venueTab === 'bookings'} disabled={editing} onClick={() => setVenueTab('bookings')}>Booking</button>
-        <button type="button" aria-pressed={venueTab === 'floor-plan'} disabled={editing} onClick={() => {
-          setFloorPlanVenueId(viewId)
-          setVenueTab('floor-plan')
-        }}>Floor Plan</button>
+        <button type="button" aria-pressed={venueTab === 'floor-plan'} disabled={editing} onClick={() => setVenueTab('floor-plan')}>Floor Plan</button>
       </nav>}
-      {viewedVenue && venueTab === 'bookings' && <VenueBookingSchedule key={viewId} venueId={viewId} />}
-      {viewedVenue && floorPlanVenueId === viewId && <div hidden={venueTab !== 'floor-plan'}>
-        <VenueFloorPlan key={viewId} venueId={viewId} />
-      </div>}
+      {viewedVenue && venueTab === 'bookings' && <VenueBookingSchedule key={viewId} venueId={viewId} venueCode={viewedVenue.venue_code} />}
+      {viewedVenue && venueTab === 'floor-plan' && (editVenue
+        ? <VenueFloorPlan key={viewId} venueId={viewId} onTypeSaved={(changes) => {
+          setVenues((current) => current.map((item) => item.venue_id === viewId ? { ...item, ...changes } : item))
+          setEditVenue((current) => current?.venue_id === viewId ? { ...current, ...changes } : current)
+        }} />
+        : <VenueFloorPlanPreview key={viewId} venueId={viewId} venueCode={viewedVenue.venue_code} />)}
       {viewedVenue && venueTab === 'details' && <>
-        {editVenue ? <form className="create-panel" onSubmit={saveEdit}>
-          <fieldset disabled={editing}>
-            <legend>Venue Details</legend>
-            <label>Status
-              <select value={editVenue.status} onChange={(event) => setEditVenue({ ...editVenue, status: event.target.value })}>
-                {statuses.map((value) => <option key={value} value={value}>{value}</option>)}
-              </select>
-            </label>
-            {editVenue.status === 'inactive' && <p>Saving as inactive also makes all child venues inactive and unbookable.</p>}
+        {editVenue ? <form className="venue-create" onSubmit={requestSaveEdit}>
+          <fieldset className="create-panel venue-create-section venue-edit-fields" disabled={editing} aria-labelledby="venue-edit-title">
+            <h2 id="venue-edit-title">{viewedParent ? 'Child Venue' : 'Main Venue'}</h2>
             <VenueFields venue={editVenue} onChange={setEditVenue} isChild={editVenue.parent_venue_id != null} />
           </fieldset>
-
-          <div className="actions">
+          <div className="venue-create-actions">
             <button type="button" onClick={() => setEditVenue(null)} disabled={editing}>Cancel</button>
-            <button className="primary" type="submit" disabled={editing}>{editing ? 'Saving…' : 'Save changes'}</button>
+            <button className="primary" type="submit" disabled={editing}>{editing ? 'Saving…' : 'Save Changes'}</button>
           </div>
         </form> : <section className="create-panel venue-create-section" aria-labelledby="venue-details-title">
           <h2 id="venue-details-title">{viewedParent ? 'Child Venue' : 'Main Venue'}</h2>
@@ -442,7 +477,7 @@ export default function VenueManagementPage() {
             <div><dt>Max Capacity</dt><dd>{viewedVenue.max_capacity ?? '—'}</dd></div>
             <div><dt>Bookable</dt><dd>{viewedVenue.is_bookable ? 'Yes' : 'No'}</dd></div>
             {viewedParent && <div><dt>Floor</dt><dd>{viewedVenue.floor || '—'}</dd></div>}
-            <div><dt>Floor Plan Type</dt><dd>{viewedVenue.floor_plan_type === 'drawn' ? 'Draw Floor Plan' : viewedVenue.floor_plan_type === 'upload' ? 'Upload Floor Plan' : 'No Floor Plan'}</dd></div>
+            <div><dt>Floor Plan Type</dt><dd>{floorPlanLabel(viewedVenue.floor_plan_type)}</dd></div>
             <div><dt>Status</dt><dd className="venue-status-text">{viewedVenue.status}</dd></div>
             <div><dt>Created At</dt><dd>{venueDate(viewedVenue.created_at)}</dd></div>
             <div><dt>Updated At</dt><dd>{venueDate(viewedVenue.updated_at)}</dd></div>

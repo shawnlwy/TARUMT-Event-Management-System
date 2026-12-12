@@ -1,0 +1,100 @@
+<?php
+
+namespace App\Services\VenueBooking;
+
+use App\Models\Venue;
+use App\Models\VenueBooking;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+
+final class VenueAvailability
+{
+    // The caller keeps this transaction open until the booking has been written.
+    public function requireBookableVenue(int $venueId, CarbonImmutable $start, CarbonImmutable $end): Venue
+    {
+        $venue = Venue::findOrFail($venueId);
+        $lineage = $this->venueLineage($venue);
+
+        // Lock ancestors before checking bookings so a parent and child cannot be booked concurrently.
+        $locked = Venue::query()->whereKey($lineage)->orderBy('venue_id')->lockForUpdate()->get();
+        $venue = $locked->find($venue->getKey());
+        if (!$venue || !$venue->is_bookable || $venue->status !== 'active') {
+            abort(409, 'This venue is unavailable for booking.');
+        }
+
+        $relatedIds = $lineage->merge($this->lockSubtree($venue))->unique();
+        $overlap = $this->overlappingBookings($start, $end)
+            ->whereIn('venue_id', $relatedIds)
+            ->lockForUpdate()
+            ->first(['venue_id', 'status']);
+
+        if ($overlap) {
+            $location = match (true) {
+                $overlap->venue_id == $venue->getKey() => 'This venue',
+                $lineage->contains($overlap->venue_id) => 'A parent venue',
+                default => 'A child venue',
+            };
+            abort(409, "{$location} already has a booking with status {$overlap->status} during the selected time.");
+        }
+
+        return $venue;
+    }
+
+    public function availableVenues(CarbonImmutable $start, CarbonImmutable $end): Collection
+    {
+        $occupied = $this->overlappingBookings($start, $end)->distinct()->pluck('venue_id')->flip();
+        $venues = Venue::query()->orderBy('venue_id')->get()->keyBy('venue_id');
+        $ancestorsOfOccupied = $venues->only($occupied->keys()->all())
+            ->flatMap(fn (Venue $venue) => $this->venueLineage($venue, $venues))
+            ->flip();
+
+        return $venues->filter(function (Venue $venue) use ($occupied, $ancestorsOfOccupied, $venues) {
+            if ($venue->status !== 'active' || !$venue->is_bookable || $ancestorsOfOccupied->has($venue->getKey())) {
+                return false;
+            }
+
+            return !$this->venueLineage($venue, $venues)->contains(fn ($id) => $occupied->has($id));
+        })->values();
+    }
+
+    private function overlappingBookings(CarbonImmutable $start, CarbonImmutable $end): Builder
+    {
+        return VenueBooking::query()
+            ->whereIn('status', ['approved', 'completed'])
+            ->where('start_datetime', '<', $end->utc())
+            ->where('end_datetime', '>', $start->utc());
+    }
+
+    private function venueLineage(Venue $venue, ?Collection $venues = null): Collection
+    {
+        $ids = collect([$venue->getKey()]);
+        $parentId = $venue->parent_venue_id;
+
+        while ($parentId !== null && !$ids->contains($parentId)) {
+            $ids->push($parentId);
+            $parentId = $venues !== null
+                ? $venues->get($parentId)?->parent_venue_id
+                : Venue::query()->whereKey($parentId)->value('parent_venue_id');
+        }
+
+        return $ids;
+    }
+
+    public function lockSubtree(Venue $venue): Collection
+    {
+        $affected = collect([$venue->getKey()]);
+        $parents = $affected;
+
+        while ($parents->isNotEmpty()) {
+            $parents = Venue::query()
+                ->whereIn('parent_venue_id', $parents)
+                ->whereNotIn('venue_id', $affected)
+                ->lockForUpdate()
+                ->pluck('venue_id');
+            $affected = $affected->merge($parents);
+        }
+
+        return $affected;
+    }
+}
