@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 class FeedbackQuestion extends Model
 {
     public $timestamps = false;
-    protected $fillable = ['form_id', 'question_text', 'question_type', 'options_json', 'is_required', 'display_order'];
+    protected $fillable = ['form_id', 'target_type', 'question_text', 'question_type', 'options_json', 'is_required', 'display_order'];
     protected $casts = ['options_json' => 'array', 'is_required' => 'boolean'];
 
     public function form() { return $this->belongsTo(FeedbackForm::class, 'form_id'); }

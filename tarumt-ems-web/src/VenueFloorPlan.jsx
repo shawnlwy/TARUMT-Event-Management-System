@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import axios from 'axios'
+import axios from './api/client'
 
 const defaultFrame = { width: 1800, height: 1800 }
 const emptyLayout = []

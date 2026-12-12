@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import axios from 'axios'
-import VenueBookingSchedule from './VenueBookingSchedule'
-import VenueFloorPlan from './VenueFloorPlan'
+import axios from '../api/client'
+import PageHeader from '../components/PageHeader'
+import '../styles/venue.css'
+import VenueBookingSchedule from '../VenueBookingSchedule'
+import VenueFloorPlan from '../VenueFloorPlan'
 
 const statuses = ['active', 'inactive', 'maintenance']
 const venueTypes = ['Building', 'Hall', 'Classroom', 'Court']
@@ -42,7 +44,7 @@ function VenueFields({ venue, onChange, isChild = false, creating = false }) {
   )
 }
 
-function App() {
+export default function VenueManagementPage() {
   const [venues, setVenues] = useState([])
   const [listError, setListError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -228,31 +230,25 @@ function App() {
   }
 
   return (
-    <div className="shell">
-      <aside className="sidebar" aria-label="Application">
-        <div className="brand"><span className="brand-mark">T</span><div>TAR UMT<small>Event Management System</small></div></div>
-        <nav aria-label="Management"><a href="#venue-list" aria-current={creating || viewedVenue ? undefined : 'page'} onClick={(event) => {
-          if (!creating && !viewedVenue) return
-          event.preventDefault()
-          if (!saving && !editing) backToDirectory()
-        }}><span className="nav-mark" aria-hidden="true" />Venues</a></nav>
-      </aside>
+    <div className="venue-module">
       <main>
-        <header className="page-header">
-          {viewedVenue ? <>
-            <div><h1>{editVenue ? `Edit ${viewedVenue.venue_name}` : viewedVenue.venue_name}</h1><p className="venue-code">{viewedVenue.venue_code}</p></div>
-            <div className="actions">
-              <button type="button" onClick={backToDirectory} disabled={editing}>Back to venues</button>
-              {!editVenue && <button className="primary" type="button" onClick={() => openEditor(viewedVenue)}>Edit venue</button>}
-            </div>
-          </> : creating ? <>
-            <div><h1>Create venue</h1><p>Venue IDs are assigned automatically on save.</p></div>
-            <button type="button" onClick={resetForm} disabled={saving}>Back to venues</button>
-          </> : <>
-            <div><h1>Venue management</h1><p>Manage campus venues, floors, and booking availability.</p></div>
-            <button className="primary" type="button" onClick={() => setCreating(true)} disabled={loading || !!listError}><span aria-hidden="true">＋</span> Create venue</button>
+        {viewedVenue ? <PageHeader
+          title={editVenue ? `Edit ${viewedVenue.venue_name}` : viewedVenue.venue_name}
+          actions={<>
+            <button type="button" onClick={backToDirectory} disabled={editing}>Back to venues</button>
+            {!editVenue && <button className="primary" type="button" onClick={() => openEditor(viewedVenue)}>Edit venue</button>}
           </>}
-        </header>
+        ><p className="venue-code">{viewedVenue.venue_code}</p></PageHeader> : creating ? <PageHeader
+          title="Create venue"
+          subtitle="Venue IDs are assigned automatically on save."
+          actions={<button type="button" onClick={resetForm} disabled={saving}>Back to venues</button>}
+        /> : <PageHeader
+          title="Venue management"
+          subtitle="Manage campus venues, floors, and booking availability."
+          actions={<button className="primary" type="button" onClick={() => setCreating(true)} disabled={loading || !!listError}>
+            <i className="bi bi-plus-lg me-1" aria-hidden="true" /> Create venue
+          </button>}
+        />}
 
         {!creating && !viewedVenue && <dl className="overview" aria-label="Venue overview">
           {overview.map(([label, count, tone]) => <div key={label} className={tone}>
@@ -401,5 +397,3 @@ function App() {
     </div>
   )
 }
-
-export default App

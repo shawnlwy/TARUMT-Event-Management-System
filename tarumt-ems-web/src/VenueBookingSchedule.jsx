@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import axios from 'axios'
+import axios from './api/client'
 
 const timeZone = 'Asia/Kuala_Lumpur'
 const campusOffset = '+08:00'
