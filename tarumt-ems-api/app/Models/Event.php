@@ -8,10 +8,6 @@ use App\States\Event\PublishedState;
 use App\States\Event\EventState;
 use App\States\Event\PendingApprovalState;
 use App\States\Event\RevisionRequestedState;
-use App\Observers\EventObserver;
-use Illuminate\Database\Eloquent\Attributes\ObservedBy;
-
-#[ObservedBy([EventObserver::class])]
 class Event extends Model
 {
     protected $fillable = [
@@ -29,6 +25,7 @@ class Event extends Model
     public function venueBookings() { return $this->hasMany(VenueBooking::class); }
     public function resourceAllocations() { return $this->hasMany(EventResourceAllocation::class); }
     public function registrations() { return $this->hasMany(EventRegistration::class); }
+    public function staff() { return $this->hasMany(EventStaff::class); }
     public function feedbackForm() { return $this->hasOne(FeedbackForm::class); }
     public function series() { return $this->belongsTo(EventSeries::class, 'series_id'); }
     public function images() { return $this->hasMany(EventImage::class)->orderBy('sort_order')->orderBy('id'); }

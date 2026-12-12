@@ -14,6 +14,8 @@ const STATUS_STYLES = {
   returned: 'badge-green',
   missing_pending: 'badge-amber',
   missing: 'badge-red',
+  withdrawn: 'badge-slate',
+  revoked: 'badge-red',
   available: 'badge-green',
   maintenance: 'badge-amber',
   retired: 'badge-slate',

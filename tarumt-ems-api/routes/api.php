@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\EventCategoryController;
 use App\Http\Controllers\Api\EventController;
 use App\Http\Controllers\Api\EventImageController;
 use App\Http\Controllers\Api\EventSeriesController;
+use App\Http\Controllers\Api\EventStaffController;
 use App\Http\Controllers\Api\ResourceController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -37,6 +38,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/events/{id}/resources', [ResourceController::class, 'syncEventResources']);
     Route::patch('/events/{id}/submit', [EventApprovalController::class, 'submit']);
     Route::patch('/events/{id}/unsubmit', [EventApprovalController::class, 'unsubmit']);
+    Route::get('/events/{id}/staff', [EventStaffController::class, 'index']);
+    Route::patch('/event-staff/{staff}/review', [EventStaffController::class, 'review']);
     Route::patch('/events/{id}/publish', [EventController::class, 'publish']);
     Route::patch('/events/{id}/complete', [EventController::class, 'complete']);
     Route::patch('/events/{id}/cancel', [EventController::class, 'cancel']);

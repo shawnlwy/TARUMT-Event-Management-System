@@ -18,6 +18,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             EventCategorySeeder::class,
             ResourceSeeder::class,
+            EventStaffTestSeeder::class,
         ]);
     }
 }

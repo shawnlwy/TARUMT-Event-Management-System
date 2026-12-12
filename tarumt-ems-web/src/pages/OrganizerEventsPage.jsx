@@ -3,6 +3,7 @@ import api, { formatDateTime, getErrorMessage } from '../api/client'
 import EventDetailModal from '../components/EventDetailModal'
 import EventFormModal from '../components/EventFormModal'
 import EventImagesModal from '../components/EventImagesModal'
+import EventStaffModal from '../components/EventStaffModal'
 import ResourceBookingModal from '../components/ResourceBookingModal'
 import StatusBadge from '../components/StatusBadge'
 
@@ -17,6 +18,7 @@ export default function OrganizerEventsPage({ notify }) {
   const [formModal, setFormModal] = useState(null) // null | { event?: obj }
   const [resourceEvent, setResourceEvent] = useState(null)
   const [imagesEvent, setImagesEvent] = useState(null)
+  const [staffEvent, setStaffEvent] = useState(null)
 
   const fetchMyEvents = useCallback(async () => {
     try {
@@ -184,6 +186,11 @@ export default function OrganizerEventsPage({ notify }) {
                         Resources ({ev.resource_allocations?.length || 0})
                       </button>
                     )}
+                    {['approved', 'published', 'completed'].includes(ev.status) && (
+                      <button className="btn btn-secondary btn-sm" onClick={() => setStaffEvent(ev)}>
+                        Staff ({ev.staff?.length || 0})
+                      </button>
+                    )}
                     {canComplete && (
                       <button
                         className="btn btn-success btn-sm"
@@ -240,6 +247,15 @@ export default function OrganizerEventsPage({ notify }) {
           event={imagesEvent}
           notify={notify}
           onClose={() => setImagesEvent(null)}
+          onUpdated={fetchMyEvents}
+        />
+      )}
+
+      {staffEvent && (
+        <EventStaffModal
+          event={staffEvent}
+          notify={notify}
+          onClose={() => setStaffEvent(null)}
           onUpdated={fetchMyEvents}
         />
       )}

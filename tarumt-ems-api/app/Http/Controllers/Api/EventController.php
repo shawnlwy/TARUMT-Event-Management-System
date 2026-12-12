@@ -58,6 +58,7 @@ class EventController extends Controller
             'bannerImages',
             'galleryImages',
             'resourceAllocations.resource',
+            'staff',
             'approvals.admin:id,full_name',
         ])
             ->where(function ($q) use ($userId) {
@@ -172,6 +173,7 @@ class EventController extends Controller
             'bannerImages',
             'galleryImages',
             'resourceAllocations.resource',
+            'staff',
             'approvals.admin:id,full_name',
             'series:id,name,status,owner_id'
         ]);
@@ -203,6 +205,7 @@ class EventController extends Controller
             'schedules',
             'bannerImages',
             'resourceAllocations.resource',
+            'staff',
             'approvals.admin:id,full_name',
             'series:id,name,status,owner_id'
         ])->findOrFail($id);
