@@ -6,6 +6,13 @@ import Skeleton from '../ui/Skeleton'
 import { adminUserApi } from '../../api/adminUserApi'
 import { getApiError } from '../../utils/apiError'
 
+const faculties = ['FOCS', 'FCCI', 'FAFB', 'FOET', 'FOAS', 'FOBE', 'FSSH']
+const emptyProfile = { full_name: '', university_id: '', email: '', phone: '', faculty: '' }
+
+function profileFields(user) {
+  return Object.fromEntries(Object.keys(emptyProfile).map(key => [key, user[key] ?? '']))
+}
+
 function UserDetailsModal({ userId, onClose, onUpdated }) {
   const dialogRef = useRef(null)
   const navigate = useNavigate()
@@ -15,7 +22,10 @@ function UserDetailsModal({ userId, onClose, onUpdated }) {
   const [role, setRole] = useState('')
   const [status, setStatus] = useState('')
 
-  const [loading, setLoading] = useState(true)
+  const creating = userId === null
+  const [profile, setProfile] = useState(emptyProfile)
+  const [editing, setEditing] = useState(creating)
+  const [loading, setLoading] = useState(!creating)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -29,6 +39,7 @@ function UserDetailsModal({ userId, onClose, onUpdated }) {
   }, [])
 
   useEffect(() => {
+    if (creating) return
     let cancelled = false
 
     async function loadUser() {
@@ -39,6 +50,7 @@ function UserDetailsModal({ userId, onClose, onUpdated }) {
           const data = response.data.user ?? response.data
 
           setUser(data)
+          setProfile(profileFields(data))
           setRole(data.role?.name || '')
           setStatus(data.status)
         }
@@ -63,7 +75,7 @@ function UserDetailsModal({ userId, onClose, onUpdated }) {
     return () => {
       cancelled = true
     }
-  }, [userId, navigate])
+  }, [userId, navigate, creating])
 
   function handleError(error) {
     if (error.response?.status === 401) {
@@ -71,7 +83,7 @@ function UserDetailsModal({ userId, onClose, onUpdated }) {
       return
     }
 
-    setError(getApiError(error))
+    setError(error.response?.status === 409 ? error.response.data.message : getApiError(error))
   }
 
   async function handleRoleUpdate() {
@@ -143,8 +155,55 @@ function UserDetailsModal({ userId, onClose, onUpdated }) {
     }
   }
 
+  async function saveProfile(event) {
+    event.preventDefault()
+    if (busy || (!creating && (!user || user.archived_at || user.role?.name === 'admin'))) return
+    setBusy('profile')
+    setError('')
+    setSuccess('')
+    try {
+      const data = { full_name: profile.full_name, phone: profile.phone || null, faculty: profile.faculty || null }
+      const response = creating
+        ? await adminUserApi.createUser({ ...data, email: profile.email, university_id: profile.university_id })
+        : await adminUserApi.updateUser(user.id, data)
+      setUser(response.data.user)
+      setProfile(profileFields(response.data.user))
+      setEditing(false)
+      setSuccess(response.data.message)
+      onUpdated()
+    } catch (error) {
+      handleError(error)
+    } finally {
+      setBusy('')
+    }
+  }
+
+  async function handleArchive(restore = false) {
+    if (!user || busy || user.role?.name === 'admin') return
+    if (!(await confirm({
+      title: restore ? 'Restore account?' : 'Archive account?',
+      message: restore ? 'The account will remain inactive until you explicitly reactivate it.' : 'Sign-in access will be revoked. Registration, attendance and other historical records will be retained.',
+      confirmLabel: restore ? 'Restore Account' : 'Archive Account',
+      danger: !restore,
+    }))) return
+    setBusy('archive')
+    setError('')
+    setSuccess('')
+    try {
+      const response = await (restore ? adminUserApi.restoreUser(user.id) : adminUserApi.archiveUser(user.id))
+      setUser(response.data.user)
+      setStatus(response.data.user.status)
+      setSuccess(response.data.message)
+      onUpdated()
+    } catch (error) {
+      handleError(error)
+    } finally {
+      setBusy('')
+    }
+  }
+
   function formatDate(value) {
-    return value ? new Date(value).toLocaleString('en-MY') : 'Never'
+    return value ? new Date(value).toLocaleString('en-MY', { timeZone: 'Asia/Kuala_Lumpur' }) : 'Never'
   }
 
   const isAdmin = user?.role?.name === 'admin'
@@ -152,7 +211,7 @@ function UserDetailsModal({ userId, onClose, onUpdated }) {
   return (
     <dialog
       ref={dialogRef}
-      className="user-modal"
+      className="user-modal user-drawer"
       aria-labelledby="user-modal-title"
       onCancel={(event) => {
         event.preventDefault()
@@ -161,7 +220,7 @@ function UserDetailsModal({ userId, onClose, onUpdated }) {
       }}
     >
       <div className="user-modal-header">
-        <h2 id="user-modal-title">User Details</h2>
+        <h2 id="user-modal-title">{creating ? (user ? 'Member Created' : 'Add User') : 'User Details'}</h2>
 
         <button
           type="button"
@@ -189,7 +248,33 @@ function UserDetailsModal({ userId, onClose, onUpdated }) {
           </div>
         )}
 
-        {user && (
+        {editing && (
+          <form className="user-profile-form" onSubmit={saveProfile}>
+            {creating && <p className="account-hint">New accounts are created as Members. An email invitation directs the user to Forgot Password to set their own password.</p>}
+            {[
+              ['full_name', 'Full Name', 'text', 150],
+              ...(creating ? [['university_id', 'University ID', 'text', 11], ['email', 'Email Address', 'email', 150]] : []),
+              ['phone', 'Phone Number', 'tel', 20],
+            ].map(([key, label, type, max]) => (
+              <div className="auth-field" key={key}>
+                <label htmlFor={`admin-profile-${key}`}>{label}</label>
+                <input id={`admin-profile-${key}`} type={type} maxLength={max} required={key !== 'phone'} disabled={Boolean(busy)} value={profile[key]} onChange={event => setProfile(old => ({ ...old, [key]: event.target.value }))} />
+              </div>
+            ))}
+            <div className="auth-field">
+              <label htmlFor="admin-profile-faculty">Faculty</label>
+              <select id="admin-profile-faculty" value={profile.faculty} disabled={Boolean(busy)} onChange={event => setProfile(old => ({ ...old, faculty: event.target.value }))}>
+                <option value="">Not provided</option>
+                {faculties.map(value => <option key={value} value={value}>{value}</option>)}
+              </select>
+            </div>
+            <div className="admin-toolbar-actions">
+              <button type="submit" className="account-button" disabled={Boolean(busy)}>{busy ? 'Saving...' : creating ? 'Create Member' : 'Save Changes'}</button>
+              {!creating && <button type="button" className="account-button secondary" disabled={Boolean(busy)} onClick={() => { setEditing(false); setProfile(profileFields(user)); setError('') }}>Cancel</button>}
+            </div>
+          </form>
+        )}
+        {user && !editing && (
           <>
             <div className="profile-overview">
               <div className="profile-avatar">
@@ -207,8 +292,8 @@ function UserDetailsModal({ userId, onClose, onUpdated }) {
                 <div className="profile-badges">
                   <span className="role-badge">{user.role?.name}</span>
 
-                  <span className={`status-badge ${user.status}`}>
-                    {user.status}
+                  <span className={`status-badge ${user.archived_at ? 'archived' : user.status}`}>
+                    {user.archived_at ? 'archived' : user.status}
                   </span>
                 </div>
               </div>
@@ -236,8 +321,15 @@ function UserDetailsModal({ userId, onClose, onUpdated }) {
                 Administrator accounts are protected and cannot be modified
                 here.
               </div>
+            ) : creating ? null : user.archived_at ? (
+              <section className="user-management-section">
+                <h3>Archived Account</h3>
+                <p className="account-hint">Archived on {formatDate(user.archived_at)}. Historical records remain available.</p>
+                <button type="button" className="account-button" disabled={Boolean(busy)} onClick={() => handleArchive(true)}>Restore Account</button>
+              </section>
             ) : (
               <>
+                <button type="button" className="account-button secondary" disabled={Boolean(busy)} onClick={() => { setEditing(true); setSuccess(''); setError('') }}>Edit User</button>
                 <section className="user-management-section">
                   <h3>Account Role</h3>
 
@@ -298,6 +390,11 @@ function UserDetailsModal({ userId, onClose, onUpdated }) {
                   >
                     {busy === 'status' ? 'Updating...' : 'Update Status'}
                   </button>
+                </section>
+                <section className="user-management-section">
+                  <h3>Archive Account</h3>
+                  <p className="account-hint">Disable sign-in while preserving the user's historical event records.</p>
+                  <button type="button" className="account-button danger" disabled={Boolean(busy)} onClick={() => handleArchive()}>{busy === 'archive' ? 'Updating...' : 'Archive Account'}</button>
                 </section>
               </>
             )}

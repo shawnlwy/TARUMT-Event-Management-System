@@ -1,0 +1,121 @@
+.dashboard-welcome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.dashboard-page .dashboard-brand-title {
+  color: #00658c;
+  font-size: clamp(25px, 3vw, 34px);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-brand-title span {
+  color: #c8102e;
+}
+
+.dashboard-welcome .dashboard-user-name {
+  margin: 4px 0 8px;
+  color: #00658c;
+  font-size: clamp(28px, 4vw, 36px);
+  font-weight: 750;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-welcome > div:first-child {
+  min-width: 0;
+}
+
+.dashboard-welcome .dashboard-greeting {
+  font-weight: 600;
+  color: #c8102e;
+}
+
+.dashboard-welcome p,
+.dashboard-module p {
+  margin: 0;
+  color: var(--ems-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.dashboard-metrics,
+.dashboard-module-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.dashboard-module-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.dashboard-module {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid var(--ems-border);
+}
+
+.dashboard-module-meta {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: #005673;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.dashboard-module-meta .status-badge,
+.dashboard-pending {
+  letter-spacing: 0;
+}
+
+.dashboard-pending {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #e3eaf0;
+  color: #405463;
+  font-weight: 600;
+}
+
+.dashboard-module h3 {
+  margin: 0;
+  font-size: 17px;
+  color: #173749;
+}
+
+.dashboard-links {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: auto;
+}
+
+.dashboard-links a,
+.account-card > a.account-button {
+  text-decoration: none;
+}
+
+@media (max-width: 900px) {
+  .dashboard-module-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .dashboard-metrics {
+    grid-template-columns: 1fr;
+  }
+}

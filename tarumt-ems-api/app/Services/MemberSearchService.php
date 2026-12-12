@@ -7,6 +7,15 @@ use Illuminate\Database\Eloquent\Collection;
 
 class MemberSearchService
 {
+    public function findForWalkIn(string $universityId): Collection
+    {
+        return User::query()
+            ->where('university_id', $universityId)
+            ->where('status', 'active')
+            ->whereHas('role', fn ($query) => $query->whereIn('name', ['member', 'organizer']))
+            ->get(['id', 'university_id', 'full_name', 'faculty']);
+    }
+
     public function search(string $keyword): Collection
     {
         $keyword = str_replace(

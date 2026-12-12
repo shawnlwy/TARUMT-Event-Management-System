@@ -7,6 +7,7 @@ import { useUi } from '../../context/useUi'
 
 import { profileApi } from '../../api/profileApi'
 import { getApiError } from '../../utils/apiError'
+import EventSummary from '../../components/account/EventSummary'
 
 function ProfilePage() {
   const { user, setUser } = useAuth()
@@ -408,34 +409,10 @@ function ProfilePage() {
         />
       )}
 
-      {user.role?.name !== 'admin' && (
-        <section className="account-card">
-          <div className="account-card-heading">
-            <h2>My Event Participation</h2>
-            <p>Your event registration overview.</p>
-          </div>
-
-          <div className="event-summary-grid">
-            {[
-              'Registered Events',
-              'Attended Events',
-              'Upcoming Events',
-              'Cancelled Registrations',
-            ].map((label) => (
-              <div className="event-summary-item" key={label}>
-                <strong>—</strong>
-                <span>{label}</span>
-              </div>
-            ))}
-          </div>
-
-          <p className="account-hint">
-            Event registration service is currently unavailable.
-          </p>
-        </section>
-      )}
+      {user.role?.name !== 'admin' && <EventSummary key={user.id} />}
     </div>
   )
 }
+
 
 export default ProfilePage

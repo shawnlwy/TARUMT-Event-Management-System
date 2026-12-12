@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
+import { pendingModules } from '../lib/emsModules'
 
 const pageTitles = {
   '/login': 'Sign In',
@@ -7,9 +8,12 @@ const pageTitles = {
   '/forgot-password': 'Forgot Password',
   '/verify-otp': 'Verify Email',
   '/reset-password': 'Reset Password',
+  '/dashboard': 'Dashboard',
+  ...Object.fromEntries(pendingModules.map(({ path, title }) => [path, title])),
   '/profile': 'My Profile',
   '/change-password': 'Security',
   '/admin/users': 'User Management',
+  '/admin/audit-logs': 'Audit Log',
   '/403': 'Access Denied',
 }
 

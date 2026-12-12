@@ -11,7 +11,7 @@ function GuestRoute() {
   }
 
   if (isAuthenticated) {
-    return <Navigate to="/profile" replace />
+    return <Navigate to="/dashboard" replace />
   }
 
   return <Outlet />

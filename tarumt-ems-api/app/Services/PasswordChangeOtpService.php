@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Mail\PasswordChangeOtpMail;
 use App\Models\User;
+use App\Support\OtpCode;
 use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -32,6 +33,8 @@ class PasswordChangeOtpService
 
     private const SEND_WINDOW = 3600;
 
+    public function __construct(private AccountAuditService $audit) {}
+
     private function cache()
     {
         return Cache::store('database');
@@ -44,12 +47,7 @@ class PasswordChangeOtpService
 
     private function digest(string $value): string
     {
-        $key = config('app.key');
-        if (! is_string($key) || $key === '') {
-            throw new \RuntimeException('Application key is missing.');
-        }
-
-        return hash_hmac('sha256', $value, $key);
+        return OtpCode::digest($value);
     }
 
     private function fingerprint(User $user): string
@@ -136,7 +134,7 @@ class PasswordChangeOtpService
         }
         $this->reserveSend($user);
         do {
-            $otp = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+            $otp = OtpCode::generate();
             $hash = $this->otpHash($challenge['id'], $otp);
         } while (isset($challenge['otp_hash']) && hash_equals($challenge['otp_hash'], $hash));
 
@@ -250,6 +248,7 @@ class PasswordChangeOtpService
                 ])->save();
                 $fresh->tokens()->delete();
                 Password::deleteToken($fresh);
+                $this->audit->record($fresh->id, $fresh->id, 'password_changed');
 
                 return true;
             });

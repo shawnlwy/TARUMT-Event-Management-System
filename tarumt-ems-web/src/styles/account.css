@@ -13,6 +13,7 @@
   position: sticky;
   top: 0;
   height: 100vh;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   padding: 24px 18px;
@@ -28,6 +29,9 @@
 }
 
 .account-brand {
+  display: block;
+  color: #ffffff;
+  text-decoration: none;
   padding: 8px 8px 32px;
 }
 
@@ -50,7 +54,7 @@
   color: #c3e0ef;
 }
 
-.admin-nav-title {
+.account-section-title {
   margin-top: 28px;
 }
 
@@ -752,6 +756,7 @@
   .account-sidebar {
     position: static;
     height: auto;
+    overflow-y: visible;
     padding: 16px;
     border-right: none;
     border-bottom: 1px solid rgba(255, 255, 255, 0.3);

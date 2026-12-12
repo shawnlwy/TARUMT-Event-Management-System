@@ -2,44 +2,19 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Str;
+use App\Contracts\RegistrationSummaryInterface;
+use App\Services\Integration\Module4RegistrationApiClient;
 use RuntimeException;
 
-class EventRegistrationSummaryService
+class EventRegistrationSummaryService implements RegistrationSummaryInterface
 {
+    public function __construct(private Module4RegistrationApiClient $client) {}
+
     public function getSummary(string $token): array
     {
-        $url = config(
-            'services.event_registration.summary_url'
-        );
-
-        if (empty($url)) {
-            throw new RuntimeException(
-                'Event registration service is not configured.'
-            );
-        }
-
-        $requestId = (string) Str::uuid();
-
-        $response = Http::acceptJson()
-            ->withToken($token)
-            ->withHeaders([
-                'X-Request-ID' => $requestId,
-                'X-Request-Timestamp' => now()->toIso8601String(),
-            ])
-            ->withoutRedirecting()
-            ->connectTimeout(3)
-            ->timeout(5)
-            ->get($url);
-
-        if ($response->status() !== 200) {
-            throw new RuntimeException(
-                'Event registration service is unavailable.'
-            );
-        }
-
-        $result = $response->json();
+        $exchange = $this->client->fetchSummary($token);
+        $requestId = $exchange['request_id'];
+        $result = $exchange['response'];
 
         if (
             ! is_array($result)

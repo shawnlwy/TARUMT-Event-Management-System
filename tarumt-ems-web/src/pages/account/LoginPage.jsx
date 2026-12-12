@@ -47,7 +47,7 @@ function LoginPage() {
         remember_me: form.remember_me,
       })
       notify('Login successful.')
-      navigate('/profile', { replace: true })
+      navigate('/dashboard', { replace: true })
     } catch (error) {
       setError(getApiError(error))
     } finally {

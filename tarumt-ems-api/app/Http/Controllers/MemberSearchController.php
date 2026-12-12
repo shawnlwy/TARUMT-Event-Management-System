@@ -21,9 +21,9 @@ class MemberSearchController extends Controller
     ): JsonResponse {
         $validated = $request->validated();
 
-        $members = $this->service->search(
-            $validated['search']
-        );
+        $members = ($validated['match'] ?? null) === 'university_id'
+            ? $this->service->findForWalkIn($validated['search'])
+            : $this->service->search($validated['search']);
 
         return response()->json([
             'request_id' => $validated['request_id'],

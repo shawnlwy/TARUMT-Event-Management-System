@@ -53,6 +53,9 @@ class AccountFacade
                 return ['status' => 401, 'message' => 'Invalid email or password.'];
             }
 
+            $current->last_login_at = now();
+            $current->save();
+
             return [
                 'status' => 200,
                 'message' => 'Login successful.',

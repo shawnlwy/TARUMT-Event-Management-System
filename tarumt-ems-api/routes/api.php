@@ -1,11 +1,13 @@
 <?php
 
+use App\Http\Controllers\AccountAuditLogController;
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\MemberSearchController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Middleware\EnsureAccountIsActive;
+use App\Http\Controllers\ProfileRegistrationSummaryController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/register', [AuthController::class, 'register'])
@@ -80,17 +82,27 @@ Route::middleware('auth:sanctum')->group(function () {
             'verifyChange',
         ])->middleware('throttle:15,1,password-change-verify');
 
+        Route::get('/profile/registration-summary', [ProfileRegistrationSummaryController::class, 'show'])
+            ->middleware(['role:member,organizer', 'throttle:60,1']);
+
         Route::get('/members/search', [
             MemberSearchController::class,
             'index',
-        ])->middleware('throttle:60,1,member-search');
+        ])->middleware(['role:admin,organizer', 'throttle:60,1,member-search']);
 
-        Route::prefix('admin')->group(function () {
+        Route::prefix('admin')->middleware('role:admin')->group(function () {
+
+            Route::get('/audit-logs', [AccountAuditLogController::class, 'index']);
 
             Route::get('/users', [
                 AdminUserController::class,
                 'index',
             ]);
+
+            Route::post('/users', [AdminUserController::class, 'store'])->middleware('throttle:10,1,admin-create-user');
+            Route::patch('/users/{id}', [AdminUserController::class, 'update'])->whereNumber('id');
+            Route::patch('/users/{id}/archive', [AdminUserController::class, 'archive'])->whereNumber('id');
+            Route::patch('/users/{id}/restore', [AdminUserController::class, 'restore'])->whereNumber('id');
 
             Route::get('/users/{id}', [
                 AdminUserController::class,

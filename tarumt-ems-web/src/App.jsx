@@ -13,9 +13,13 @@ import ForgotPasswordPage from './pages/account/ForgotPasswordPage'
 import VerifyOtpPage from './pages/account/VerifyOtpPage'
 import ResetPasswordPage from './pages/account/ResetPasswordPage'
 
+import DashboardPage from './pages/account/DashboardPage'
+import ModulePlaceholderPage from './pages/account/ModulePlaceholderPage'
+import { pendingModules } from './lib/emsModules'
 import ProfilePage from './pages/account/ProfilePage'
 import ChangePasswordPage from './pages/account/ChangePasswordPage'
 import AdminUsersPage from './pages/account/AdminUsersPage'
+import AccountAuditLogsPage from './pages/account/AccountAuditLogsPage'
 
 import AccessDeniedPage from './pages/account/AccessDeniedPage'
 import NotFoundPage from './pages/account/NotFoundPage'
@@ -30,7 +34,7 @@ function App() {
         <PageTitle />
 
         <Routes>
-          <Route path="/" element={<Navigate to="/profile" replace />} />
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
           {/* Guest Routes */}
 
@@ -50,7 +54,11 @@ function App() {
 
           <Route element={<ProtectedRoute />}>
             <Route element={<AccountLayout />}>
+              <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/profile" element={<ProfilePage />} />
+              {pendingModules.map((module) => (
+                <Route key={module.path} path={module.path} element={<ModulePlaceholderPage module={module} />} />
+              ))}
 
               <Route path="/change-password" element={<ChangePasswordPage />} />
 
@@ -58,11 +66,13 @@ function App() {
 
               <Route element={<RoleRoute allowedRoles={['admin']} />}>
                 <Route path="/admin/users" element={<AdminUsersPage />} />
+                <Route path="/admin/audit-logs" element={<AccountAuditLogsPage />} />
               </Route>
 
               <Route path="/403" element={<AccessDeniedPage />} />
             </Route>
           </Route>
+
 
           {/* Not Found */}
 

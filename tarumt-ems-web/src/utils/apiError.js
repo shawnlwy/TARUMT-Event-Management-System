@@ -83,10 +83,13 @@ export function getApiError(error) {
     return path === '/login'
       ? 'Incorrect email or password.'
       : 'Your session has expired. Please sign in again.'
-  if (status === 403)
-    return path === '/login'
-      ? 'This account is not active. Please contact an administrator.'
-      : 'You do not have permission to perform this action.'
+  if (status === 403) {
+    if (data?.message === 'Browser origin is not allowed.')
+      return 'This browser address is not allowed. Open the correct EMS website or contact an administrator.'
+    if (data?.message === 'Your account is not active.')
+      return 'This account is not active. Please contact an administrator.'
+    return 'You do not have permission to perform this action.'
+  }
   if (status === 404) return 'The requested information could not be found.'
   if (status === 429) {
     const seconds = Number(

@@ -54,9 +54,6 @@ class AuthenticationService
             ];
         }
 
-        $user->last_login_at = now();
-        $user->save();
-
         return [
             'status' => 200,
             'user' => $user->load('role'),

@@ -22,7 +22,7 @@ return new class extends Migration
             $table->dateTime('registration_deadline')->nullable();
             $table->enum('status', [
                 'draft', 'pending_approval', 'revision_requested',
-                'approved', 'published', 'cancelled', 'completed'
+                'approved', 'published', 'cancelled', 'completed',
             ])->default('draft')->index();
             $table->text('cancellation_reason')->nullable();
             $table->dateTime('published_at')->nullable();

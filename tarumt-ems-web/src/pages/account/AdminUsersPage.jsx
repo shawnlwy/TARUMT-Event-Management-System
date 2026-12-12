@@ -17,17 +17,20 @@ function AdminUsersTable() {
   const [search, setSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
+  const [sort, setSort] = useState('oldest')
 
   const [query, setQuery] = useState({
     search: '',
     page: 1,
     role: '',
     status: '',
+    sort: 'oldest',
   })
 
   const [users, setUsers] = useState([])
   const [pagination, setPagination] = useState(null)
   const [selectedUserId, setSelectedUserId] = useState(null)
+  const [addingUser, setAddingUser] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const timerRef = useRef(null)
@@ -48,7 +51,7 @@ function AdminUsersTable() {
         const response = await adminUserApi.getUsers(
           query.search,
           query.page,
-          { role: query.role, status: query.status },
+          { role: query.role, status: query.status, sort: query.sort },
           controller.signal,
         )
 
@@ -110,23 +113,31 @@ function AdminUsersTable() {
     keyword = search,
     role = roleFilter,
     status = statusFilter,
+    order = sort,
   ) {
     prepareRequest()
-    setQuery({ search: keyword.trim(), page, role, status })
+    setQuery({ search: keyword.trim(), page, role, status, sort: order })
   }
 
   function handleSearchChange(value) {
     setSearch(value)
     prepareRequest()
 
-    timerRef.current = window.setTimeout(() => {
-      setQuery({
-        search: value.trim(),
-        page: 1,
-        role: roleFilter,
-        status: statusFilter,
-      })
-    }, 300)
+    const keyword = value.trim()
+    const nextQuery = {
+      search: keyword,
+      page: 1,
+      role: roleFilter,
+      status: statusFilter,
+      sort,
+    }
+
+    if (!keyword) {
+      setQuery(nextQuery)
+      return
+    }
+
+    timerRef.current = window.setTimeout(() => setQuery(nextQuery), 150)
   }
 
   function handleSearch(event) {
@@ -138,7 +149,8 @@ function AdminUsersTable() {
     setSearch('')
     setRoleFilter('')
     setStatusFilter('')
-    applyQuery(1, '', '', '')
+    setSort('oldest')
+    applyQuery(1, '', '', '', 'oldest')
   }
 
   function refreshUsers() {
@@ -167,6 +179,8 @@ function AdminUsersTable() {
             </p>
           </div>
 
+          <div className="admin-toolbar-actions">
+          <button type="button" className="account-button" onClick={() => setAddingUser(true)}>Add User</button>
           <button
             type="button"
             className="account-button secondary"
@@ -175,6 +189,7 @@ function AdminUsersTable() {
           >
             Refresh
           </button>
+          </div>
         </div>
 
         <form className="user-search-form" onSubmit={handleSearch}>
@@ -233,9 +248,28 @@ function AdminUsersTable() {
               <option value="active">Active</option>
               <option value="inactive">Inactive</option>
               <option value="suspended">Suspended</option>
+              <option value="archived">Archived</option>
             </select>
           </div>
-          <p className="user-search-hint">Results update as you type.</p>
+          <div className="user-filter">
+            <label htmlFor="user-sort">Sort by</label>
+            <select
+              id="user-sort"
+              value={sort}
+              onChange={(event) => {
+                const value = event.target.value
+                setSort(value)
+                applyQuery(1, search, roleFilter, statusFilter, value)
+              }}
+            >
+              <option value="oldest">Oldest first</option>
+              <option value="newest">Newest first</option>
+              <option value="name_asc">Name (A–Z)</option>
+              <option value="name_desc">Name (Z–A)</option>
+              <option value="university_id_asc">University ID (ascending)</option>
+              <option value="university_id_desc">University ID (descending)</option>
+            </select>
+          </div>
         </div>
 
         {error && (
@@ -244,16 +278,18 @@ function AdminUsersTable() {
           </div>
         )}
 
-        {loading ? (
+        {loading && !pagination ? (
           <Skeleton label="Loading users..." rows={5} />
         ) : error ? null : users.length === 0 ? (
           <div className="users-empty">
-            <h3>No users found</h3>
+            <h3>{loading ? 'Updating results...' : 'No users found'}</h3>
 
-            <p>Try another keyword or clear the filters.</p>
+            <p>
+              {loading ? 'Searching users.' : 'Try another keyword or clear the filters.'}
+            </p>
           </div>
         ) : (
-          <div className="users-table-wrapper">
+          <div className="users-table-wrapper" aria-busy={loading}>
             <table className="users-table">
               <thead>
                 <tr>
@@ -292,8 +328,8 @@ function AdminUsersTable() {
                     </td>
 
                     <td>
-                      <span className={`status-badge ${user.status}`}>
-                        {user.status}
+                      <span className={`status-badge ${user.archived_at ? 'archived' : user.status}`}>
+                        {user.archived_at ? 'archived' : user.status}
                       </span>
                     </td>
 
@@ -301,6 +337,7 @@ function AdminUsersTable() {
                       <button
                         type="button"
                         className="table-action"
+                        disabled={loading}
                         onClick={() => setSelectedUserId(user.id)}
                       >
                         View Details
@@ -313,7 +350,7 @@ function AdminUsersTable() {
           </div>
         )}
 
-        {pagination && !loading && (
+        {pagination && !error && (
           <div className="users-pagination">
             <span>
               Showing {pagination.from ?? 0}–{pagination.to ?? 0} of{' '}
@@ -324,7 +361,7 @@ function AdminUsersTable() {
               <button
                 type="button"
                 className="account-button secondary"
-                disabled={pagination.current_page <= 1}
+                disabled={loading || pagination.current_page <= 1}
                 onClick={() => applyQuery(pagination.current_page - 1)}
               >
                 Previous
@@ -337,7 +374,7 @@ function AdminUsersTable() {
               <button
                 type="button"
                 className="account-button secondary"
-                disabled={pagination.current_page >= pagination.last_page}
+                disabled={loading || pagination.current_page >= pagination.last_page}
                 onClick={() => applyQuery(pagination.current_page + 1)}
               >
                 Next
@@ -347,6 +384,9 @@ function AdminUsersTable() {
         )}
       </section>
 
+      {addingUser && (
+        <UserDetailsModal key="create" userId={null} onClose={() => setAddingUser(false)} onUpdated={refreshUsers} />
+      )}
       {selectedUserId !== null && (
         <UserDetailsModal
           key={selectedUserId}

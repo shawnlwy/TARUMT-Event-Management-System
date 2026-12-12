@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { dashboardSections, pendingModules } from '../lib/emsModules'
 
 import { useAuth } from '../context/useAuth'
 import { useUi } from '../context/useUi'
@@ -21,6 +22,13 @@ const logo = Object.values(logos)[0]
 
 function AccountLayout() {
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const personalAccount = ['/profile', '/change-password'].includes(pathname)
+  const heading = personalAccount ? 'My Account'
+    : pathname === '/dashboard' ? 'Dashboard'
+    : pendingModules.find((module) => module.path === pathname)?.title
+      || ({ '/admin/users': 'User Management', '/admin/audit-logs': 'Audit Log' })[pathname]
+      || 'TAR UMT EMS'
   const { confirm, notify } = useUi()
 
   const { user, role, setUser, logout } = useAuth()
@@ -87,32 +95,45 @@ function AccountLayout() {
   return (
     <div className="account-layout">
       <aside className="account-sidebar">
-        <div className="account-brand">
-          {logo && <img src={logo} alt="TAR UMT EMS" />}
-        </div>
+        <NavLink className="account-brand" to="/dashboard" aria-label="TAR UMT EMS home" end>
+          {logo ? <img src={logo} alt="TAR UMT EMS" /> : 'TAR UMT EMS'}
+        </NavLink>
 
-        <p className="account-nav-title">MY ACCOUNT</p>
-
-        <nav className="account-navigation">
-          <NavLink to="/profile">My Profile</NavLink>
-
-          <NavLink to="/change-password">Security</NavLink>
-        </nav>
-
-        {role === 'admin' && (
+        {personalAccount ? (
           <>
-            <p className="account-nav-title admin-nav-title">ADMINISTRATION</p>
-
-            <nav className="account-navigation">
-              <NavLink to="/admin/users">User Management</NavLink>
+            <p className="account-nav-title">MY ACCOUNT</p>
+            <nav className="account-navigation" aria-label="My Account">
+              <NavLink to="/profile">My Profile</NavLink>
+              <NavLink to="/change-password">Security</NavLink>
             </nav>
+            <p className="account-nav-title account-section-title">OVERVIEW</p>
+            <nav className="account-navigation" aria-label="Home">
+              <NavLink to="/dashboard">Back to Dashboard</NavLink>
+            </nav>
+          </>
+        ) : (
+          <>
+            <p className="account-nav-title">OVERVIEW</p>
+            <nav className="account-navigation" aria-label="Overview">
+              <NavLink to="/dashboard">Dashboard</NavLink>
+            </nav>
+            {dashboardSections(role).map(({ title, cards }) => (
+              <div key={title}>
+                <p className="account-nav-title account-section-title">{title.toUpperCase()}</p>
+                <nav className="account-navigation" aria-label={title}>
+                  {cards.flatMap(({ title: cardTitle, links }) => links.map(({ to, label }) => (
+                    <NavLink key={to} to={to}>{to.startsWith('/admin/') ? cardTitle : label}</NavLink>
+                  )))}
+                </nav>
+              </div>
+            ))}
           </>
         )}
       </aside>
 
       <div className="account-main">
         <header className="account-header">
-          <span>Account Management</span>
+          <span>{heading}</span>
 
           <div className="account-menu" ref={menuRef}>
             <button

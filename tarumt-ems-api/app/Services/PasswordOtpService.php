@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Mail\PasswordResetOtpMail;
 use App\Models\User;
+use App\Support\OtpCode;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -31,6 +32,8 @@ class PasswordOtpService
 
     private const SEND_WINDOW = 3600;
 
+    public function __construct(private AccountAuditService $audit) {}
+
     private function normalizeEmail(string $email): string
     {
         return strtolower(trim($email));
@@ -38,15 +41,7 @@ class PasswordOtpService
 
     private function digest(string $value): string
     {
-        $key = config('app.key');
-
-        if (! is_string($key) || $key === '') {
-            throw new \RuntimeException(
-                'Application encryption key is missing.'
-            );
-        }
-
-        return hash_hmac('sha256', $value, $key);
+        return OtpCode::digest($value);
     }
 
     private function key(string $email): string
@@ -162,12 +157,7 @@ class PasswordOtpService
                 return null;
             }
 
-            $otp = str_pad(
-                (string) random_int(0, 999999),
-                6,
-                '0',
-                STR_PAD_LEFT
-            );
+            $otp = OtpCode::generate();
 
             $challengeId = Str::random(32);
 
@@ -405,6 +395,7 @@ class PasswordOtpService
                 ])->save();
                 $user->tokens()->delete();
                 Password::deleteToken($user);
+                $this->audit->record($user->id, $user->id, 'password_reset');
 
                 return $user;
             });

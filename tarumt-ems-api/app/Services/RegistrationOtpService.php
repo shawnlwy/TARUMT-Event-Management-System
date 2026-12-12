@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Mail\RegistrationOtpMail;
 use App\Models\User;
+use App\Support\OtpCode;
 use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -31,12 +32,7 @@ class RegistrationOtpService
 
     private function digest(string $value): string
     {
-        $key = config('app.key');
-        if (! is_string($key) || $key === '') {
-            throw new \RuntimeException('Application key is missing.');
-        }
-
-        return hash_hmac('sha256', 'registration:'.$value, $key);
+        return OtpCode::digest('registration:'.$value);
     }
 
     private function key(string $email): string
@@ -98,7 +94,7 @@ class RegistrationOtpService
     private function issue(string $email, array $pending): array
     {
         do {
-            $otp = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+            $otp = OtpCode::generate();
             $hash = $this->digest($pending['id'].':'.$otp);
         } while (isset($pending['otp_hash']) && hash_equals($pending['otp_hash'], $hash));
         $now = now()->timestamp;

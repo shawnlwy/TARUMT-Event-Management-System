@@ -32,6 +32,8 @@ class SearchMembersRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'match' => ['sometimes', 'in:university_id'],
+
             'search' => [
                 'required',
                 'string',

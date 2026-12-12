@@ -8,9 +8,33 @@ export const adminUserApi = {
         page,
         role: filters.role || undefined,
         status: filters.status || undefined,
+        sort: filters.sort || undefined,
       },
       signal,
     })
+  },
+
+  getAuditLogs(page = 1, action = '', signal) {
+    return api.get('/admin/audit-logs', {
+      params: { page, action: action || undefined },
+      signal,
+    })
+  },
+
+  createUser(data) {
+    return api.post('/admin/users', data)
+  },
+
+  updateUser(id, data) {
+    return api.patch(`/admin/users/${id}`, data)
+  },
+
+  archiveUser(id) {
+    return api.patch(`/admin/users/${id}/archive`)
+  },
+
+  restoreUser(id) {
+    return api.patch(`/admin/users/${id}/restore`)
   },
 
   getUser(id) {

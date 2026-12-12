@@ -50,4 +50,25 @@ class UserFactory extends Factory
                 ->firstOrFail()->id,
         ]);
     }
+
+    // --- Module 4 additions (tests and demo seeders) ---------------------
+
+    /**
+     * Give the user one of Module 1's roles by name: member, organizer or
+     * admin. The roles must already be seeded (RoleSeeder).
+     */
+    public function role(string $roleName): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role_id' => Role::where('name', $roleName)
+                ->firstOrFail()->id,
+        ]);
+    }
+
+    public function suspended(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'status' => 'suspended',
+        ]);
+    }
 }
