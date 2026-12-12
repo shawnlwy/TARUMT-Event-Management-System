@@ -47,7 +47,7 @@ class AccountFacade
         $user = $result['user'];
 
         // No full token or last_login_at until the administrator's second factor succeeds.
-        if ($user->hasRole('admin')) {
+        if ($user->hasRole('admin') && !TokenService::skipAdminMfaForLocalBrowser($browser)) {
             return $this->mfaChallenges->start($user, $browser, (bool) ($data['remember_me'] ?? false));
         }
 
@@ -57,7 +57,7 @@ class AccountFacade
                 || $current->password !== $user->password
                 || $current->role_id !== $user->role_id
                 || $current->email !== $user->email
-                || $current->hasRole('admin')) {
+                || ($current->hasRole('admin') && !TokenService::skipAdminMfaForLocalBrowser($browser))) {
                 return ['status' => 401, 'message' => 'Invalid email or password.'];
             }
 

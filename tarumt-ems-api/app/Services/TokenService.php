@@ -8,9 +8,18 @@ use App\Support\BrowserSession;
 class TokenService
 {
     public const ADMIN_MFA_ABILITY = 'admin-mfa-verified';
+    public const LOCAL_ADMIN_ABILITY = 'local-admin-without-mfa';
+
+    public static function skipAdminMfaForLocalBrowser(bool $browser): bool
+    {
+        return $browser && app()->environment('local') && config('ems_browser.skip_admin_mfa') === true;
+    }
     public function generate(User $user, bool $browser = false, bool $remember = false): string
     {
-        abort_if($user->hasRole('admin'), 403, 'Administrator MFA is required.');
+        if ($user->hasRole('admin')) {
+            abort_unless(self::skipAdminMfaForLocalBrowser($browser), 403, 'Administrator MFA is required.');
+            return $this->issue($user, $browser, false, ['*', self::LOCAL_ADMIN_ABILITY]);
+        }
         return $this->issue($user, $browser, $remember, ['*']);
     }
 

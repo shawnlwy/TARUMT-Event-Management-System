@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'skip_admin_mfa' => env('EMS_LOCAL_SKIP_ADMIN_MFA', false),
     'origins' => array_values(array_filter(array_map('trim', explode(',', env(
         'EMS_BROWSER_ORIGINS',
         in_array(env('APP_ENV'), ['local', 'testing'], true)
