@@ -33,6 +33,10 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
   const [savingNotes, setSavingNotes] = useState(false);
   const [notesNotice, setNotesNotice] = useState(null);
 
+  // Observer telemetry show-more toggles (default: show 5)
+  const [showAllAlerts, setShowAllAlerts] = useState(false);
+  const [showAllAudit, setShowAllAudit] = useState(false);
+
   const loadData = async () => {
     if (!form || !canManage) return;
     setLoading(true);
@@ -61,6 +65,8 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
     setAnalytics(null);
     setResponses([]);
     setNotesNotice(null);
+    setShowAllAlerts(false);
+    setShowAllAudit(false);
     loadData();
   }, [form?.id, canManage, ratingFilter, evalTypeFilter, isAdmin]);
 
@@ -404,17 +410,35 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
                   {analytics.observer_activity.low_rating_alerts.length === 0 ? (
                     <p className="muted">No low-rating alerts recorded.</p>
                   ) : (
-                    <div className="stack-xs">
-                      {analytics.observer_activity.low_rating_alerts.map((alert) => (
-                        <div key={alert.id} className="alert-item">
-                          <strong>{alert.overall_rating} ★ Low Rating</strong>{' '}
-                          <span className="badge badge-warning">
-                            {alert.evaluation_label || 'Participant Event Feedback'}
-                          </span>
-                          {alert.comments_preview && <p className="muted">&ldquo;{alert.comments_preview}&rdquo;</p>}
+                    <>
+                      <div className="stack-xs">
+                        {(showAllAlerts
+                          ? analytics.observer_activity.low_rating_alerts
+                          : analytics.observer_activity.low_rating_alerts.slice(0, 5)
+                        ).map((alert) => (
+                          <div key={alert.id} className="alert-item">
+                            <strong>{alert.overall_rating} ★ Low Rating</strong>{' '}
+                            <span className="badge badge-warning">
+                              {alert.evaluation_label || 'Participant Event Feedback'}
+                            </span>
+                            {alert.comments_preview && <p className="muted">&ldquo;{alert.comments_preview}&rdquo;</p>}
+                          </div>
+                        ))}
+                      </div>
+                      {analytics.observer_activity.low_rating_alerts.length > 5 && (
+                        <div className="mt-sm no-print">
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-secondary"
+                            onClick={() => setShowAllAlerts((v) => !v)}
+                          >
+                            {showAllAlerts
+                              ? 'Show Less'
+                              : `Show More (${analytics.observer_activity.low_rating_alerts.length - 5} more)`}
+                          </button>
                         </div>
-                      ))}
-                    </div>
+                      )}
+                    </>
                   )}
                 </div>
 
@@ -423,22 +447,40 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
                   {analytics.observer_activity.audit_log.length === 0 ? (
                     <p className="muted">No observer audit events cached yet.</p>
                   ) : (
-                    <div className="stack-xs">
-                      {analytics.observer_activity.audit_log.slice(0, 6).map((entry, idx) => (
-                        <div key={idx} className="audit-item">
-                          <span className="badge badge-muted">{entry.action}</span>{' '}
-                          <span
-                            className={`badge ${
-                              entry.evaluation_type === 'organizer' ? 'badge-role' : 'badge-success'
-                            }`}
+                    <>
+                      <div className="stack-xs">
+                        {(showAllAudit
+                          ? analytics.observer_activity.audit_log
+                          : analytics.observer_activity.audit_log.slice(0, 5)
+                        ).map((entry, idx) => (
+                          <div key={idx} className="audit-item">
+                            <span className="badge badge-muted">{entry.action}</span>{' '}
+                            <span
+                              className={`badge ${
+                                entry.evaluation_type === 'organizer' ? 'badge-role' : 'badge-success'
+                              }`}
+                            >
+                              {entry.evaluation_type || 'event'}
+                            </span>{' '}
+                            {entry.is_anonymous && <span className="badge badge-muted">Anon</span>}{' '}
+                            <strong>{entry.user_name}</strong> ({entry.overall_rating} ★)
+                          </div>
+                        ))}
+                      </div>
+                      {analytics.observer_activity.audit_log.length > 5 && (
+                        <div className="mt-sm no-print">
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-secondary"
+                            onClick={() => setShowAllAudit((v) => !v)}
                           >
-                            {entry.evaluation_type || 'event'}
-                          </span>{' '}
-                          {entry.is_anonymous && <span className="badge badge-muted">Anon</span>}{' '}
-                          <strong>{entry.user_name}</strong> ({entry.overall_rating} ★)
+                            {showAllAudit
+                              ? 'Show Less'
+                              : `Show More (${analytics.observer_activity.audit_log.length - 5} more)`}
+                          </button>
                         </div>
-                      ))}
-                    </div>
+                      )}
+                    </>
                   )}
                 </div>
               </div>
@@ -446,13 +488,13 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
 
             {/* Response Management Table (Interactive on screen; excluded from Printed Official Report) */}
             <div className="card no-print">
-              <div className="card-header">
+              <div className="m5-response-header">
                 <h3>
                   {canViewOrganizerEval
                     ? `All Feedback & Organizer Evaluations (${responses.length})`
                     : `Participant Event Feedback Responses (${responses.length})`}
                 </h3>
-                <form onSubmit={handleSearch} className="row gap-sm no-print">
+                <form onSubmit={handleSearch} className="m5-filter-bar no-print">
                   {canViewOrganizerEval && (
                     <select value={evalTypeFilter} onChange={(e) => setEvalTypeFilter(e.target.value)}>
                       <option value="">All Evaluation Types</option>
@@ -470,6 +512,7 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
                   </select>
                   <input
                     type="text"
+                    className="m5-filter-search"
                     placeholder="Search name, ID, comment..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
