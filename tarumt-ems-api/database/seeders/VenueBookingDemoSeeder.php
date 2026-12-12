@@ -36,6 +36,8 @@ class VenueBookingDemoSeeder extends Seeder
                     'password' => Hash::make(Str::random(40)),
                 ]);
 
+            $requester = $this->demoUser('member', 'Venue Demo Member');
+            $approver = $this->demoUser('admin', 'Venue Demo Admin');
             $week = CarbonImmutable::now('Asia/Kuala_Lumpur')->startOfWeek(CarbonImmutable::MONDAY);
             $samples = [
                 ['Campus welcome briefing', 0, 0, 9, 0, 90, 'approved'],
@@ -52,20 +54,37 @@ class VenueBookingDemoSeeder extends Seeder
                         'category_id' => $category,
                         'description' => 'Sample event for testing the venue booking timetable.',
                         'status' => 'approved',
-                        'max_capacity' => $venue->capacity,
+                        'max_capacity' => $venue->max_capacity,
                     ],
                 );
                 VenueBooking::updateOrCreate(
-                    ['event_id' => $event->id, 'requested_by' => $organizer],
+                    ['event_id' => $event->id, 'remarks' => 'Sample booking for timetable testing.'],
                     [
                         'venue_id' => $venue->venue_id,
                         'start_datetime' => $start,
                         'end_datetime' => $start->addMinutes($duration),
                         'status' => $status,
-                        'remarks' => 'Sample booking for timetable testing.',
+                        'requested_by' => $requester,
+                        'approved_by' => $status === 'approved' ? $approver : null,
                     ],
                 );
             }
         });
+    }
+
+    private function demoUser(string $role, string $name): int
+    {
+        $roleId = DB::table('roles')->where('name', $role)->value('id')
+            ?? DB::table('roles')->insertGetId(['name' => $role]);
+        $email = "venue-demo-{$role}@example.invalid";
+
+        return DB::table('users')->where('email', $email)->value('id')
+            ?? DB::table('users')->insertGetId([
+                'role_id' => $roleId,
+                'university_id' => 'VENUE-DEMO-'.strtoupper($role),
+                'email' => $email,
+                'full_name' => $name,
+                'password' => Hash::make(Str::random(40)),
+            ]);
     }
 }

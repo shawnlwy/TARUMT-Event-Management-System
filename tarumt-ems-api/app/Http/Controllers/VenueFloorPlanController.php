@@ -7,6 +7,7 @@ use App\Models\VenueFloorPlan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -21,12 +22,13 @@ class VenueFloorPlanController extends Controller
 
     public function show(int $venueId): JsonResponse
     {
-        $venue = Venue::query()->select(['venue_id', 'no_of_seats', 'floor_plan_image'])->findOrFail($venueId);
+        $venue = Venue::query()->select(['venue_id', 'no_of_seats', 'floor_plan_image', 'floor_plan_type'])->findOrFail($venueId);
 
         return response()->json([
             'plan' => VenueFloorPlan::find($venueId),
             'no_of_seats' => $venue->no_of_seats,
             'floor_plan_image' => $venue->floor_plan_image,
+            'floor_plan_type' => $venue->floor_plan_type,
         ]);
     }
 
@@ -58,7 +60,21 @@ class VenueFloorPlanController extends Controller
 
     public function update(Request $request, int $venueId): JsonResponse
     {
-        $data = $request->validate([
+        $data = self::validateDrawing($request->all());
+
+        $result = DB::transaction(function () use ($venueId, $data) {
+            $venue = Venue::query()->select(['venue_id', 'no_of_seats'])->lockForUpdate()->findOrFail($venueId);
+            $plan = self::saveDrawing($venue, $data);
+
+            return ['plan' => $plan, 'no_of_seats' => $venue->no_of_seats];
+        }, 3);
+
+        return response()->json($result);
+    }
+
+    public static function validateDrawing(array $payload): array
+    {
+        $data = Validator::make($payload, [
             'width' => ['sometimes', 'required', 'integer', 'between:180,1800'],
             'height' => ['sometimes', 'required', 'integer', 'between:180,1800'],
             'layout' => ['present', 'array', 'list', 'max:750'],
@@ -77,7 +93,7 @@ class VenueFloorPlanController extends Controller
             'layout.*.bold' => ['sometimes', 'boolean'],
             'layout.*.italic' => ['sometimes', 'boolean'],
             'preview_png' => ['required', 'string', 'max:4000000'],
-        ]);
+        ])->validate();
 
         $prefix = 'data:image/png;base64,';
         $bytes = str_starts_with($data['preview_png'], $prefix)
@@ -111,22 +127,22 @@ class VenueFloorPlanController extends Controller
             }
         }
 
-        $result = DB::transaction(function () use ($venueId, $data) {
-            $venue = Venue::query()->select(['venue_id', 'no_of_seats'])->lockForUpdate()->findOrFail($venueId);
-            $plan = VenueFloorPlan::firstOrNew(['venue_id' => $venue->getKey()]);
-            foreach (['width', 'height'] as $axis) {
-                if ($data[$axis] < 400 && $data[$axis] !== $plan->{$axis}) {
-                    throw ValidationException::withMessages([$axis => 'The minimum floor frame dimension is 400 px.']);
-                }
+        return $data;
+    }
+
+    public static function saveDrawing(Venue $venue, array $data): VenueFloorPlan
+    {
+        $plan = VenueFloorPlan::firstOrNew(['venue_id' => $venue->getKey()]);
+        foreach (['width', 'height'] as $axis) {
+            if ($data[$axis] < 400 && $data[$axis] !== $plan->{$axis}) {
+                throw ValidationException::withMessages([$axis => 'The minimum floor frame dimension is 400 px.']);
             }
+        }
 
-            $plan->fill($data)->save();
-            $venue->no_of_seats = collect($data['layout'])->where('type', 'seat')->count();
-            $venue->save();
+        $plan->fill($data)->save();
+        $venue->no_of_seats = collect($data['layout'])->where('type', 'seat')->count();
+        $venue->save();
 
-            return ['plan' => $plan, 'no_of_seats' => $venue->no_of_seats];
-        }, 3);
-
-        return response()->json($result);
+        return $plan;
     }
 }

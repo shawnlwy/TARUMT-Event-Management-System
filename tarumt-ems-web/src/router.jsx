@@ -16,6 +16,7 @@ import RegistrationDetailPage from './pages/RegistrationDetailPage'
 import StaffEventsPage from './pages/StaffEventsPage'
 import FeedbackEvaluationPage from './pages/FeedbackEvaluationPage'
 import AdminHomePage from './pages/AdminHomePage'
+import VenueBookingPage from './pages/VenueBookingPage'
 import VenueManagementPage from './pages/VenueManagementPage'
 
 export const router = createBrowserRouter([
@@ -72,6 +73,7 @@ export const router = createBrowserRouter([
             children: [
               { path: 'admin/home', element: <AdminHomePage /> },
               { path: 'venues', element: <VenueManagementPage /> },
+              { path: 'venue-bookings', element: <VenueBookingPage /> },
             ],
           },
           // Module 5: Event Feedback & Evaluation (all authenticated roles;

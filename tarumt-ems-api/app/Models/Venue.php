@@ -16,13 +16,13 @@ class Venue extends Model
 
     protected $fillable = [
         'venue_name', 'venue_type', 'parent_venue_id', 'has_children',
-        'capacity', 'floor', 'description', 'is_bookable', 'status',
+        'max_capacity', 'floor_plan_type', 'floor', 'description', 'is_bookable', 'status',
     ];
 
     protected $casts = [
         'has_children' => 'boolean',
         'is_bookable' => 'boolean',
-        'capacity' => 'integer',
+        'max_capacity' => 'integer',
         'no_of_seats' => 'integer',
     ];
 

@@ -160,6 +160,7 @@ Route::prefix('integration/v1')
 
 Route::middleware(['auth:sanctum', 'account.active', 'role:admin'])->group(function () {
     Route::get('/venues', [VenueController::class, 'index']);
+    Route::get('/venue-bookings', [VenueController::class, 'bookingIndex']);
     Route::get('/venues/{venueId}/bookings', [VenueController::class, 'bookings'])->whereNumber('venueId');
     Route::get('/venues/{venueId}/floor-plan', [VenueFloorPlanController::class, 'show'])->whereNumber('venueId');
     Route::put('/venues/{venueId}/floor-plan', [VenueFloorPlanController::class, 'update'])->whereNumber('venueId');

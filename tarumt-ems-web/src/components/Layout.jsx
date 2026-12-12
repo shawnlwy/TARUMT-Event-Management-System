@@ -33,6 +33,7 @@ export default function Layout() {
     ...(admin ? [
       { to: '/admin/home', title: 'Home', icon: 'speedometer2' },
       { to: '/venues', title: 'Venues', icon: 'geo-alt' },
+      { to: '/venue-bookings', title: 'Venue Booking', icon: 'calendar-check' },
     ] : []),
     { to: '/events', title: 'Events', icon: 'calendar3' },
     ...(canAttend(user) ? [{ to: '/my/registrations', title: 'My registrations', icon: 'ticket-perforated' }] : []),

@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import axios from './api/client'
+import VenueBookingDetails, { BookingDate } from './components/VenueBookingDetails'
 
 const timeZone = 'Asia/Kuala_Lumpur'
 const campusOffset = '+08:00'
 const formatDate = new Intl.DateTimeFormat('en-MY', { timeZone, day: 'numeric', month: 'short' })
 const formatDay = new Intl.DateTimeFormat('en-MY', { timeZone, weekday: 'short' })
-const formatDateTime = new Intl.DateTimeFormat('en-MY', { timeZone, dateStyle: 'medium', timeStyle: 'short' })
 const slotLength = 30 * 60_000
 const slots = Array.from({ length: 26 }, (_, index) => {
   const minutes = 8 * 60 + index * 30
@@ -22,18 +22,23 @@ function moveDays(key, count) {
   return dateKey(date)
 }
 
-function currentMonday() {
-  const campusDate = new Date(Date.now() + 8 * 60 * 60_000)
-  return moveDays(dateKey(campusDate), -((campusDate.getUTCDay() + 6) % 7))
+function today() {
+  return dateKey(new Date(Date.now() + 8 * 60 * 60_000))
 }
 
+function mondayOf(key) {
+  const day = new Date(key + 'T00:00:00Z').getUTCDay()
+  return moveDays(key, -((day + 6) % 7))
+}
 function clockLabel(minutes) {
   const hour = Math.floor(minutes / 60)
   return `${hour % 12 || 12}:${String(minutes % 60).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`
 }
 
 export default function VenueBookingSchedule({ venueId }) {
-  const [week, setWeek] = useState(currentMonday)
+  const [selectedDate, setSelectedDate] = useState(today)
+  const [viewedBooking, setViewedBooking] = useState(null)
+  const week = mondayOf(selectedDate)
   const [response, setResponse] = useState(null)
   const days = Array.from({ length: 7 }, (_, index) => moveDays(week, index))
   const dayStart = (day) => Date.parse(`${day}T00:00:00${campusOffset}`)
@@ -57,22 +62,18 @@ export default function VenueBookingSchedule({ venueId }) {
     return () => controller.abort()
   }, [requestKey, venueId, week])
 
+  if (viewedBooking) return <VenueBookingDetails booking={viewedBooking} onBack={() => setViewedBooking(null)} />
+
   return <>
     <section className="directory" aria-labelledby="booking-schedule-title">
       <div className="section-heading schedule-heading">
         <div>
-          <h2 id="booking-schedule-title">Weekly timetable</h2>
-          <p>{formatDate.format(dayStart(days[0]))} – {formatDate.format(dayStart(days[6]))}, {days[6].slice(0, 4)} · Malaysia time</p>
+          <h2 id="booking-schedule-title">Weekly Timetable</h2>
+          <p>{formatDate.format(dayStart(days[0]))} – {formatDate.format(dayStart(days[6]))}, {days[6].slice(0, 4)}</p>
         </div>
-        <div className="actions">
-          <button type="button" onClick={() => setWeek(moveDays(week, -7))}>Previous week</button>
-          <button type="button" onClick={() => setWeek(currentMonday())}>This week</button>
-          <button type="button" onClick={() => setWeek(moveDays(week, 7))}>Next week</button>
-        </div>
-      </div>
-      <div className="schedule-legend">
-        <span className="status booking-approved">Approved</span>
-        <span className="status booking-pending">Pending</span>
+        <input type="date" aria-label="Select Date" value={selectedDate} min="0001-01-01" max="9999-12-31" onChange={(event) => {
+          if (event.target.validity.valid && event.target.value) setSelectedDate(event.target.value)
+        }} />
       </div>
       {loading ? <p className="list-message" role="status">Loading bookings…</p> : error
         ? <p className="list-message" role="alert">Could not load bookings for this week.</p>
@@ -98,20 +99,31 @@ export default function VenueBookingSchedule({ venueId }) {
             </tr>)}</tbody>
           </table>
         </div>}
+      <div className="schedule-legend" aria-label="Booking status legend">
+        <span className="status booking-approved">Approved</span>
+        <span className="status booking-pending">Pending</span>
+      </div>
     </section>
     <section className="directory" aria-labelledby="booking-list-title">
-      <div className="section-heading">
-        <h2 id="booking-list-title">Bookings this week</h2>
-        {!loading && !error && <span>{bookings.length} {bookings.length === 1 ? 'booking' : 'bookings'}</span>}
+      <div className="section-heading booking-list-heading">
+        <h2 id="booking-list-title">This Week's Bookings</h2>
+        {!loading && !error && <span aria-live="polite">{bookings.length} {bookings.length === 1 ? 'booking' : 'bookings'}</span>}
       </div>
       {!loading && !error && (bookings.length ? <div className="table-wrap booking-list">
-        <table>
-          <thead><tr><th scope="col">Event</th><th scope="col">Starts</th><th scope="col">Ends</th><th scope="col">Status</th></tr></thead>
+        <table className="venue-table" aria-labelledby="booking-list-title">
+          <thead><tr>
+            {['Event', 'Starts At', 'Ends At', 'Status', 'Actions'].map((heading) => <th key={heading} scope="col">{heading}</th>)}
+          </tr></thead>
           <tbody>{bookings.map((booking) => <tr key={booking.id}>
-            <td>{booking.event_title}</td>
-            <td>{formatDateTime.format(new Date(booking.starts_at))}</td>
-            <td>{formatDateTime.format(new Date(booking.ends_at))}</td>
+            <td className="venue-name">{booking.event_title}</td>
+            <td><BookingDate value={booking.starts_at} /></td>
+            <td><BookingDate value={booking.ends_at} /></td>
             <td><span className={`status booking-${booking.status}`}>{booking.status}</span></td>
+            <td><div className="venue-row-actions">
+              <button type="button" title="View" aria-label={`View booking for ${booking.event_title}`} onClick={() => setViewedBooking(booking)}>
+                <i className="bi bi-eye" aria-hidden="true" />
+              </button>
+            </div></td>
           </tr>)}</tbody>
         </table>
       </div> : <p className="list-message">No bookings this week.</p>)}

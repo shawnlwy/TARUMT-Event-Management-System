@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import axios from './api/client'
 
 const defaultFrame = { width: 1800, height: 1800 }
@@ -6,38 +6,38 @@ const emptyLayout = []
 const minDimension = 400
 const maxDimension = 1800
 const objectLimit = 750
-const tools = [['select', 'Select / move'], ['line', 'Draw line'], ['text', 'Place text'], ['seat', 'Place seat'], ['circle', 'Circle'], ['square', 'Square']]
+const tools = [['select', 'Select / Move'], ['line', 'Draw Line'], ['text', 'Place Text'], ['seat', 'Place Seat'], ['circle', 'Circle'], ['square', 'Square']]
 const toolMarks = { select: '↖', line: '╱', text: 'T', seat: '①', circle: '○', square: '□' }
-const labels = { seat: 'Seat', line: 'Line', text: 'Text', circle: 'Circle', square: 'Square', icon: 'Event icon' }
+const labels = { seat: 'Seat', line: 'Line', text: 'Text', circle: 'Circle', square: 'Square', icon: 'Event Icon' }
 const eventIcons = {
   entrance: ['Entrance', '➜'],
-  exit: ['Exit door', '🚪'],
-  'emergency-exit': ['Emergency exit', '🏃'],
+  exit: ['Exit Door', '🚪'],
+  'emergency-exit': ['Emergency Exit', '🏃'],
   stage: ['Stage', '🎭'],
-  registration: ['Registration desk', '📋'],
-  information: ['Information desk', 'ℹ'],
-  ticket: ['Ticket counter', '🎟'],
-  accessible: ['Accessible area', '♿'],
+  registration: ['Registration Desk', '📋'],
+  information: ['Information Desk', 'ℹ'],
+  ticket: ['Ticket Counter', '🎟'],
+  accessible: ['Accessible Area', '♿'],
   stairs: ['Stairs', '▟'],
   lift: ['Lift', '🛗'],
   restroom: ['Restroom', '🚻'],
-  'first-aid': ['First aid', '✚'],
-  'fire-extinguisher': ['Fire extinguisher', '🧯'],
+  'first-aid': ['First Aid', '✚'],
+  'fire-extinguisher': ['Fire Extinguisher', '🧯'],
   security: ['Security', '🛡'],
   microphone: ['Microphone', '🎤'],
   speaker: ['Speaker', '🔊'],
   screen: ['Screen', '🖥'],
   camera: ['Camera', '📷'],
   lights: ['Lighting', '💡'],
-  power: ['Power outlet', '🔌'],
+  power: ['Power Outlet', '🔌'],
   wifi: ['Wi-Fi', '🛜'],
-  food: ['Food station', '🍴'],
-  drinks: ['Drinks station', '🥤'],
-  water: ['Water point', '💧'],
+  food: ['Food Station', '🍴'],
+  drinks: ['Drinks Station', '🥤'],
+  water: ['Water Point', '💧'],
   table: ['Table', '▤'],
-  booth: ['Exhibitor booth', '🏪'],
+  booth: ['Exhibitor Booth', '🏪'],
   parking: ['Parking', '🅿'],
-  waste: ['Waste bin', '🗑'],
+  waste: ['Waste Bin', '🗑'],
   recycling: ['Recycling', '♻'],
 }
 const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
@@ -246,7 +246,9 @@ function resizeObject(object, size, width, height) {
   return { ...object, size, x: Math.min(object.x, width - size), y: Math.min(object.y, height - size) }
 }
 
-export default function VenueFloorPlan({ venueId }) {
+export default function VenueFloorPlan({ venueId, onDraftSave, initialDraft }) {
+  const id = useId()
+  const draftMode = Boolean(onDraftSave)
   const canvas = useRef(null)
   const floorFrame = useRef(null)
   const previewCanvas = useRef(null)
@@ -260,20 +262,20 @@ export default function VenueFloorPlan({ venueId }) {
   const zoomLevel = useRef(1)
   const zoomAnchor = useRef(null)
   const lastWorkspacePointer = useRef(null)
-  const [frame, setFrame] = useState(defaultFrame)
+  const [frame, setFrame] = useState(() => initialDraft ? { width: initialDraft.width, height: initialDraft.height } : defaultFrame)
   const [zoom, setZoom] = useState(1)
   const [workspaceSize, setWorkspaceSize] = useState(null)
   const [frameDragScale, setFrameDragScale] = useState(null)
   const [previewing, setPreviewing] = useState(false)
-  const [layout, setLayout] = useState(emptyLayout)
-  const [saved, setSaved] = useState(null)
+  const [layout, setLayout] = useState(initialDraft?.layout ?? emptyLayout)
+  const [saved, setSaved] = useState(initialDraft ?? null)
   const [uploadedImage, setUploadedImage] = useState(null)
   const [venueSeats, setVenueSeats] = useState(0)
   const [showUploaded, setShowUploaded] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState('')
   const [uploadNotice, setUploadNotice] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(!draftMode)
   const [loadFailed, setLoadFailed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState('')
@@ -315,12 +317,13 @@ export default function VenueFloorPlan({ venueId }) {
   const dirty = layout !== savedLayout || width !== previewFrame.width || height !== previewFrame.height
 
   useEffect(() => {
+    if (draftMode) return
     const controller = new AbortController()
     axios.get(`/api/venues/${venueId}/floor-plan`, { signal: controller.signal })
       .then(({ data }) => {
         setSaved(data.plan)
         setUploadedImage(data.floor_plan_image)
-        setShowUploaded(Boolean(data.floor_plan_image))
+        setShowUploaded(Boolean(data.floor_plan_image) && (data.floor_plan_type !== 'drawn' || !data.plan))
         setVenueSeats(data.no_of_seats)
         setLayout(data.plan?.layout ?? emptyLayout)
         setFrame(data.plan ? { width: data.plan.width, height: data.plan.height } : defaultFrame)
@@ -332,7 +335,7 @@ export default function VenueFloorPlan({ venueId }) {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [venueId])
+  }, [venueId, draftMode])
 
   useEffect(() => {
     if (canvas.current) {
@@ -828,7 +831,15 @@ export default function VenueFloorPlan({ venueId }) {
       preview.width = width
       preview.height = height
       draw(preview, layout)
-      const { data } = await axios.put(`/api/venues/${venueId}/floor-plan`, { width, height, layout, preview_png: preview.toDataURL('image/png') })
+      const plan = { width, height, layout, preview_png: preview.toDataURL('image/png') }
+      if (draftMode) {
+        onDraftSave(plan)
+        setSaved(plan)
+        if (exitDialog.current.open) exitDialog.current.close()
+        editor.current.close()
+        return
+      }
+      const { data } = await axios.put(`/api/venues/${venueId}/floor-plan`, plan)
       setSaved(data.plan)
       setLayout(data.plan.layout)
       setShowUploaded(false)
@@ -846,9 +857,10 @@ export default function VenueFloorPlan({ venueId }) {
     }
   }
 
-  return <section className="create-panel floor-plan" aria-labelledby="floor-plan-title">
+  return <div className={draftMode ? 'floor-plan-draft' : 'create-panel floor-plan'}>
+    {draftMode ? <button type="button" onClick={openEditor}>{saved ? 'Edit Drawing' : 'Draw Floor Plan'}</button> : <>
     <header className="floor-plan-heading">
-      <div><h2 id="floor-plan-title">Floor plan</h2>
+      <div><h2 id={id + "-plan"}>Floor plan</h2>
         {!loading && !loadFailed && <p>{saved || uploadedImage
           ? `${venueSeats} ${venueSeats === 1 ? 'seat' : 'seats'} recorded for this venue`
           : 'No floor plan saved yet.'}</p>}
@@ -880,17 +892,18 @@ export default function VenueFloorPlan({ venueId }) {
       {uploadError && <p role="alert">{uploadError}</p>}
       {uploadNotice && <p role="status" className="notice">{uploadNotice}</p>}
     </form>}
-    <dialog ref={editor} className="floor-editor" aria-labelledby="floor-editor-title" onKeyDown={handleEditorShortcut} onCancel={(event) => {
+    </>}
+    <dialog ref={editor} className="floor-editor" aria-labelledby={id + "-editor"} onKeyDown={handleEditorShortcut} onCancel={(event) => {
       event.preventDefault()
       requestExit()
     }}>
     <div className="floor-editor-shell">
     <header className="floor-editor-heading">
       <div className="floor-editor-brand">
-        <span className="floor-editor-mark" aria-hidden="true">▦</span>
-        <h2 id="floor-editor-title">Floor Plan Drawing</h2>
+        <span className="floor-editor-mark"><img src="/logo-icon.png" alt="" /></span>
+        <h2 id={id + "-editor"}>Floor Plan Drawing</h2>
       </div>
-      <div className="actions floor-editor-actions">
+      <div className="floor-editor-actions">
         {dirty && <span className="floor-dirty" role="status">Unsaved changes</span>}
         <button type="button" onClick={requestExit} disabled={saving}>Exit</button>
         <button className="primary" type="button" onClick={() => save()} disabled={disabled}>{saving ? 'Saving…' : 'Save'}</button>
@@ -917,7 +930,7 @@ export default function VenueFloorPlan({ venueId }) {
     <div className="floor-editor-body" hidden={previewing}>
     <aside className="floor-palette" aria-label="Tools">
     <fieldset disabled={disabled}>
-      <legend>Drawing tools</legend>
+      <legend>Drawing Tools</legend>
       <div className="floor-tool-grid">
         {tools.map(([value, label]) => <button key={value} type="button" aria-pressed={tool === value}
           disabled={value !== 'select' && full} draggable={value === 'seat' && !disabled && !full}
@@ -930,17 +943,40 @@ export default function VenueFloorPlan({ venueId }) {
         </button>)}
       </div>
       <div className="floor-tool-options">
-        <label>Event icon
-          <select value={tool === 'icon' ? iconSymbol : ''} disabled={full} onChange={(event) => {
-            setIconSymbol(event.target.value)
-            setTool(event.target.value ? 'icon' : 'select')
-            setSelectedIndices([])
+        <div className="floor-icon-picker">
+          <span className="floor-icon-label" id={id + '-icon-label'}>Event Icon</span>
+          <details onKeyDown={(event) => {
+            if (event.key !== 'Escape' || !event.currentTarget.open) return
+            event.preventDefault()
+            event.currentTarget.open = false
+            event.currentTarget.querySelector('summary').focus()
           }}>
-            <option value="">Choose an icon</option>
-            {Object.entries(eventIcons).map(([id, [label, glyph]]) => <option key={id} value={id}>{glyph} {label}</option>)}
-          </select>
-        </label>
-        <label>{selected?.type === 'text' ? 'Text color' : 'Color'}
+            <summary aria-labelledby={id + '-icon-label ' + id + '-icon-value'} aria-disabled={full}
+              onClick={(event) => {
+                if (full && !event.currentTarget.parentElement.open) event.preventDefault()
+              }}>
+              <span className="floor-icon-slot" aria-hidden="true">{tool === 'icon' ? eventIcons[iconSymbol]?.[1] : '◇'}</span>
+              <span id={id + '-icon-value'}>{tool === 'icon' ? eventIcons[iconSymbol]?.[0] : 'Choose an Icon'}</span>
+            </summary>
+            <ul className="floor-icon-list">
+              {Object.entries(eventIcons).map(([symbol, [label, glyph]]) => <li key={symbol}>
+                <button type="button" disabled={full} aria-pressed={tool === 'icon' && iconSymbol === symbol}
+                  onClick={(event) => {
+                    setIconSymbol(symbol)
+                    setTool('icon')
+                    setSelectedIndices([])
+                    const picker = event.currentTarget.closest('details')
+                    picker.open = false
+                    picker.querySelector('summary').focus()
+                  }}>
+                  <span className="floor-icon-slot" aria-hidden="true">{glyph}</span>
+                  <span>{label}</span>
+                </button>
+              </li>)}
+            </ul>
+          </details>
+        </div>
+        <label>{selected?.type === 'text' ? 'Text Color' : 'Color'}
           <input type="color" value={selected?.color ?? color} onChange={(event) => chooseColor(event.target.value)} />
         </label>
         <div className="floor-palette-colors" aria-label="Preset colors" role="group">
@@ -1055,14 +1091,14 @@ export default function VenueFloorPlan({ venueId }) {
       </div>
     </fieldset>
     <fieldset disabled={disabled}>
-      <legend>Resize all by type</legend>
+      <legend>Resize All by Type</legend>
       <div className="floor-tool-options">
         <label>Element type
           <select value={batchType} onChange={(event) => setBatchType(event.target.value)}>
             <option value="seat">Seat</option>
             <option value="circle">Circle</option>
             <option value="square">Square</option>
-            <optgroup label="Event icons">
+            <optgroup label="Event Icons">
               {Object.entries(eventIcons).map(([id, [label]]) => <option key={id} value={id}>{label}</option>)}
             </optgroup>
           </select>
@@ -1083,11 +1119,11 @@ export default function VenueFloorPlan({ venueId }) {
         : 'Drag to draw a line, or click to place an element. Ctrl/⌘ + Enter finishes editing text.'}
     </footer>
     </div>
-    <dialog ref={exitDialog} className="floor-exit-dialog" aria-labelledby="floor-exit-title" onCancel={(event) => {
+    <dialog ref={exitDialog} className="floor-exit-dialog" aria-labelledby={id + "-exit"} onCancel={(event) => {
       event.stopPropagation()
       if (saving) event.preventDefault()
     }}>
-      <h2 id="floor-exit-title">Save changes before exiting?</h2>
+      <h2 id={id + "-exit"}>Save changes before exiting?</h2>
       <p>Changes to the floor plan will be lost if you exit without saving.</p>
       {error && <p role="alert">{error}</p>}
       <div className="actions">
@@ -1097,5 +1133,5 @@ export default function VenueFloorPlan({ venueId }) {
       </div>
     </dialog>
     </dialog>
-  </section>
+  </div>
 }
