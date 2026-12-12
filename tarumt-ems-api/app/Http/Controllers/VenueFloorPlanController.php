@@ -108,14 +108,14 @@ class VenueFloorPlanController extends Controller
             'height' => ['sometimes', 'required', 'integer', 'between:180,1800'],
             'layout' => ['present', 'array', 'list', 'max:750'],
             'layout.*' => ['required', 'array:type,x,y,x2,y2,size,text,color,symbol,fontSize,textWidth,bold,italic'],
-            'layout.*.type' => ['required', 'in:seat,line,text,circle,square,icon'],
+            'layout.*.type' => ['required', 'in:seat,line,text,circle,square,triangle,diamond,hexagon,trapezoid,arrow-right,arrow-left,arrow-up,arrow-down,icon'],
             'layout.*.symbol' => ['required_if:layout.*.type,icon', Rule::in(self::ICONS)],
             'layout.*.x' => ['required', 'numeric', 'between:0,1800'],
             'layout.*.y' => ['required', 'numeric', 'between:0,1800'],
             'layout.*.color' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/D'],
             'layout.*.x2' => ['required_if:layout.*.type,line', 'numeric', 'between:0,1800'],
             'layout.*.y2' => ['required_if:layout.*.type,line', 'numeric', 'between:0,1800'],
-            'layout.*.size' => ['required_if:layout.*.type,seat,circle,square,icon', 'numeric', 'between:10,1800'],
+            'layout.*.size' => ['required_if:layout.*.type,seat,circle,square,triangle,diamond,hexagon,trapezoid,arrow-right,arrow-left,arrow-up,arrow-down,icon', 'numeric', 'between:10,1800'],
             'layout.*.text' => ['required_if:layout.*.type,text', 'string', 'max:100'],
             'layout.*.fontSize' => ['sometimes', 'required', 'numeric', 'between:10,1800'],
             'layout.*.textWidth' => ['sometimes', 'required', 'numeric', 'between:10,1800'],
@@ -140,13 +140,15 @@ class VenueFloorPlanController extends Controller
 
         foreach ($data['layout'] as $index => $object) {
             $right = match ($object['type']) {
-                'seat', 'circle', 'square', 'icon' => $object['x'] + $object['size'],
+                'seat', 'circle', 'square', 'triangle', 'diamond', 'hexagon', 'trapezoid',
+                'arrow-right', 'arrow-left', 'arrow-up', 'arrow-down', 'icon' => $object['x'] + $object['size'],
                 'line' => max($object['x'], $object['x2']),
                 'text' => $object['x'] + ($object['textWidth'] ?? 0),
                 default => $object['x'],
             };
             $bottom = match ($object['type']) {
-                'seat', 'circle', 'square', 'icon' => $object['y'] + $object['size'],
+                'seat', 'circle', 'square', 'triangle', 'diamond', 'hexagon', 'trapezoid',
+                'arrow-right', 'arrow-left', 'arrow-up', 'arrow-down', 'icon' => $object['y'] + $object['size'],
                 'line' => max($object['y'], $object['y2']),
                 'text' => $object['y'] + ($object['fontSize'] ?? 0),
                 default => $object['y'],

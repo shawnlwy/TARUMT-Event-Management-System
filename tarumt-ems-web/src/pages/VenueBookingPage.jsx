@@ -18,7 +18,6 @@ const columns = [
   ['starts_at', 'Starts At'],
   ['ends_at', 'Ends At'],
   ['status', 'Status'],
-  ['updated_at', 'Updated At'],
 ]
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
@@ -177,7 +176,6 @@ export default function VenueBookingPage() {
                   <td><BookingDate value={booking.starts_at} /></td>
                   <td><BookingDate value={booking.ends_at} /></td>
                   <td><span className={`status booking-${booking.status}`}>{booking.status}</span></td>
-                  <td><BookingDate value={booking.updated_at} /></td>
                   <td><div className="venue-row-actions">
                     <button type="button" title="View" aria-label={`View booking ${booking.id}`} onClick={() => {
                       setViewedBooking(booking)

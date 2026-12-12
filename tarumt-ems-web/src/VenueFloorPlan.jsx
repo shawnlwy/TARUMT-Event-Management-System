@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import axios from './api/client'
+import { useSiteTheme } from './lib/useSiteTheme'
 import { FloorPlanImagePicker, FloorPlanTypeSelect } from './components/FloorPlanControls'
 
 const defaultFrame = { width: 1800, height: 1800 }
@@ -7,9 +8,22 @@ const emptyLayout = []
 const minDimension = 400
 const maxDimension = 1800
 const objectLimit = 750
-const tools = [['select', 'Select / Move'], ['line', 'Draw Line'], ['text', 'Place Text'], ['seat', 'Place Seat'], ['circle', 'Circle'], ['square', 'Square']]
-const toolMarks = { select: '↖', line: '╱', text: 'T', seat: '①', circle: '○', square: '□' }
-const labels = { seat: 'Seat', line: 'Line', text: 'Text', circle: 'Circle', square: 'Square', icon: 'Event Icon' }
+const minimumShapeSize = 24
+const tools = [['select', 'Select'], ['line', 'Draw Line'], ['text', 'Place Text'], ['seat', 'Place Seat']]
+const toolMarks = { select: '↖', line: '╱', text: 'T', seat: '①' }
+const shapes = {
+  square: ['Square', '□'],
+  circle: ['Circle', '○'],
+  triangle: ['Triangle', '△', [[0.5, 0], [1, 1], [0, 1]]],
+  diamond: ['Diamond', '◇', [[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]]],
+  hexagon: ['Hexagon', '⬡', [[0.25, 0], [0.75, 0], [1, 0.5], [0.75, 1], [0.25, 1], [0, 0.5]]],
+  trapezoid: ['Trapezoid', '⏢', [[0.25, 0], [0.75, 0], [1, 1], [0, 1]]],
+  'arrow-right': ['Right Arrow', '⇨', [[0, 0.3], [0.55, 0.3], [0.55, 0], [1, 0.5], [0.55, 1], [0.55, 0.7], [0, 0.7]]],
+  'arrow-left': ['Left Arrow', '⇦', [[1, 0.3], [0.45, 0.3], [0.45, 0], [0, 0.5], [0.45, 1], [0.45, 0.7], [1, 0.7]]],
+  'arrow-up': ['Up Arrow', '⇧', [[0.3, 1], [0.3, 0.45], [0, 0.45], [0.5, 0], [1, 0.45], [0.7, 0.45], [0.7, 1]]],
+  'arrow-down': ['Down Arrow', '⇩', [[0.3, 0], [0.3, 0.55], [0, 0.55], [0.5, 1], [1, 0.55], [0.7, 0.55], [0.7, 0]]],
+}
+const labels = { seat: 'Seat', line: 'Line', text: 'Text Box', icon: 'Event Icon' }
 const eventIcons = {
   entrance: ['Entrance', '➜'],
   exit: ['Exit Door', '🚪'],
@@ -88,7 +102,7 @@ function textMetrics(ctx, object) {
   return { lines, width, lineHeight, height: lines.length * lineHeight }
 }
 
-function draw(canvas, layout, selection = [], marquee = null, guides = []) {
+function draw(canvas, layout, selection = [], marquee = null, guides = [], viewScale = 1) {
   const ctx = canvas.getContext('2d')
   ctx.fillStyle = '#ffffff'
   ctx.fillRect(0, 0, canvas.width, canvas.height)
@@ -106,16 +120,26 @@ function draw(canvas, layout, selection = [], marquee = null, guides = []) {
       ctx.font = `${size * 0.80}px "Segoe UI Emoji", "Apple Color Emoji", sans-serif`
       ctx.fillText(eventIcons[object.symbol]?.[1] ?? '?', x + size / 2, y + size / 2, size)
       ctx.restore()
-    } else if (['square', 'circle', 'seat'].includes(object.type)) {
+    } else if ((Object.hasOwn(shapes, object.type) || object.type === 'seat')) {
       const { x, y, size } = object
       const centerX = x + size / 2
       const centerY = y + size / 2
       ctx.lineWidth = clamp(size * 0.07, 4, 1)
       const inset = ctx.lineWidth / 2
+      ctx.lineJoin = 'round'
       ctx.fillStyle = '#fff'
       ctx.beginPath()
       if (object.type === 'seat' || object.type === 'circle') {
         ctx.arc(centerX, centerY, size / 2 - inset, 0, Math.PI * 2)
+      } else if (shapes[object.type]?.[2]) {
+        const points = shapes[object.type][2]
+        for (const [index, [px, py]] of points.entries()) {
+          const pathX = x + inset + px * (size - 2 * inset)
+          const pathY = y + inset + py * (size - 2 * inset)
+          if (index === 0) ctx.moveTo(pathX, pathY)
+          else ctx.lineTo(pathX, pathY)
+        }
+        ctx.closePath()
       } else {
         ctx.rect(x + inset, y + inset, size - 2 * inset, size - 2 * inset)
       }
@@ -150,7 +174,8 @@ function draw(canvas, layout, selection = [], marquee = null, guides = []) {
     ctx.setLineDash([])
     if (selection.length === 1 && (object.size !== undefined || object.type === 'text')) {
       ctx.fillStyle = '#4438ca'
-      ctx.fillRect(right - 5, (object.type === 'text' ? (top + bottom) / 2 : bottom) - 5, 10, 10)
+      const handle = 8 / viewScale
+      ctx.fillRect(right - handle / 2, (object.type === 'text' ? (top + bottom) / 2 : bottom) - handle / 2, handle, handle)
     }
   }
   if (marquee) {
@@ -248,6 +273,7 @@ function resizeObject(object, size, width, height) {
 }
 
 export default function VenueFloorPlan({ venueId, onDraftSave, initialDraft, onTypeSaved }) {
+  const { nextTheme, toggleTheme } = useSiteTheme()
   const id = useId()
   const draftMode = Boolean(onDraftSave)
   const canvas = useRef(null)
@@ -265,7 +291,6 @@ export default function VenueFloorPlan({ venueId, onDraftSave, initialDraft, onT
   const [frame, setFrame] = useState(() => initialDraft ? { width: initialDraft.width, height: initialDraft.height } : defaultFrame)
   const [zoom, setZoom] = useState(1)
   const [workspaceSize, setWorkspaceSize] = useState(null)
-  const [frameDragScale, setFrameDragScale] = useState(null)
   const [previewing, setPreviewing] = useState(false)
   const [layout, setLayout] = useState(initialDraft?.layout ?? emptyLayout)
   const [saved, setSaved] = useState(initialDraft ?? null)
@@ -284,8 +309,6 @@ export default function VenueFloorPlan({ venueId, onDraftSave, initialDraft, onT
   const [error, setError] = useState('')
   const [tool, setTool] = useState('select')
   const [iconSymbol, setIconSymbol] = useState('')
-  const [batchType, setBatchType] = useState('seat')
-  const [batchSize, setBatchSize] = useState('40')
   const [color, setColor] = useState('#3e58a9')
   const [textEdit, setTextEdit] = useState(null)
   const [selectedIndices, setSelectedIndices] = useState([])
@@ -303,15 +326,15 @@ export default function VenueFloorPlan({ venueId, onDraftSave, initialDraft, onT
   })
   const seatCount = seatNumbers.size
   const { width, height } = frame
+  // Fit the default sheet to the workspace. Resizing the floor does not change zoom.
   const fitScale = workspaceSize
-    ? clamp(Math.min((workspaceSize.width - 56) / width, (workspaceSize.height - 56) / height), 1, 0.02)
+    ? clamp((Math.min(workspaceSize.width, workspaceSize.height) - 56) / maxDimension, 1, 0.02)
     : 1
-  const fittedScale = fitScale * zoom
-  // Keep the drag scale stable until the enlarged frame needs to fit the workspace.
-  const scale = Math.min(frameDragScale ?? fittedScale, fittedScale)
+  const scale = fitScale * zoom
   const maximumSize = Math.min(width, height)
-  const batchCount = layout.filter((item) => (item.symbol ?? item.type) === batchType).length
-  const validBatchSize = Number.isFinite(Number(batchSize)) && Number(batchSize) >= 10 && Number(batchSize) <= maximumSize
+  const firstSeat = layout.find((item) => item.type === 'seat')
+  const selectedName = selected?.type === 'seat' ? `Seat ${seatNumbers.get(selectedIndex)}`
+    : eventIcons[selected?.symbol]?.[0] ?? shapes[selected?.type]?.[0] ?? labels[selected?.type]
   const disabled = loading || loadFailed || saving || uploading || changingType
   const full = layout.length >= objectLimit
   const previewFrame = saved ?? defaultFrame
@@ -342,9 +365,9 @@ export default function VenueFloorPlan({ venueId, onDraftSave, initialDraft, onT
     if (canvas.current) {
       const shown = editingTextIndex != null ? layout.filter((_, index) => index !== editingTextIndex) : layout
       const selectedObjects = selectedIndices.filter((index) => index !== editingTextIndex).map((index) => layout[index])
-      draw(canvas.current, draft ? [...shown, draft] : shown, selectedObjects, marquee, guides)
+      draw(canvas.current, draft ? [...shown, draft] : shown, selectedObjects, marquee, guides, scale)
     }
-  }, [layout, draft, selectedIndices, marquee, guides, width, height, editingTextIndex])
+  }, [layout, draft, selectedIndices, marquee, guides, width, height, editingTextIndex, scale])
 
   useEffect(() => {
     if (previewing && draftPreviewCanvas.current) draw(draftPreviewCanvas.current, layout)
@@ -439,7 +462,6 @@ export default function VenueFloorPlan({ venueId, onDraftSave, initialDraft, onT
       ...action, start: action.horizontal ? event.clientX : event.clientY,
       scale: action.horizontal ? width / rect.width : height / rect.height,
     }
-    setFrameDragScale(scale)
     event.currentTarget.setPointerCapture(event.pointerId)
   }
 
@@ -493,13 +515,10 @@ export default function VenueFloorPlan({ venueId, onDraftSave, initialDraft, onT
     setNotice('')
   }
 
-  function applyBatchSize() {
-    const size = Number(batchSize)
-    setLayout((items) => items.map((item) => (item.symbol ?? item.type) === batchType
+  function resizeSeats(size) {
+    setLayout((items) => items.map((item) => item.type === 'seat'
       ? resizeObject(item, size, width, height) : item))
-    setNotice('')
   }
-
   function add(object) {
     if (full) return
     setLayout((items) => [...items, object])
@@ -508,7 +527,7 @@ export default function VenueFloorPlan({ venueId, onDraftSave, initialDraft, onT
   }
 
   function placeSeat({ x, y }) {
-    const size = clamp(Math.round(30 / scale), maximumSize, 10)
+    const size = clamp(Math.round(30 / scale), maximumSize, minimumShapeSize)
     add({ type: 'seat', x: clamp(x - size / 2, width - size), y: clamp(y - size / 2, height - size), size, color })
     setTool('select')
   }
@@ -579,8 +598,8 @@ export default function VenueFloorPlan({ venueId, onDraftSave, initialDraft, onT
       if (!full) beginText({ type: 'text', x: clamp(at.x, width - textWidth), y: clamp(at.y, height - fontSize * 1.2), text: '', color, fontSize, textWidth })
       return
     }
-    if (tool === 'circle' || tool === 'square' || tool === 'icon') {
-      const size = clamp(Math.round(40 / scale), maximumSize, 10)
+    if (Object.hasOwn(shapes, tool) || tool === 'icon') {
+      const size = clamp(Math.round(40 / scale), maximumSize, minimumShapeSize)
       add({
         type: tool, x: clamp(at.x - size / 2, width - size), y: clamp(at.y - size / 2, height - size), size, color,
         ...(tool === 'icon' && { symbol: iconSymbol }),
@@ -600,7 +619,7 @@ export default function VenueFloorPlan({ venueId, onDraftSave, initialDraft, onT
       if (!multiSelect && selected && (selected.size !== undefined || selected.type === 'text')) {
         const box = bounds(ctx, selected)
         const handleY = selected.type === 'text' ? (box.top + box.bottom) / 2 : box.bottom
-        if (Math.hypot(at.x - box.right, at.y - handleY) <= Math.min(14, 8 / scale)) {
+        if (Math.hypot(at.x - box.right, at.y - handleY) <= 10 / scale) {
           resize = selected.type === 'text' ? 'text-width' : 'resize'
         }
       }
@@ -655,10 +674,13 @@ export default function VenueFloorPlan({ venueId, onDraftSave, initialDraft, onT
     } else if (action.kind === 'resize') {
       const { object } = action
       const maxSize = Math.min(width - object.x, height - object.y)
-      const rawSize = clamp(object.size + Math.max(at.x - action.start.x, at.y - action.start.y), maxSize, 10)
+      const minSize = Math.min(minimumShapeSize, maxSize)
+      const dx = at.x - action.start.x
+      const dy = at.y - action.start.y
+      const rawSize = clamp(object.size + (Math.abs(dx) > Math.abs(dy) ? dx : dy), maxSize, minSize)
       const threshold = Math.min(24, 6 / scale)
-      const x = snapGuide([object.x + rawSize], action.targets.x, threshold, 10 - rawSize, maxSize - rawSize)
-      const y = snapGuide([object.y + rawSize], action.targets.y, threshold, 10 - rawSize, maxSize - rawSize)
+      const x = snapGuide([object.x + rawSize], action.targets.x, threshold, minSize - rawSize, maxSize - rawSize)
+      const y = snapGuide([object.y + rawSize], action.targets.y, threshold, minSize - rawSize, maxSize - rawSize)
       const snap = x && y ? (Math.abs(x.delta) <= Math.abs(y.delta) ? x : y) : x ?? y
       const size = rawSize + (snap?.delta ?? 0)
       setGuides([
@@ -910,6 +932,10 @@ export default function VenueFloorPlan({ venueId, onDraftSave, initialDraft, onT
       </div>
       <div className="floor-editor-actions">
         {dirty && <span className="floor-dirty" role="status">Unsaved changes</span>}
+        <button type="button" className="floor-theme-toggle" onClick={toggleTheme}
+          aria-label={`Switch to ${nextTheme} mode`} title={`Switch to ${nextTheme} mode`}>
+          <i className={`bi bi-${nextTheme === 'light' ? 'sun' : 'moon-stars'}`} aria-hidden="true" />
+        </button>
         <button type="button" onClick={requestExit} disabled={saving}>Exit</button>
         <button className="primary" type="button" onClick={() => save()} disabled={disabled}>{saving ? 'Saving…' : 'Save'}</button>
         <button type="button" aria-pressed={previewing} onClick={() => setPreviewing((current) => !current)} disabled={disabled}>
@@ -923,7 +949,7 @@ export default function VenueFloorPlan({ venueId, onDraftSave, initialDraft, onT
       <button type="button" aria-label="Zoom in" disabled={zoom >= 3} onClick={() => zoomAt(stepZoom(zoom, 1))}>+</button>
       <button type="button" onClick={resetZoom}>Reset to 100%</button>
       <span className="frame-size">{width} × {height}</span>
-      <strong className="seat-count" aria-live="polite">{seatCount} {seatCount === 1 ? 'seat' : 'seats'}</strong>
+      <strong className="seat-count" aria-live="polite">{seatCount} {seatCount === 1 ? 'Seat' : 'Seats'}</strong>
     </fieldset>
     {(error || notice) && <div className="floor-editor-messages">
       {error && <p role="alert">{error}</p>}
@@ -947,48 +973,24 @@ export default function VenueFloorPlan({ venueId, onDraftSave, initialDraft, onT
           <span aria-hidden="true">{toolMarks[value]}</span>{label}
         </button>)}
       </div>
-      <div className="floor-tool-options">
-        <div className="floor-icon-picker">
-          <span className="floor-icon-label" id={id + '-icon-label'}>Event Icon</span>
-          <details onKeyDown={(event) => {
-            if (event.key !== 'Escape' || !event.currentTarget.open) return
-            event.preventDefault()
-            event.currentTarget.open = false
-            event.currentTarget.querySelector('summary').focus()
-          }}>
-            <summary aria-labelledby={id + '-icon-label ' + id + '-icon-value'} aria-disabled={full}
-              onClick={(event) => {
-                if (full && !event.currentTarget.parentElement.open) event.preventDefault()
-              }}>
-              <span className="floor-icon-slot" aria-hidden="true">{tool === 'icon' ? eventIcons[iconSymbol]?.[1] : '◇'}</span>
-              <span id={id + '-icon-value'}>{tool === 'icon' ? eventIcons[iconSymbol]?.[0] : 'Choose an Icon'}</span>
-            </summary>
-            <ul className="floor-icon-list">
-              {Object.entries(eventIcons).map(([symbol, [label, glyph]]) => <li key={symbol}>
-                <button type="button" disabled={full} aria-pressed={tool === 'icon' && iconSymbol === symbol}
-                  onClick={(event) => {
-                    setIconSymbol(symbol)
-                    setTool('icon')
-                    setSelectedIndices([])
-                    const picker = event.currentTarget.closest('details')
-                    picker.open = false
-                    picker.querySelector('summary').focus()
-                  }}>
-                  <span className="floor-icon-slot" aria-hidden="true">{glyph}</span>
-                  <span>{label}</span>
-                </button>
-              </li>)}
-            </ul>
-          </details>
+      {[
+        ['Shapes', Object.entries(shapes), 'shape'],
+        ['Event Icons', Object.entries(eventIcons), 'icon'],
+      ].map(([title, options, category]) => <details key={category} className="floor-tool-group">
+        <summary>{title}</summary>
+        <div className="floor-symbol-grid">
+          {options.map(([value, [label, glyph]]) => <button key={value} type="button" title={label}
+            aria-label={label} disabled={full} aria-pressed={category === 'icon' ? tool === 'icon' && iconSymbol === value : tool === value}
+            onClick={() => {
+              if (category === 'icon') setIconSymbol(value)
+              setTool(category === 'icon' ? 'icon' : value)
+              setSelectedIndices([])
+              setError('')
+            }}>
+            <span aria-hidden="true">{glyph}</span>
+          </button>)}
         </div>
-        <label>{selected?.type === 'text' ? 'Text Color' : 'Color'}
-          <input type="color" value={selected?.color ?? color} onChange={(event) => chooseColor(event.target.value)} />
-        </label>
-        <div className="floor-palette-colors" aria-label="Preset colors" role="group">
-          {palette.map(([name, value]) => <button key={value} type="button" aria-label={name} title={name}
-            style={{ '--swatch': value }} aria-pressed={(selected?.color ?? color) === value} onClick={() => chooseColor(value)} />)}
-        </div>
-      </div>
+      </details>)}
     </fieldset>
     </aside>
       <div className="floor-workspace" ref={workspace} onPointerMove={(event) => {
@@ -996,7 +998,7 @@ export default function VenueFloorPlan({ venueId, onDraftSave, initialDraft, onT
       }}>
       <div className="floor-stage">
       <div className="floor-frame" ref={floorFrame} style={{ width: width * scale }}>
-      <canvas ref={canvas} width={width} height={height} className={`floor-canvas tool-${tool}`} aria-label="Floor plan drawing canvas" tabIndex={0}
+      <canvas ref={canvas} width={width} height={height} className={`floor-canvas tool-${tool === 'select' ? 'select' : 'place'}`} aria-label="Floor plan drawing canvas" tabIndex={0}
         aria-keyshortcuts="Delete Backspace Control+C Control+V Meta+C Meta+V"
         onPointerDown={start} onDoubleClick={editTextAt} onPointerMove={updateGesture} onPointerUp={finish} onPointerCancel={() => {
           gesture.current = null
@@ -1037,33 +1039,31 @@ export default function VenueFloorPlan({ venueId, onDraftSave, initialDraft, onT
         aria-label={`Resize floor from ${edge}`} onPointerDown={(event) => startFrameResize(event, edge)} onPointerMove={dragFrameHandle}
         onLostPointerCapture={() => {
           frameGesture.current = null
-          setFrameDragScale(null)
         }} onKeyDown={(event) => resizeFrameWithKey(event, edge)} />)}
       </div>
       </div>
       </div>
     <aside className="floor-inspector" aria-label="Properties">
     <fieldset disabled={disabled}>
+      <legend>{selected?.type === 'text' ? 'Text Color' : 'Color'}</legend>
+      <div className="floor-tool-options">
+        <input type="color" aria-label="Choose color" value={selected?.color ?? color} onChange={(event) => chooseColor(event.target.value)} />
+        <div className="floor-palette-colors" aria-label="Preset colors" role="group">
+          {palette.map(([name, value]) => <button key={value} type="button" aria-label={name} title={name}
+            style={{ '--swatch': value }} aria-pressed={(selected?.color ?? color) === value} onClick={() => chooseColor(value)} />)}
+        </div>
+      </div>
+    </fieldset>
+    <fieldset disabled={disabled}>
       <legend>Selection</legend>
       <div className="floor-tool-options">
-        <label>Element
-          <select value={selectedIndex ?? ''} onChange={(event) => {
-            setTool('select')
-            setSelectedIndices(event.target.value === '' ? [] : [Number(event.target.value)])
-          }}>
-            <option value="">{selectedIndices.length > 1 ? `${selectedIndices.length} elements selected` : 'No element selected'}</option>
-            {layout.map((item, index) => <option key={index} value={index}>
-              {item.type === 'seat' ? `Seat ${seatNumbers.get(index)}`
-                : `${eventIcons[item.symbol]?.[0] ?? labels[item.type]} ${index + 1}${item.type === 'text' ? ` · ${item.text}` : ''}`}
-            </option>)}
-          </select>
-        </label>
-        {selected?.size !== undefined && <label>{selected.type === 'seat' ? 'Seat size' : 'Shape size'}
-          <input type="range" min="10" max={maximumSize} step="0.1" value={selected.size}
-            onChange={(event) => {
-              const size = Number(event.target.value)
-              replace(selectedIndex, resizeObject(selected, size, width, height))
+        <div className="floor-selection-name">{selectedName ?? (selectedIndices.length ? `${selectedIndices.length} Elements Selected` : 'No Element Selected')}</div>
+        {selected?.size !== undefined && <label>{selected.type === 'seat' ? 'Seat Size' : selected.type === 'icon' ? 'Icon Size' : 'Shape Size'}
+          <input type="range" className="floor-size-slider" min={minimumShapeSize} max={maximumSize} step="any"
+            value={Math.max(minimumShapeSize, selected.size)} onChange={(event) => {
+              replace(selectedIndex, resizeObject(selected, Number(event.target.value), width, height))
             }} />
+          <output>{Math.round(selected.size)} px</output>
         </label>}
         {selected?.type === 'text' && <>
           <label>Font size (px)
@@ -1076,7 +1076,7 @@ export default function VenueFloorPlan({ venueId, onDraftSave, initialDraft, onT
                 }
               }} />
           </label>
-          <label>Text width (px)
+          <label>Text Box Width (px)
             <input type="number" min="10" max={width} key={`text-width-${selectedIndex}-${selected.textWidth}`}
               defaultValue={selected.textWidth ?? ''} placeholder="Auto" onKeyDown={(event) => {
                 if (event.key === 'Enter') event.currentTarget.blur()
@@ -1095,26 +1095,14 @@ export default function VenueFloorPlan({ venueId, onDraftSave, initialDraft, onT
         </>}
       </div>
     </fieldset>
-    <fieldset disabled={disabled}>
-      <legend>Resize All by Type</legend>
-      <div className="floor-tool-options">
-        <label>Element type
-          <select value={batchType} onChange={(event) => setBatchType(event.target.value)}>
-            <option value="seat">Seat</option>
-            <option value="circle">Circle</option>
-            <option value="square">Square</option>
-            <optgroup label="Event Icons">
-              {Object.entries(eventIcons).map(([id, [label]]) => <option key={id} value={id}>{label}</option>)}
-            </optgroup>
-          </select>
-        </label>
-        <label>Size (px)
-          <input type="number" min="10" max={maximumSize} step="any" value={batchSize} onChange={(event) => setBatchSize(event.target.value)} />
-        </label>
-        <button type="button" onClick={applyBatchSize} disabled={!batchCount || !validBatchSize}>
-          Apply to {batchCount} {batchCount === 1 ? 'element' : 'elements'}
-        </button>
-      </div>
+    <fieldset disabled={disabled || !firstSeat}>
+      <legend>Resize Seats Size</legend>
+      <label>
+        <input type="range" className="floor-size-slider" aria-label="Resize all seats" min={minimumShapeSize}
+          max={maximumSize} step="any" value={Math.max(minimumShapeSize, firstSeat?.size ?? minimumShapeSize)}
+          onChange={(event) => resizeSeats(Number(event.target.value))} />
+        <output>{firstSeat ? `${Math.round(firstSeat.size)} px` : 'No Seats'}</output>
+      </label>
     </fieldset>
     </aside>
     </div>
@@ -1132,9 +1120,9 @@ export default function VenueFloorPlan({ venueId, onDraftSave, initialDraft, onT
       <p>Changes to the floor plan will be lost if you exit without saving.</p>
       {error && <p role="alert">{error}</p>}
       <footer className="venue-confirm-actions">
-        <button type="button" onClick={() => exitDialog.current.close()} disabled={saving}>Keep editing</button>
-        <button type="button" className="danger" onClick={discardAndExit} disabled={saving}>Exit without saving</button>
-        <button type="button" className="primary" onClick={() => save(true)} disabled={saving}>{saving ? 'Saving…' : 'Save and exit'}</button>
+        <button type="button" onClick={() => exitDialog.current.close()} disabled={saving}>Keep Editing</button>
+        <button type="button" className="danger" onClick={discardAndExit} disabled={saving}>Exit Without Saving</button>
+        <button type="button" className="primary" onClick={() => save(true)} disabled={saving}>{saving ? 'Saving…' : 'Save and Exit'}</button>
       </footer>
     </dialog>
     </dialog>

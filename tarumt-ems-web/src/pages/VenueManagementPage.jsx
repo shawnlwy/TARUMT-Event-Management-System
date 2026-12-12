@@ -14,7 +14,7 @@ const statuses = ['active', 'inactive', 'maintenance']
 const venueTypes = ['Building', 'Hall', 'Classroom', 'Meeting Room', 'Laboratory', 'Court']
 const venueColumns = [
   ['venue_id', 'Venue ID'], ['venue_name', 'Venue Name'], ['venue_type', 'Venue Type'],
-  ['max_capacity', 'Max Capacity'], ['status', 'Status'], ['is_bookable', 'Bookable'], ['updated_at', 'Updated At'],
+  ['max_capacity', 'Max Capacity'], ['is_bookable', 'Bookable'], ['status', 'Status'], ['updated_at', 'Updated At'],
 ]
 const venueCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 const venueDateFormat = new Intl.DateTimeFormat('en-MY', { dateStyle: 'short', timeStyle: 'short' })
@@ -531,14 +531,14 @@ export default function VenueManagementPage() {
             <option value="">All Types</option>
             {venueTypes.map((value) => <option key={value}>{value}</option>)}
           </select></label>
-          <label>Status<select value={status} onChange={(event) => changeFilter(setStatus, event.target.value)}>
-            <option value="">All Statuses</option>
-            {statuses.map((value) => <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>)}
-          </select></label>
           <label>Bookable<select value={bookable} onChange={(event) => changeFilter(setBookable, event.target.value)}>
             <option value="">All Venues</option>
             <option value="yes">Yes</option>
             <option value="no">No</option>
+          </select></label>
+          <label>Status<select value={status} onChange={(event) => changeFilter(setStatus, event.target.value)}>
+            <option value="">All Statuses</option>
+            {statuses.map((value) => <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>)}
           </select></label>
           {hasFilters && <button type="button" className="subtle" onClick={clearFilters}>Clear Filters</button>}
         </div>
@@ -563,7 +563,7 @@ export default function VenueManagementPage() {
             <tbody>{visibleVenues.map((item) => <tr key={item.venue_id}>
               <td><span className="venue-code">{item.venue_code}</span></td><td className="venue-name">{item.venue_name}</td><td>{item.venue_type}</td>
               <td>{item.max_capacity ?? '—'}</td>
-              <td><span className={`status ${item.status}`}>{item.status}</span></td><td>{item.is_bookable ? 'Yes' : 'No'}</td>
+              <td>{item.is_bookable ? 'Yes' : 'No'}</td><td><span className={`status ${item.status}`}>{item.status}</span></td>
               <td>{venueDate(item.updated_at)}</td>
               <td>{venueActions(item)}</td>
             </tr>)}</tbody>

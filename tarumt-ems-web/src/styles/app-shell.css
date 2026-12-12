@@ -91,7 +91,6 @@
   letter-spacing: 0;
 }
 
-.app-topbar-mobile,
 .app-account-actions {
   display: flex;
   align-items: center;
@@ -142,10 +141,13 @@
   color: var(--paper);
 }
 
-.app-theme-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.app-topbar .app-theme-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 1rem;
 }
 
 .app-topbar :is(.btn, .nav-link, .navbar-toggler):focus-visible {
@@ -166,34 +168,65 @@
   filter: brightness(1.12);
 }
 
-.app-account {
+.app-topbar .app-account {
   display: flex;
-  min-width: 0;
+  min-height: 36px;
   align-items: center;
   gap: 7px;
-  padding-inline: 5px;
 }
+
+.app-topbar .app-account.dropdown-toggle::after { display: none; }
 
 .app-account > i { color: var(--brand); font-size: 1.1rem; }
 
 .app-account-label {
-  display: grid;
-  min-width: 0;
   max-width: 122px;
-  line-height: 1.15;
-}
-
-.app-account-label strong {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.76rem;
 }
 
-.app-account-label small {
-  color: var(--muted);
-  font-size: 0.68rem;
-  text-transform: capitalize;
+.app-topbar .app-profile-dropdown {
+  --bs-dropdown-bg: var(--surface);
+  --bs-dropdown-border-color: var(--line);
+  --bs-dropdown-link-color: var(--paper);
+  --bs-dropdown-link-hover-color: var(--paper);
+  --bs-dropdown-link-hover-bg: var(--app-nav-hover);
+  --bs-dropdown-link-active-color: var(--brand);
+  --bs-dropdown-link-active-bg: var(--app-nav-active);
+  --bs-dropdown-padding-x: 6px;
+  --bs-dropdown-padding-y: 6px;
+  min-width: 174px;
+  margin-top: 0;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px var(--app-header-shadow);
+}
+
+.app-profile-dropdown .dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.app-profile-dropdown .dropdown-item + .dropdown-item { margin-top: 3px; }
+
+.app-profile-dropdown .dropdown-item > i {
+  width: 1.1rem;
+  text-align: center;
+  color: var(--brand);
+}
+
+.app-profile-dropdown button.dropdown-item,
+.app-profile-dropdown button.dropdown-item > i { color: var(--clay); }
+
+.app-profile-dropdown .dropdown-item:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
 }
 
 .app-content {
@@ -230,11 +263,9 @@
 
 @media (max-width: 1199px) {
   .app-topbar-inner { min-height: 62px; }
-  .app-topbar .app-menu { padding-bottom: 12px; }
+  .app-topbar .app-menu { order: 2; padding-bottom: 12px; }
   .app-topbar .app-nav-links { padding: 4px 0 8px; }
-  .app-account-actions { border-top: 1px solid var(--line); padding-top: 10px; }
-  .app-account { margin-right: auto; }
-  .app-account-label { max-width: 50vw; }
+  .app-account-label { max-width: clamp(46px, 16vw, 122px); }
 }
 
 @media print {
