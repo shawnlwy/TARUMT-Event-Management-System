@@ -23,7 +23,6 @@ class Venue extends Model
         'has_children' => 'boolean',
         'is_bookable' => 'boolean',
         'max_capacity' => 'integer',
-        'no_of_seats' => 'integer',
     ];
 
     public function getVenueCodeAttribute(): string

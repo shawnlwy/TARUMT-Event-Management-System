@@ -10,7 +10,7 @@ import VenueBookingSchedule from '../VenueBookingSchedule'
 import VenueFloorPlan from '../VenueFloorPlan'
 import VenueFloorPlanPreview from '../components/VenueFloorPlanPreview'
 
-const statuses = ['active', 'inactive', 'maintenance']
+const statuses = { active: 'Active', inactive: 'Inactive', maintenance: 'Maintenance' }
 const venueTypes = ['Building', 'Hall', 'Classroom', 'Meeting Room', 'Laboratory', 'Court']
 const venueColumns = [
   ['venue_id', 'Venue ID'], ['venue_name', 'Venue Name'], ['venue_type', 'Venue Type'],
@@ -83,7 +83,7 @@ function VenueFields({ venue, onChange, isChild = false, creating = false, requi
         <div className="venue-edit-value"><span>Floor Plan Type</span><p>{floorPlanLabel(venue.floor_plan_type)}</p></div>
         <label>Status
           <select value={venue.status} onChange={(event) => set('status', event.target.value)}>
-            {statuses.map((value) => <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>)}
+            {Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
         <div className="venue-edit-value"><span>Created At</span><p>{venueDate(venue.created_at)}</p></div>
@@ -318,7 +318,7 @@ export default function VenueManagementPage() {
               <td>{item.venue_type}</td>
               <td>{item.floor || '—'}</td>
               <td>{item.is_bookable ? 'Yes' : 'No'}</td>
-              <td className="venue-status-text">{item.status}</td>
+              <td className="venue-status-text">{statuses[item.status]}</td>
               <td>{venueDate(item.created_at)}</td>
               <td>{venueDate(item.updated_at)}</td>
               <td>{venueActions(item)}</td>
@@ -437,7 +437,7 @@ export default function VenueManagementPage() {
         <h2 id="venue-status-confirm-title">Confirm Status Change</h2>
         {editVenue && <p>
           <strong>{editVenue.venue_name}</strong> and all its child venues will become
-          {' '}<strong className="venue-status-text">{editVenue.status}</strong> and unbookable.
+          {' '}<strong className="venue-status-text">{statuses[editVenue.status]}</strong> and unbookable.
         </p>}
         <footer className="venue-confirm-actions">
           <button type="button" onClick={() => statusDialog.current.close()}>Cancel</button>
@@ -478,7 +478,7 @@ export default function VenueManagementPage() {
             <div><dt>Bookable</dt><dd>{viewedVenue.is_bookable ? 'Yes' : 'No'}</dd></div>
             {viewedParent && <div><dt>Floor</dt><dd>{viewedVenue.floor || '—'}</dd></div>}
             <div><dt>Floor Plan Type</dt><dd>{floorPlanLabel(viewedVenue.floor_plan_type)}</dd></div>
-            <div><dt>Status</dt><dd className="venue-status-text">{viewedVenue.status}</dd></div>
+            <div><dt>Status</dt><dd className="venue-status-text">{statuses[viewedVenue.status]}</dd></div>
             <div><dt>Created At</dt><dd>{venueDate(viewedVenue.created_at)}</dd></div>
             <div><dt>Updated At</dt><dd>{venueDate(viewedVenue.updated_at)}</dd></div>
             <div className="wide"><dt>Description</dt><dd>{viewedVenue.description || '—'}</dd></div>
@@ -538,7 +538,7 @@ export default function VenueManagementPage() {
           </select></label>
           <label>Status<select value={status} onChange={(event) => changeFilter(setStatus, event.target.value)}>
             <option value="">All Statuses</option>
-            {statuses.map((value) => <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>)}
+            {Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select></label>
           {hasFilters && <button type="button" className="subtle" onClick={clearFilters}>Clear Filters</button>}
         </div>
@@ -563,7 +563,7 @@ export default function VenueManagementPage() {
             <tbody>{visibleVenues.map((item) => <tr key={item.venue_id}>
               <td><span className="venue-code">{item.venue_code}</span></td><td className="venue-name">{item.venue_name}</td><td>{item.venue_type}</td>
               <td>{item.max_capacity ?? '—'}</td>
-              <td>{item.is_bookable ? 'Yes' : 'No'}</td><td><span className={`status ${item.status}`}>{item.status}</span></td>
+              <td>{item.is_bookable ? 'Yes' : 'No'}</td><td><span className={`status ${item.status}`}>{statuses[item.status]}</span></td>
               <td>{venueDate(item.updated_at)}</td>
               <td>{venueActions(item)}</td>
             </tr>)}</tbody>

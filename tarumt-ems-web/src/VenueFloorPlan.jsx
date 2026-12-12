@@ -874,7 +874,7 @@ export default function VenueFloorPlan({ venueId, onDraftSave, initialDraft, onT
       const { data } = await axios.put(`/api/venues/${venueId}/floor-plan`, plan)
       setSaved(data.plan)
       setLayout(data.plan.layout)
-      setNotice(`Saved floor plan with ${data.no_of_seats} ${data.no_of_seats === 1 ? 'seat' : 'seats'}.`)
+      setNotice('Floor plan saved.')
       if (exitAfter) {
         exitDialog.current.close()
         editor.current.close()

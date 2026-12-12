@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\VenueStatus;
+
 use App\Models\Venue;
 use App\Models\VenueBooking;
 use App\Services\VenueBooking\VenueAvailability;
@@ -202,13 +204,13 @@ class VenueController extends Controller
         $venue = $this->saveWithUniqueName(function () use ($data, $children) {
             $data['parent_venue_id'] = null;
             $data['floor'] = null;
-            $data['status'] = 'active';
+            $data['status'] = VenueStatus::Active->value;
             $data['has_children'] = $children !== [];
             $venue = $this->createVenueWithFloorPlan($data);
 
             foreach ($children as $index => $child) {
                 $child['has_children'] = false;
-                $child['status'] = 'active';
+                $child['status'] = VenueStatus::Active->value;
                 $child['parent_venue_id'] = $venue->getKey();
                 $this->createVenueWithFloorPlan($child, "children.{$index}.");
             }
@@ -264,7 +266,7 @@ class VenueController extends Controller
         $data = $request->validate(array_replace(self::VENUE_FIELDS, [
             'venue_name' => [...self::VENUE_FIELDS['venue_name'], Rule::unique('venues')->ignore($venueId, 'venue_id')],
             'floor' => ['nullable', 'string', 'max:255'],
-            'status' => ['required', Rule::in(['active', 'inactive', 'maintenance'])],
+            'status' => ['required', Rule::enum(VenueStatus::class)],
         ]));
 
         $result = $this->saveWithUniqueName(function () use ($venueId, $data) {
