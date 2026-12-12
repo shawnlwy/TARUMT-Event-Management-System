@@ -3,9 +3,13 @@
 namespace App\Services;
 
 use App\Models\Event;
+use App\Models\EventResourceAllocation;
 use App\Models\EventSeries;
+use App\Models\Resource;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class EventManagementService
 {
@@ -127,7 +131,108 @@ class EventManagementService
                 }
             }
 
-            return $event->fresh(['category', 'schedules']);
+            return $event->fresh(['category', 'series', 'schedules']);
         });
+    }
+
+    /**
+     * Sync an approved/published event's pending resource allocations inside a transaction with row-level stock locking.
+     */
+    public function syncEventResources(Event $event, array $items): void
+    {
+        if (!in_array($event->status, ['approved', 'published'])) {
+            abort(422, 'Resources can only be booked after the event has been approved.');
+        }
+
+        DB::transaction(function () use ($event, $items) {
+            $event->resourceAllocations()->where('status', 'pending')->delete();
+
+            if (empty($items)) {
+                return;
+            }
+
+            $schedules = $event->schedules()->get();
+            if ($schedules->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'schedules' => ['Event must have at least one schedule before allocating resources.'],
+                ]);
+            }
+
+            $defaultStart = $schedules->map(fn ($s) => $s->bookingStart())->min();
+            $defaultEnd   = $schedules->map(fn ($s) => $s->bookingEnd())->max();
+
+            foreach ($items as $index => $item) {
+                $resource = Resource::whereKey($item['resource_id'])->lockForUpdate()->firstOrFail();
+
+                if ($resource->status !== 'available') {
+                    throw ValidationException::withMessages([
+                        "resources.{$index}.resource_id" => [
+                            "Resource '{$resource->name}' is currently {$resource->status} and unavailable for allocation.",
+                        ],
+                    ]);
+                }
+
+                $start = !empty($item['start_datetime']) ? Carbon::parse($item['start_datetime']) : Carbon::parse($defaultStart);
+                $end   = !empty($item['end_datetime']) ? Carbon::parse($item['end_datetime']) : Carbon::parse($defaultEnd);
+
+                if ($end->lte($start)) {
+                    throw ValidationException::withMessages([
+                        "resources.{$index}.end_datetime" => [
+                            "Allocation end time for '{$resource->name}' must be after its start time.",
+                        ],
+                    ]);
+                }
+
+                $qtyRequested = (int) $item['quantity_requested'];
+                $available    = $this->getAvailableQuantity($resource, $start, $end);
+
+                if ($qtyRequested > $available) {
+                    throw ValidationException::withMessages([
+                        "resources.{$index}.quantity_requested" => [
+                            "Insufficient stock for '{$resource->name}': requested {$qtyRequested}, only {$available} remaining for this time window.",
+                        ],
+                    ]);
+                }
+
+                $event->resourceAllocations()->create([
+                    'resource_id'        => $resource->id,
+                    'quantity_requested' => $qtyRequested,
+                    'quantity_approved'  => null,
+                    'start_datetime'     => $start,
+                    'end_datetime'       => $end,
+                    'status'             => 'pending',
+                ]);
+            }
+        });
+    }
+
+    /**
+     * Calculate remaining available stock for a resource during a given time window.
+     */
+    public function getAvailableQuantity(Resource $resource, $start, $end, ?int $excludeEventId = null): int
+    {
+        if ($resource->status !== 'available') {
+            return 0;
+        }
+
+        $startDt = Carbon::parse($start);
+        $endDt   = Carbon::parse($end);
+
+        $usedInWindow = EventResourceAllocation::where('resource_id', $resource->id)
+            ->whereIn('status', ['pending', 'approved', 'collected', 'returned_pending', 'missing_pending'])
+            ->whereHas('event', fn ($q) => $q->where('status', '!=', 'cancelled'))
+            ->when($excludeEventId !== null, fn ($q) => $q->where('event_id', '!=', $excludeEventId))
+            ->where('start_datetime', '<', $endDt)
+            ->where('end_datetime', '>', $startDt)
+            ->selectRaw('COALESCE(SUM(COALESCE(quantity_approved, quantity_requested)), 0) as total_used')
+            ->value('total_used');
+
+        $missingCount = EventResourceAllocation::where('resource_id', $resource->id)
+            ->where('status', 'missing')
+            ->whereHas('event', fn ($q) => $q->where('status', '!=', 'cancelled'))
+            ->selectRaw('COALESCE(SUM(quantity_missing), 0) as total_missing')
+            ->value('total_missing');
+
+        return max(0, (int) $resource->total_quantity - (int) $usedInWindow - (int) $missingCount);
     }
 }

@@ -1,11 +1,16 @@
 <?php
 
+use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\EventApprovalController;
 use App\Http\Controllers\Api\EventCategoryController;
 use App\Http\Controllers\Api\EventController;
 use App\Http\Controllers\Api\EventSeriesController;
+use App\Http\Controllers\Api\ResourceController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+
+// Auth
+Route::post('/login', [AuthController::class, 'login']);
 
 // Public endpoints (Read-only categories & published events)
 Route::get('/categories', [EventCategoryController::class, 'index']);
@@ -14,8 +19,10 @@ Route::get('/events/calendar', [EventController::class, 'eventsByDateRange']);
 Route::get('/events/{id}', [EventController::class, 'show']);
 
 Route::get('/user', function (Request $request) {
-    return $request->user();
+    return $request->user()->load('role');
 })->middleware('auth:sanctum');
+
+Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
 
 Route::middleware('auth:sanctum')->group(function () {
     // Organizer event management & competitor planning
@@ -23,9 +30,19 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/organizer/upcoming-events', [EventController::class, 'upcomingCampusEvents']);
     Route::post('/events', [EventController::class, 'store']);
     Route::put('/events/{id}', [EventController::class, 'update']);
+    Route::delete('/events/{id}', [EventController::class, 'destroy']);
+    Route::put('/events/{id}/resources', [ResourceController::class, 'syncEventResources']);
     Route::patch('/events/{id}/submit', [EventApprovalController::class, 'submit']);
+    Route::patch('/events/{id}/unsubmit', [EventApprovalController::class, 'unsubmit']);
     Route::patch('/events/{id}/publish', [EventController::class, 'publish']);
+    Route::patch('/events/{id}/complete', [EventController::class, 'complete']);
     Route::patch('/events/{id}/cancel', [EventController::class, 'cancel']);
+
+    // Resources
+    Route::get('/resources', [ResourceController::class, 'index']);
+    Route::patch('/resource-allocations/{allocation}/collect', [ResourceController::class, 'collect']);
+    Route::patch('/resource-allocations/{allocation}/return', [ResourceController::class, 'submitReturn']);
+    Route::patch('/resource-allocations/{allocation}/missing', [ResourceController::class, 'markMissing']);
 
     // Event Series Control
     Route::get('/series', [EventSeriesController::class, 'index']);
@@ -39,9 +56,15 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/events', [EventController::class, 'adminIndex']);
         Route::get('/events/pending', [EventApprovalController::class, 'pendingList']);
         Route::patch('/events/{id}/review', [EventApprovalController::class, 'review']);
+        Route::patch('/events/{id}/resources/review', [ResourceController::class, 'reviewEventResources']);
 
         Route::post('/categories', [EventCategoryController::class, 'store']);
         Route::put('/categories/{category}', [EventCategoryController::class, 'update']);
         Route::delete('/categories/{category}', [EventCategoryController::class, 'destroy']);
+
+        Route::post('/resources', [ResourceController::class, 'store']);
+        Route::put('/resources/{resource}', [ResourceController::class, 'update']);
+        Route::delete('/resources/{resource}', [ResourceController::class, 'destroy']);
+        Route::patch('/resource-allocations/{allocation}/review', [ResourceController::class, 'reviewAllocation']);
     });
 });

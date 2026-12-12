@@ -16,4 +16,9 @@ class ApprovedState extends EventState
             'cancellation_reason' => $reason,
         ]);
     }
+
+    public function complete(): void
+    {
+        $this->completeIfEligible();
+    }
 }

@@ -20,4 +20,13 @@ class DraftState extends EventState
             'cancellation_reason' => $reason,
         ]);
     }
+
+    public function delete(): void
+    {
+        if ($this->event->status !== 'draft') {
+            abort(422, "Only 'draft' events can be deleted.");
+        }
+
+        $this->event->delete();
+    }
 }

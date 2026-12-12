@@ -49,7 +49,13 @@ class EventController extends Controller
     {
         $userId = $request->user()->id;
 
-        $query = Event::with(['category', 'series:id,name,status,owner_id', 'schedules', 'approvals.admin:id,full_name'])
+        $query = Event::with([
+            'category',
+            'series:id,name,status,owner_id',
+            'schedules',
+            'resourceAllocations.resource',
+            'approvals.admin:id,full_name',
+        ])
             ->where(function ($q) use ($userId) {
                 $q->where('organizer_id', $userId)
                 ->orWhereHas('series', fn ($sq) => $sq->where('owner_id', $userId));
@@ -159,6 +165,7 @@ class EventController extends Controller
             'category',
             'organizer:id,full_name,university_id,email,faculty',
             'schedules',
+            'resourceAllocations.resource',
             'approvals.admin:id,full_name',
             'series:id,name,status,owner_id'
         ]);
@@ -188,6 +195,7 @@ class EventController extends Controller
             'category',
             'organizer:id,full_name,university_id,faculty',
             'schedules',
+            'resourceAllocations.resource',
             'approvals.admin:id,full_name',
             'series:id,name,status,owner_id'
         ])->findOrFail($id);
@@ -273,6 +281,45 @@ class EventController extends Controller
         return response()->json([
             'message' => 'Event has been cancelled.',
             'event'   => $event->fresh(),
+        ]);
+    }
+
+    /**
+     * Organizer: Mark an ended event as completed once all venues have ended and resources are returned.
+     * PATCH /api/events/{id}/complete
+     */
+    public function complete(Request $request, int $id)
+    {
+        $event = Event::findOrFail($id);
+
+        if (!$event->canBeManagedBy($request->user())) {
+            return response()->json(['message' => 'Unauthorized: You do not own this event.'], 403);
+        }
+
+        $event->state()->complete();
+
+        return response()->json([
+            'message' => 'Event has been marked as completed.',
+            'event'   => $event->fresh(['category', 'schedules', 'resourceAllocations.resource']),
+        ]);
+    }
+
+    /**
+     * Organizer: Delete a draft event permanently from the database.
+     * DELETE /api/events/{id}
+     */
+    public function destroy(Request $request, int $id)
+    {
+        $event = Event::findOrFail($id);
+
+        if (!$event->canBeManagedBy($request->user())) {
+            return response()->json(['message' => 'Unauthorized: You do not own this event.'], 403);
+        }
+
+        $event->state()->delete();
+
+        return response()->json([
+            'message' => 'Draft event deleted successfully.',
         ]);
     }
 

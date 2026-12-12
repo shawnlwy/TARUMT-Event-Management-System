@@ -7,6 +7,13 @@ use Illuminate\Support\Facades\DB;
 
 class PendingApprovalState extends EventState
 {
+    public function unsubmit(): void
+    {
+        $this->event->update([
+            'status' => 'draft',
+        ]);
+    }
+
     public function review(string $decision, ?string $remarks, int $adminId): void
     {
         DB::transaction(function () use ($decision, $remarks, $adminId) {
