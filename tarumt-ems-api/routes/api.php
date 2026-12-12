@@ -165,10 +165,17 @@ Route::prefix('integration/v1')
 Route::get('/integration/v1/me/registration-summary', [RegistrationSummaryController::class, 'show'])
     ->middleware(['auth:sanctum', 'account.active', 'throttle:60,1']);
 
+Route::get('/venues/availability', [VenueController::class, 'availability'])
+    ->middleware(['auth:sanctum', 'account.active', 'role:admin,organizer']);
+
+Route::middleware(['auth:sanctum', 'account.active', 'role:organizer'])->prefix('organizer/venues')->group(function () {
+    Route::get('/{venueId}', [VenueController::class, 'organizerDetails'])->whereNumber('venueId');
+    Route::get('/{venueId}/floor-plan', [VenueFloorPlanController::class, 'organizerPreview'])->whereNumber('venueId');
+});
+
 Route::middleware(['auth:sanctum', 'account.active', 'role:admin'])->group(function () {
     Route::get('/venues', [VenueController::class, 'index']);
     Route::get('/venues/overview', [VenueController::class, 'overview']);
-    Route::get('/venues/availability', [VenueController::class, 'availability']);
     Route::get('/venue-bookings', [VenueController::class, 'bookingIndex']);
     Route::post('/venue-bookings', [VenueController::class, 'storeBooking']);
     Route::get('/venues/{venueId}/bookings', [VenueController::class, 'bookings'])->whereNumber('venueId');

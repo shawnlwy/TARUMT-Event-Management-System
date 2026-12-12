@@ -13,18 +13,19 @@ function imageExtension(image) {
   return 'png'
 }
 
-export default function VenueFloorPlanPreview({ venueId, venueCode }) {
+export default function VenueFloorPlanPreview({ venueId, venueCode, organizer = false }) {
   const [response, setResponse] = useState(null)
 
   useEffect(() => {
     const controller = new AbortController()
-    axios.get(`/api/venues/${venueId}/floor-plan`, { signal: controller.signal })
-      .then(({ data }) => setResponse({ image: previewImage(data) }))
+    const path = organizer ? '/api/organizer/venues/' : '/api/venues/'
+    axios.get(path + venueId + '/floor-plan', { signal: controller.signal })
+      .then(({ data }) => setResponse({ image: organizer ? data.image : previewImage(data) }))
       .catch(() => {
         if (!controller.signal.aborted) setResponse({ error: true })
       })
     return () => controller.abort()
-  }, [venueId])
+  }, [venueId, organizer])
 
   const image = response?.image
 
@@ -34,8 +35,8 @@ export default function VenueFloorPlanPreview({ venueId, venueCode }) {
       {image ? (
         <>
           <img className="floor-plan-view-image" src={image} alt="Venue floor plan" />
-          <div className="floor-plan-view-actions">
-            <a className="floor-plan-download" href={image} download={`${venueCode}-floor-plan.${imageExtension(image)}`}>
+          <div className={organizer ? 'floor-plan-view-actions organizer-floor-plan-download' : 'floor-plan-view-actions'}>
+            <a className="floor-plan-download" href={image} download={`${venueCode ?? 'venue'}-floor-plan.${imageExtension(image)}`}>
               <i className="bi bi-download" aria-hidden="true" /> Download Floor Plan Image
             </a>
           </div>

@@ -7,6 +7,7 @@ use App\Models\VenueBooking;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 
 final class VenueAvailability
 {
@@ -41,8 +42,19 @@ final class VenueAvailability
         return $venue;
     }
 
+    public function validatePeriod(CarbonImmutable $start, CarbonImmutable $end): void
+    {
+        if ($end <= $start || !$start->isSameDay($end) || $start->format('H:i') < '08:00' || $end->format('H:i') > '21:00'
+            || $start->minute % 30 !== 0 || $end->minute % 30 !== 0) {
+            throw ValidationException::withMessages([
+                'ends_at' => 'Choose a time between 8:00 AM and 9:00 PM on the same day, in 30-minute increments.',
+            ]);
+        }
+    }
+
     public function availableVenues(CarbonImmutable $start, CarbonImmutable $end): Collection
     {
+        $this->validatePeriod($start, $end);
         $occupied = $this->overlappingBookings($start, $end)->distinct()->pluck('venue_id')->flip();
         $venues = Venue::query()->orderBy('venue_id')->get()->keyBy('venue_id');
         $ancestorsOfOccupied = $venues->only($occupied->keys()->all())

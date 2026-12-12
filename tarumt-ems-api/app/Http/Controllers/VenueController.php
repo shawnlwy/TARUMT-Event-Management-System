@@ -54,15 +54,36 @@ class VenueController extends Controller
         $format = 'Y-m-d\TH:i';
         $data = $request->validate([
             'starts_at' => ['required', 'date_format:'.$format],
-        ], [], ['starts_at' => 'start time']);
+            'ends_at' => ['nullable', 'date_format:'.$format, 'after:starts_at'],
+        ], [], ['starts_at' => 'start time', 'ends_at' => 'end time']);
         $start = CarbonImmutable::createFromFormat('!'.$format, $data['starts_at'], 'Asia/Kuala_Lumpur');
-        if ($start->format('H:i') < '08:00' || $start->format('H:i') >= '21:00' || $start->minute % 30 !== 0) {
-            throw ValidationException::withMessages(['starts_at' => 'Choose a half-hour slot between 8:00 AM and 9:00 PM.']);
+        $end = isset($data['ends_at'])
+            ? CarbonImmutable::createFromFormat('!'.$format, $data['ends_at'], 'Asia/Kuala_Lumpur')
+            : $start->addMinutes(30);
+
+        $venues = $this->venueAvailability->availableVenues($start, $end);
+        if ($request->user()->role?->name === 'organizer') {
+            return response()->json($venues->map(fn (Venue $venue) => $venue->only([
+                'venue_id', 'venue_name', 'venue_type', 'floor', 'max_capacity',
+            ])));
         }
 
-        return response()->json($this->venueAvailability->availableVenues($start, $start->addMinutes(30)));
+        return response()->json($venues);
     }
 
+    public function organizerDetails(int $venueId): JsonResponse
+    {
+        $fields = ['venue_id', 'parent_venue_id', 'venue_name', 'venue_type', 'floor', 'max_capacity', 'is_bookable', 'description'];
+        $relatedFields = ['venue_id', 'parent_venue_id', 'venue_name', 'venue_type', 'floor', 'is_bookable'];
+        $venue = Venue::query()->where('status', 'active')->findOrFail($venueId, $fields);
+
+        return response()->json([
+            'venue' => $venue->only($fields),
+            'parent' => $venue->parent()->where('status', 'active')->first($relatedFields)?->only($relatedFields),
+            'children' => $venue->children()->where('status', 'active')->orderBy('venue_name')->get($relatedFields)
+                ->map(fn (Venue $child) => $child->only($relatedFields)),
+        ]);
+    }
     public function bookings(Request $request, int $venueId): JsonResponse
     {
         $data = $request->validate(['week' => ['required', 'date_format:Y-m-d']]);
@@ -71,6 +92,7 @@ class VenueController extends Controller
 
         $bookings = $venue->bookings()
             ->with(['venue:venue_id,venue_name', 'event:id,title', 'requester:id,full_name', 'approver:id,full_name'])
+            ->whereIn('status', ['approved', 'completed'])
             ->where('start_datetime', '<', $start->addWeek()->utc())
             ->where('end_datetime', '>', $start->utc())
             ->orderBy('start_datetime')

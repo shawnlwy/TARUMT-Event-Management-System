@@ -50,6 +50,8 @@ export default function EventDetailPage() {
   }
   if (!event) return <PageLoading />
 
+  const venueName = event.venue?.venue_name ?? event.venue?.name ?? '—'
+  const canOpenVenue = roleOf(user) === 'organizer' && event.venue?.status === 'active' && event.venue.venue_id
   const sessions = event.schedules ?? []
   const date = dateParts(event.next_session_at)
   const taken = event.max_capacity - (event.seats_left ?? 0)
@@ -113,7 +115,9 @@ export default function EventDetailPage() {
             </div>
             <div>
               <dt><i className="bi bi-geo-alt" /> Where</dt>
-              <dd>{event.venue ? `${event.venue.name}, ${event.venue.block_location}` : 'Venue to be confirmed'}</dd>
+              <dd>{canOpenVenue
+                ? <Link to={'/organizer/venues/' + event.venue.venue_id}>{venueName}</Link>
+                : venueName}</dd>
             </div>
             <div>
               <dt><i className="bi bi-person" /> Organiser</dt>

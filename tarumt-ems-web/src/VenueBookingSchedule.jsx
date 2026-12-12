@@ -42,7 +42,7 @@ export default function VenueBookingSchedule({ venueId, venueCode }) {
   const loading = response?.key !== requestKey
   const error = !loading && response.error
   const bookings = loading ? [] : response.bookings
-  const occupied = bookings.filter(({ status }) => ['pending', 'approved', 'completed'].includes(status)).map((booking) => ({
+  const occupied = bookings.map((booking) => ({
     ...booking, start: Date.parse(booking.starts_at), end: Date.parse(booking.ends_at),
   }))
 
@@ -88,8 +88,7 @@ export default function VenueBookingSchedule({ venueId, venueCode }) {
                 const matches = occupied.filter((booking) => booking.start < start + slotLength && booking.end > start)
                 const labels = matches.filter((booking) => index === 0 || booking.start >= start)
                 const description = matches.map((booking) => `${booking.event_title ?? 'Manual Booking'} (${booking.status})`).join(', ')
-                const tone = matches.some((booking) => booking.status === 'approved') ? 'booking-approved'
-                  : matches.some((booking) => booking.status === 'completed') ? 'booking-completed' : 'booking-pending'
+                const tone = matches.some((booking) => booking.status === 'approved') ? 'booking-approved' : 'booking-completed'
                 return <td key={day} className={matches.length ? tone : undefined} title={description || undefined}>
                   {description && <span className="sr-only">{description}</span>}
                   {labels.map((booking) => <span aria-hidden="true" className="slot-title" key={booking.id}>{booking.event_title ?? 'Manual Booking'}</span>)}
@@ -100,7 +99,6 @@ export default function VenueBookingSchedule({ venueId, venueCode }) {
         </div>}
       <div className="schedule-legend" aria-label="Booking status legend">
         <span className="status booking-approved">Approved</span>
-        <span className="status booking-pending">Pending</span>
         <span className="status booking-completed">Completed</span>
       </div>
     </section>

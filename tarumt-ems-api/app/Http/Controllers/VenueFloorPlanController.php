@@ -32,6 +32,20 @@ class VenueFloorPlanController extends Controller
         ]);
     }
 
+    public function organizerPreview(int $venueId): JsonResponse
+    {
+        $venue = Venue::query()->where('status', 'active')
+            ->findOrFail($venueId, ['venue_id', 'floor_plan_type', 'floor_plan_image']);
+
+        $image = match ($venue->floor_plan_type) {
+            'drawn' => VenueFloorPlan::query()->whereKey($venueId)->value('preview_png'),
+            'upload' => $venue->floor_plan_image,
+            default => null,
+        };
+
+        return response()->json(['image' => $image]);
+    }
+
     public function updateType(Request $request, int $venueId): JsonResponse
     {
         $data = $request->validate([

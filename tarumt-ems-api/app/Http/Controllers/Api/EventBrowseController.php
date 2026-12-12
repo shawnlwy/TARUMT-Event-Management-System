@@ -90,7 +90,10 @@ class EventBrowseController extends Controller
             'category',
             'organizer:id,full_name,email,faculty',
             'schedules' => fn ($q) => $q->orderBy('start_datetime'),
-            'venueBookings' => fn ($q) => $q->where('status', 'approved')->with('venue:id,name,block_location'),
+            'venueBookings' => fn ($q) => $q->whereIn('status', ['approved', 'completed'])
+                ->with('venue:venue_id,venue_name,status')
+                ->orderBy('start_datetime')
+                ->orderBy('id'),
         ]);
 
         $this->decorate($event);

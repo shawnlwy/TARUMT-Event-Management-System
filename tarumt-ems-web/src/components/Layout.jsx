@@ -36,6 +36,7 @@ export default function Layout() {
       { to: '/venue-bookings', title: 'Venue Booking', icon: 'calendar-check' },
     ] : []),
     { to: '/events', title: 'Events', icon: 'calendar3' },
+    ...(roleOf(user) === 'organizer' ? [{ to: '/organizer/venues', title: 'Venue', icon: 'geo-alt' }] : []),
     ...(canAttend(user) ? [{ to: '/my/registrations', title: 'My registrations', icon: 'ticket-perforated' }] : []),
     ...(canManage(user) ? [{ to: '/organizer/events', title: admin ? 'All events' : 'My events', icon: 'clipboard-check' }] : []),
     ...(canHelpRun(user) ? [{ to: '/staff/events', title: 'Staff events', icon: 'people' }] : []),

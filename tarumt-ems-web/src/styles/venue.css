@@ -377,7 +377,6 @@
   .floor-workspace { min-height: 0; overflow: auto; overflow-anchor: none; background: radial-gradient(circle, #9ba9c37d 1px, transparent 1px) 0 0 / 16px 16px, #e9edf6; }
   .floor-editor-help { flex: none; padding: 8px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.79rem; }
   .floor-exit-dialog { width: min(500px, calc(100% - 28px)); }
-  .floor-exit-dialog .actions { margin-top: 18px; flex-wrap: wrap; }
   .floor-exit-dialog [role=alert] { margin-top: 10px; }
   .floor-stage { display: flex; align-items: center; justify-content: center; width: max-content; min-width: 100%; min-height: 100%; padding: 28px; }
   .floor-frame { position: relative; flex: none; outline: 2px solid #141414; }

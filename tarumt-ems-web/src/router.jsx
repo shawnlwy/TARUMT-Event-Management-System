@@ -19,6 +19,7 @@ import AdminHomePage from './pages/AdminHomePage'
 import VenueBookingPage from './pages/VenueBookingPage'
 import VenueManagementPage from './pages/VenueManagementPage'
 import VenueOverviewPage from './pages/VenueOverviewPage'
+import OrganizerVenuePage from './pages/OrganizerVenuePage'
 
 export const router = createBrowserRouter([
   {
@@ -49,6 +50,13 @@ export const router = createBrowserRouter([
             children: [
               { path: 'organizer/events', element: <OrganizerEventsPage /> },
               { path: 'events/:eventId/report', element: <AttendanceReportPage /> },
+            ],
+          },
+          {
+            element: <RoleRoute roles={['organizer']} area="Browsing venues" />,
+            children: [
+              { path: 'organizer/venues', element: <OrganizerVenuePage /> },
+              { path: 'organizer/venues/:venueId', element: <OrganizerVenuePage /> },
             ],
           },
           // The participant list — also open to staff the organizer

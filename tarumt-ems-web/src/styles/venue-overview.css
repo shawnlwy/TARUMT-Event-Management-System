@@ -112,7 +112,7 @@
 
   .venue-overview-search {
     display: grid;
-    grid-template-columns: minmax(145px, 200px) minmax(185px, 235px) auto;
+    grid-template-columns: minmax(145px, 200px) repeat(2, minmax(120px, 175px)) auto;
     justify-content: start;
     align-items: end;
     gap: 12px;
@@ -155,11 +155,25 @@
     .venue-overview-ring { animation: none; transition: none; }
     .venue-overview-chart:hover .venue-overview-ring { scale: 1; }
   }
+  .organizer-venue-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .organizer-availability-table { min-width: 530px; }
+  .organizer-floor-plan-download { justify-content: center; }
+  .organizer-venue-name { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+  .organizer-venue-name:hover { color: var(--brand); }
+  .organizer-bookable-value { display: flex; align-items: center; gap: 9px; }
+  .organizer-bookable-value .venue-switch:disabled { opacity: 1; }
+
   @media (max-width: 960px) {
     .venue-overview-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 
-  @media (max-width: 620px) {
+  @media (max-width: 760px) {
+    .organizer-venue-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .venue-overview-search { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .venue-overview-search button { justify-self: start; }
+  }
+
+  @media (max-width: 470px) {
     .venue-overview-ranking { padding: 20px 22px; }
   .venue-overview-ranking h2 { margin-bottom: 16px; }
   .venue-overview-ranking ol { display: grid; gap: 12px; margin: 0; padding-inline-start: 22px; }

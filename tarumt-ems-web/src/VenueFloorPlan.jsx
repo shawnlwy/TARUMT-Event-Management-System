@@ -1131,11 +1131,11 @@ export default function VenueFloorPlan({ venueId, onDraftSave, initialDraft, onT
       <h2 id={id + "-exit"}>Save changes before exiting?</h2>
       <p>Changes to the floor plan will be lost if you exit without saving.</p>
       {error && <p role="alert">{error}</p>}
-      <div className="actions">
+      <footer className="venue-confirm-actions">
         <button type="button" onClick={() => exitDialog.current.close()} disabled={saving}>Keep editing</button>
         <button type="button" className="danger" onClick={discardAndExit} disabled={saving}>Exit without saving</button>
         <button type="button" className="primary" onClick={() => save(true)} disabled={saving}>{saving ? 'Saving…' : 'Save and exit'}</button>
-      </div>
+      </footer>
     </dialog>
     </dialog>
   </div>
