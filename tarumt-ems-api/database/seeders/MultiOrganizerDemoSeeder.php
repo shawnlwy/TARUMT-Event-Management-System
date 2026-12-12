@@ -456,6 +456,67 @@ class MultiOrganizerDemoSeeder extends Seeder
             $subject->recordSubmissionEvent($sub, 'submitted');
         }
 
-        $this->command?->info('MultiOrganizerDemoSeeder done: organizer2..organizer5@tarumt.edu.my (password: password) + 8 events (4 completed, 4 upcoming).');
+        // =====================================================================
+        // ORGANIZER 6 (liewjy-wm23@tarc.edu.my): 1 Completed Event (ready for live feedback & email alert testing)
+        // =====================================================================
+        $org6 = User::firstOrCreate(
+            ['email' => 'liewjy-wm23@tarc.edu.my'],
+            [
+                'role_id' => $organizerRole->id,
+                'university_id' => 'ORG1006',
+                'full_name' => 'Liew Jia Yi',
+                'password' => $defaultPassword,
+                'phone' => '012-8899001',
+                'faculty' => 'FOCS',
+                'status' => 'active',
+            ]
+        );
+
+        $evt6Ended = Event::firstOrCreate(
+            ['title' => 'TAR UMT Cloud & API Integration Workshop 2026'],
+            [
+                'organizer_id' => $org6->id,
+                'category_id' => $workshopCat->id,
+                'description' => 'Completed hands-on REST API, Laravel Sanctum, and cloud deployment workshop organized by FOCS.',
+                'max_capacity' => 60,
+                'registration_deadline' => $this->klTime(-5, 17),
+                'status' => 'completed',
+                'published_at' => $this->klTime(-12, 9),
+            ]
+        );
+        EventSchedule::firstOrCreate(
+            ['event_id' => $evt6Ended->id, 'session_title' => 'API & Cloud Practical Lab'],
+            ['start_datetime' => $this->klTime(-2, 10), 'end_datetime' => $this->klTime(-2, 13)]
+        );
+
+        // Register & QR check-in demo students (student3 left un-submitted so user can submit & test email alert!)
+        $registerAndCheckIn($student1, $evt6Ended, $org6, true);
+        $registerAndCheckIn($student3, $evt6Ended, $org6, true);
+        $assignApprovedStaff($staff1, $evt6Ended, $org6);
+
+        $form6 = FeedbackForm::firstOrCreate(
+            ['event_id' => $evt6Ended->id],
+            [
+                'title' => 'Post-Event Feedback: Cloud & API Integration Workshop',
+                'description' => 'Share your feedback on the hands-on API integration lab and speaker delivery.',
+                'is_open' => true,
+                'closes_at' => now()->addDays(14),
+            ]
+        );
+        FeedbackQuestion::firstOrCreate(
+            ['form_id' => $form6->id, 'display_order' => 1],
+            ['target_type' => 'event', 'question_text' => 'How practical and clear was the REST API hands-on session?', 'question_type' => 'rating', 'is_required' => true]
+        );
+        FeedbackQuestion::firstOrCreate(
+            ['form_id' => $form6->id, 'display_order' => 2],
+            ['target_type' => 'event', 'question_text' => 'Which topic was most helpful to you?', 'question_type' => 'multiple_choice', 'options_json' => ['REST API Design', 'Sanctum Authentication', 'Observer Pattern', 'Cloud Deployment'], 'is_required' => true]
+        );
+        FeedbackQuestion::firstOrCreate(
+            ['form_id' => $form6->id, 'display_order' => 3],
+            ['target_type' => 'event', 'question_text' => 'Any suggestions for future workshops?', 'question_type' => 'text', 'is_required' => false]
+        );
+        $defaultOrgQuestions->ensureAttached($form6);
+
+        $this->command?->info('MultiOrganizerDemoSeeder done: organizer2..organizer5@tarumt.edu.my & liewjy-wm23@tarc.edu.my (password: password) + completed & upcoming events.');
     }
 }
