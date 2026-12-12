@@ -2,9 +2,11 @@
  * Author: [Your Full Name]
  * Module: Module 5 - Event Feedback & Evaluation Module
  * Functions: 5. Response Management, 6. Feedback Analysis, 7. Statistics & Visualization, 8. Evaluation Report
- * Visibility:
- *   - Organizer: views Event Feedback (Participant) analytics, observer telemetry, responses, and reports ONLY.
- *   - Admin: views BOTH Event Feedback (Participant) AND Staff Organizer Evaluation analytics, observer telemetry, and reports.
+ * Enhancements:
+ *   - Sentiment Breakdown (Positive / Neutral / Negative) & Top Keywords Cloud
+ *   - Official Printable TAR UMT Evaluation Summary Header & Post-Event Reflection Notes / Action Plan
+ *   - Anonymous response privacy badges (identity masked server-side for Organizers)
+ *   - 4-Observer live telemetry panel
  */
 
 import { useEffect, useState } from 'react';
@@ -26,6 +28,15 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
+  // Feature #8: Organizer / Admin Reflection Notes & Action Plan
+  const [reflectionNotes, setReflectionNotes] = useState('');
+  const [savingNotes, setSavingNotes] = useState(false);
+  const [notesNotice, setNotesNotice] = useState(null);
+
+  // Observer telemetry show-more toggles (default: show 5)
+  const [showAllAlerts, setShowAllAlerts] = useState(false);
+  const [showAllAudit, setShowAllAudit] = useState(false);
+
   const loadData = async () => {
     if (!form || !canManage) return;
     setLoading(true);
@@ -39,7 +50,9 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
           ...(searchTerm ? { search: searchTerm } : {}),
         }),
       ]);
-      setAnalytics(analyticsRes.data.data);
+      const anaData = analyticsRes.data.data;
+      setAnalytics(anaData);
+      setReflectionNotes(anaData?.form?.reflection_notes || '');
       setResponses(responsesRes.data.data || []);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load analytics.');
@@ -51,12 +64,33 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
   useEffect(() => {
     setAnalytics(null);
     setResponses([]);
+    setNotesNotice(null);
+    setShowAllAlerts(false);
+    setShowAllAudit(false);
     loadData();
   }, [form?.id, canManage, ratingFilter, evalTypeFilter, isAdmin]);
 
   const handleSearch = (e) => {
     e.preventDefault();
     loadData();
+  };
+
+  const handleSaveReflection = async (e) => {
+    e.preventDefault();
+    if (!form) return;
+    setSavingNotes(true);
+    setNotesNotice(null);
+    try {
+      const res = await feedbackApi.updateReflectionNotes(form.id, reflectionNotes);
+      setNotesNotice({ type: 'success', text: res.data.message });
+      setAnalytics((prev) =>
+        prev ? { ...prev, form: { ...prev.form, reflection_notes: res.data.data.reflection_notes } } : prev
+      );
+    } catch (err) {
+      setNotesNotice({ type: 'error', text: err.response?.data?.message || 'Failed to save reflection notes.' });
+    } finally {
+      setSavingNotes(false);
+    }
   };
 
   const handleExportCsv = async () => {
@@ -78,7 +112,7 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
   };
 
   const handleDeleteResponse = async (submissionId) => {
-    if (!window.confirm('Delete this feedback response? Observers will automatically recalculate statistics.')) return;
+    if (!window.confirm('Delete this feedback response? All 4 Observers will automatically recalculate statistics.')) return;
     try {
       await feedbackApi.deleteSubmission(submissionId);
       await onRefresh();
@@ -107,8 +141,7 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
         <h3>No Feedback Form Created Yet</h3>
         <p className="muted mt-xs">
           <strong>{event.title}</strong> does not have a feedback form yet. Switch to the{' '}
-          <strong>Manage Form &amp; Questions</strong> tab above to create one, or select an event that says{' '}
-          <strong>Form Open</strong> (such as <em>TAR UMT Full-Stack Web Security Workshop 2026</em>).
+          <strong>Manage Form &amp; Questions</strong> tab above to create one.
         </p>
       </div>
     );
@@ -181,6 +214,18 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
     <div className="stack">
       {error && <div className="alert alert-error">{error}</div>}
 
+      {/* Official Print-Only Report Header */}
+      {analytics && (
+        <div className="m5-print-banner print-only">
+          <h2>TAR UMT Event Management System — Official Evaluation Summary</h2>
+          <p>
+            <strong>Event:</strong> {event.title} ({event.category || 'Event'} · {event.status}) |{' '}
+            <strong>Organizer:</strong> {event.organizer_name} | <strong>Generated:</strong>{' '}
+            {new Date(analytics.generated_at).toLocaleString()}
+          </p>
+        </div>
+      )}
+
       <div className="card no-print">
         <div className="card-header">
           <div>
@@ -191,7 +236,8 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
             </h3>
             <p className="muted">
               {event.title} ({event.status}) · Organizer: {event.organizer_name}
-              {!canViewOrganizerEval && ' · Showing Participant Event Feedback only (Staff Organizer Evaluations are Admin-only)'}
+              {!canViewOrganizerEval &&
+                ' · Showing Participant Event Feedback only (Staff Organizer Evaluations are Admin-only)'}
             </p>
           </div>
           <div className="row gap-sm">
@@ -199,7 +245,7 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
               Refresh
             </button>
             <button type="button" className="btn btn-secondary" onClick={() => window.print()}>
-              Print Report
+              Print Official Report
             </button>
             <button type="button" className="btn btn-primary" onClick={handleExportCsv}>
               Export CSV Report
@@ -249,7 +295,7 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
               <div className="kpi-card">
                 <span className="kpi-label">Low-Rating Alerts (≤ 2★)</span>
                 <div className="kpi-value">{analytics.summary.low_rating_count}</div>
-                <small className="muted">Monitored by LowRatingAlertObserver</small>
+                <small className="muted">Monitored by LowRatingAlert &amp; EmailAlert Observers</small>
               </div>
             </div>
 
@@ -315,12 +361,47 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
               </div>
             )}
 
+            {/* Feature #8: Official Evaluation Summary / Organizer Reflection Notes & Action Plan */}
+            <div className="card">
+              <div className="card-header">
+                <div>
+                  <h3>Post-Event Reflection Notes &amp; Action Plan</h3>
+                  <p className="muted">
+                    Document key takeaways and concrete improvements for future TAR UMT events (included in Official
+                    Printed Report &amp; CSV Export).
+                  </p>
+                </div>
+              </div>
+
+              {notesNotice && <div className={`alert alert-${notesNotice.type} mb-xs`}>{notesNotice.text}</div>}
+
+              {/* Print view renders clean paragraph */}
+              <div className="print-only">
+                <p>{reflectionNotes || 'No post-event reflection notes recorded.'}</p>
+              </div>
+
+              <form onSubmit={handleSaveReflection} className="stack-sm no-print">
+                <textarea
+                  rows={3}
+                  maxLength={3000}
+                  placeholder="e.g., Test hall Wi-Fi and AV microphones 30 minutes prior; extend hands-on lab Q&A by 20 minutes next semester..."
+                  value={reflectionNotes}
+                  onChange={(e) => setReflectionNotes(e.target.value)}
+                />
+                <div>
+                  <button type="submit" className="btn btn-primary btn-sm" disabled={savingNotes}>
+                    {savingNotes ? 'Saving Notes...' : 'Save Reflection Notes'}
+                  </button>
+                </div>
+              </form>
+            </div>
+
             {/* Observer Pattern Activity Panel */}
             <div className="card observer-card">
-              <h3>Observer Pattern Live Telemetry</h3>
+              <h3>Observer Pattern Live Telemetry (4 Observers Active)</h3>
               <p className="muted">
-                Real-time state updated by <code>RatingStatisticsObserver</code>, <code>LowRatingAlertObserver</code>,
-                and <code>EvaluationAuditObserver</code>.
+                Real-time state updated by <code>RatingStatisticsObserver</code>, <code>LowRatingAlertObserver</code>,{' '}
+                <code>EvaluationAuditObserver</code>, and <code>EmailAlertObserver</code>.
               </p>
 
               <div className="two-col mt-sm">
@@ -329,17 +410,35 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
                   {analytics.observer_activity.low_rating_alerts.length === 0 ? (
                     <p className="muted">No low-rating alerts recorded.</p>
                   ) : (
-                    <div className="stack-xs">
-                      {analytics.observer_activity.low_rating_alerts.map((alert) => (
-                        <div key={alert.id} className="alert-item">
-                          <strong>{alert.overall_rating} ★ Low Rating</strong>{' '}
-                          <span className="badge badge-warning">
-                            {alert.evaluation_label || 'Participant Event Feedback'}
-                          </span>
-                          {alert.comments_preview && <p className="muted">&ldquo;{alert.comments_preview}&rdquo;</p>}
+                    <>
+                      <div className="stack-xs">
+                        {(showAllAlerts
+                          ? analytics.observer_activity.low_rating_alerts
+                          : analytics.observer_activity.low_rating_alerts.slice(0, 5)
+                        ).map((alert) => (
+                          <div key={alert.id} className="alert-item">
+                            <strong>{alert.overall_rating} ★ Low Rating</strong>{' '}
+                            <span className="badge badge-warning">
+                              {alert.evaluation_label || 'Participant Event Feedback'}
+                            </span>
+                            {alert.comments_preview && <p className="muted">&ldquo;{alert.comments_preview}&rdquo;</p>}
+                          </div>
+                        ))}
+                      </div>
+                      {analytics.observer_activity.low_rating_alerts.length > 5 && (
+                        <div className="mt-sm no-print">
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-secondary"
+                            onClick={() => setShowAllAlerts((v) => !v)}
+                          >
+                            {showAllAlerts
+                              ? 'Show Less'
+                              : `Show More (${analytics.observer_activity.low_rating_alerts.length - 5} more)`}
+                          </button>
                         </div>
-                      ))}
-                    </div>
+                      )}
+                    </>
                   )}
                 </div>
 
@@ -348,35 +447,54 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
                   {analytics.observer_activity.audit_log.length === 0 ? (
                     <p className="muted">No observer audit events cached yet.</p>
                   ) : (
-                    <div className="stack-xs">
-                      {analytics.observer_activity.audit_log.slice(0, 6).map((entry, idx) => (
-                        <div key={idx} className="audit-item">
-                          <span className="badge badge-muted">{entry.action}</span>{' '}
-                          <span
-                            className={`badge ${
-                              entry.evaluation_type === 'organizer' ? 'badge-role' : 'badge-success'
-                            }`}
+                    <>
+                      <div className="stack-xs">
+                        {(showAllAudit
+                          ? analytics.observer_activity.audit_log
+                          : analytics.observer_activity.audit_log.slice(0, 5)
+                        ).map((entry, idx) => (
+                          <div key={idx} className="audit-item">
+                            <span className="badge badge-muted">{entry.action}</span>{' '}
+                            <span
+                              className={`badge ${
+                                entry.evaluation_type === 'organizer' ? 'badge-role' : 'badge-success'
+                              }`}
+                            >
+                              {entry.evaluation_type || 'event'}
+                            </span>{' '}
+                            {entry.is_anonymous && <span className="badge badge-muted">Anon</span>}{' '}
+                            <strong>{entry.user_name}</strong> ({entry.overall_rating} ★)
+                          </div>
+                        ))}
+                      </div>
+                      {analytics.observer_activity.audit_log.length > 5 && (
+                        <div className="mt-sm no-print">
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-secondary"
+                            onClick={() => setShowAllAudit((v) => !v)}
                           >
-                            {entry.evaluation_type || 'event'}
-                          </span>{' '}
-                          <strong>{entry.user_name}</strong> ({entry.overall_rating} ★)
+                            {showAllAudit
+                              ? 'Show Less'
+                              : `Show More (${analytics.observer_activity.audit_log.length - 5} more)`}
+                          </button>
                         </div>
-                      ))}
-                    </div>
+                      )}
+                    </>
                   )}
                 </div>
               </div>
             </div>
 
-            {/* Response Management Table */}
-            <div className="card">
-              <div className="card-header">
+            {/* Response Management Table (Interactive on screen; excluded from Printed Official Report) */}
+            <div className="card no-print">
+              <div className="m5-response-header">
                 <h3>
                   {canViewOrganizerEval
                     ? `All Feedback & Organizer Evaluations (${responses.length})`
                     : `Participant Event Feedback Responses (${responses.length})`}
                 </h3>
-                <form onSubmit={handleSearch} className="row gap-sm no-print">
+                <form onSubmit={handleSearch} className="m5-filter-bar no-print">
                   {canViewOrganizerEval && (
                     <select value={evalTypeFilter} onChange={(e) => setEvalTypeFilter(e.target.value)}>
                       <option value="">All Evaluation Types</option>
@@ -394,6 +512,7 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
                   </select>
                   <input
                     type="text"
+                    className="m5-filter-search"
                     placeholder="Search name, ID, comment..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
@@ -423,18 +542,23 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
                       {responses.map((sub) => (
                         <tr key={sub.id}>
                           <td>
-                            <span
-                              className={`badge ${
-                                sub.evaluation_type === 'organizer' ? 'badge-role' : 'badge-success'
-                              }`}
-                            >
-                              {sub.evaluation_type === 'organizer' ? 'Staff → Organizer' : 'Participant → Event'}
-                            </span>
+                            <div className="stack-xs">
+                              <span
+                                className={`badge ${
+                                  sub.evaluation_type === 'organizer' ? 'badge-role' : 'badge-success'
+                                }`}
+                              >
+                                {sub.evaluation_type === 'organizer' ? 'Staff → Organizer' : 'Participant → Event'}
+                              </span>
+                              {sub.is_anonymous && <span className="badge badge-muted">Anonymous</span>}
+                              {sub.updated_at && <span className="badge badge-info">Edited</span>}
+                            </div>
                           </td>
                           <td>
                             <strong>{sub.user?.full_name}</strong>
                             <div className="muted">
-                              {sub.user?.university_id} · {sub.user?.role?.name}
+                              {sub.user?.university_id}
+                              {sub.user?.faculty && sub.user?.faculty !== '—' ? ` · ${sub.user.faculty}` : ''}
                             </div>
                           </td>
                           <td>
@@ -451,7 +575,12 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
                               ))}
                             </div>
                           </td>
-                          <td>{new Date(sub.submitted_at).toLocaleString()}</td>
+                          <td>
+                            {new Date(sub.submitted_at).toLocaleString()}
+                            {sub.updated_at && (
+                              <div className="muted">Edited: {new Date(sub.updated_at).toLocaleString()}</div>
+                            )}
+                          </td>
                           {isAdmin && (
                             <td className="no-print">
                               <button

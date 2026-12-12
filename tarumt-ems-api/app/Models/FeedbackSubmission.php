@@ -6,8 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 class FeedbackSubmission extends Model
 {
     public $timestamps = false;
-    protected $fillable = ['form_id', 'user_id', 'evaluation_type', 'overall_rating', 'comments', 'submitted_at'];
-    protected $casts = ['submitted_at' => 'datetime'];
+    protected $fillable = ['form_id', 'user_id', 'evaluation_type', 'is_anonymous', 'overall_rating', 'comments', 'submitted_at', 'updated_at'];
+    protected $casts = ['is_anonymous' => 'boolean', 'submitted_at' => 'datetime', 'updated_at' => 'datetime'];
 
     public function form() { return $this->belongsTo(FeedbackForm::class, 'form_id'); }
     public function user() { return $this->belongsTo(User::class); }

@@ -19,6 +19,10 @@ use App\Models\FeedbackQuestion;
 use App\Models\FeedbackSubmission;
 use App\Services\Feedback\DefaultOrganizerQuestionsService;
 use App\Services\Feedback\FeedbackAuthorizationService;
+use BaconQrCode\Renderer\Image\SvgImageBackEnd;
+use BaconQrCode\Renderer\ImageRenderer;
+use BaconQrCode\Renderer\RendererStyle\RendererStyle;
+use BaconQrCode\Writer;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -395,6 +399,86 @@ class FeedbackFormController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Feedback form deleted successfully.',
+        ]);
+    }
+
+    /**
+     * Generate a shareable SVG QR Code & direct feedback link for an event (Event Organizer ONLY).
+     * Reuses BaconQrCode installed in the project so checked-in participants can scan directly to /events/{id}/feedback.
+     */
+    public function qrCode(Request $request, int $formId): JsonResponse
+    {
+        $form = FeedbackForm::with('event')->find($formId);
+        if (!$form) {
+            return response()->json(['status' => 'error', 'message' => 'Feedback form not found.'], 404);
+        }
+
+        $user = $request->user()->loadMissing('role');
+        if ($this->authService->isAdmin($user) || !$this->authService->canManageEventFeedback($user, $form->event)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Forbidden: Only the event organizer can generate the shareable feedback QR code.',
+            ], 403);
+        }
+
+        $frontendBase = rtrim((string) env('FRONTEND_URL', 'http://localhost:5173'), '/');
+        $shareUrl = "{$frontendBase}/events/{$form->event_id}/feedback";
+
+        $renderer = new ImageRenderer(
+            new RendererStyle(220, 2),
+            new SvgImageBackEnd()
+        );
+        $writer = new Writer($renderer);
+        $qrSvg = $writer->writeString($shareUrl);
+
+        return response()->json([
+            'status' => 'success',
+            'data' => [
+                'form_id' => $form->id,
+                'event_id' => $form->event_id,
+                'event_title' => $form->event?->title,
+                'share_url' => $shareUrl,
+                'qr_svg' => $qrSvg,
+            ],
+        ]);
+    }
+
+    /**
+     * Save Organizer / Admin post-event reflection notes & action plan for the official evaluation report.
+     */
+    public function updateReflection(Request $request, int $formId): JsonResponse
+    {
+        $form = FeedbackForm::with('event')->find($formId);
+        if (!$form) {
+            return response()->json(['status' => 'error', 'message' => 'Feedback form not found.'], 404);
+        }
+
+        $user = $request->user()->loadMissing('role');
+        if (!$this->authService->canManageEventFeedback($user, $form->event)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Forbidden: Only the event organizer or an admin can update reflection notes.',
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'reflection_notes' => ['nullable', 'string', 'max:3000'],
+        ]);
+
+        $cleanNotes = isset($validated['reflection_notes'])
+            ? trim(strip_tags((string) $validated['reflection_notes']))
+            : null;
+
+        $form->reflection_notes = $cleanNotes !== '' ? $cleanNotes : null;
+        $form->save();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Post-event reflection notes saved successfully.',
+            'data' => [
+                'form_id' => $form->id,
+                'reflection_notes' => $form->reflection_notes,
+            ],
         ]);
     }
 }

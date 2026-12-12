@@ -9,6 +9,21 @@ import { getSessionNotice } from '../../utils/authStorage'
 import { useAuth } from '../../context/useAuth'
 import { useUi } from '../../context/useUi'
 
+function signInDestination(search) {
+  const redirect = new URLSearchParams(search).get('redirect')
+  if (!redirect?.startsWith('/')) return '/dashboard'
+
+  try {
+    const target = new URL(redirect, window.location.origin)
+    if (target.origin === window.location.origin && !target.pathname.startsWith('//') && target.pathname !== '/login') {
+      return target.pathname + target.search + target.hash
+    }
+  } catch {
+    // Use the dashboard for malformed redirect URLs.
+  }
+  return '/dashboard'
+}
+
 function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -54,7 +69,7 @@ function LoginPage() {
         return
       }
       notify('Login successful.')
-      navigate('/dashboard', { replace: true })
+      navigate(signInDestination(location.search), { replace: true })
     } catch (error) {
       setError(getApiError(error))
     } finally {
@@ -71,7 +86,7 @@ function LoginPage() {
         onSuccess={() => {
           setChallenge(null)
           notify('Login successful.')
-          navigate('/dashboard', { replace: true })
+          navigate(signInDestination(location.search), { replace: true })
         }}
       />
     )

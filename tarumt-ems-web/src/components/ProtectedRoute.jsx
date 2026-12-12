@@ -13,7 +13,16 @@ export default function ProtectedRoute() {
       </div>
     )
   }
-  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  if (!user) {
+    const target = `${location.pathname}${location.search}`
+    return (
+      <Navigate
+        to={`/login?redirect=${encodeURIComponent(target)}`}
+        replace
+        state={{ from: target }}
+      />
+    )
+  }
 
   return <Outlet />
 }

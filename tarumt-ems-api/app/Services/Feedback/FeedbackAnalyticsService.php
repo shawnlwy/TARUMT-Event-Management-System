@@ -3,9 +3,8 @@
 /**
  * Author: [Your Full Name]
  * Module: Module 5 - Event Feedback & Evaluation Module
- * Description: Aggregates feedback analytics, observer telemetry, and safe CSV evaluation reports.
- *              - Organizer view ($includeOrganizerEvaluation = false): Event Feedback ('event') ONLY.
- *              - Admin view ($includeOrganizerEvaluation = true): Both Event Feedback ('event') and Staff Organizer Evaluation ('organizer').
+ * Description: Aggregates feedback analytics, Sentiment & Top Keywords analysis, Admin category &
+ *              organizer performance overview, observer telemetry, and safe CSV evaluation reports.
  */
 
 namespace App\Services\Feedback;
@@ -22,6 +21,28 @@ use Illuminate\Support\Facades\Cache;
 
 class FeedbackAnalyticsService
 {
+    private const POSITIVE_WORDS = [
+        'great', 'excellent', 'good', 'engaging', 'helpful', 'useful', 'clear', 'awesome', 'amazing',
+        'informative', 'practical', 'professional', 'smooth', 'friendly', 'well', 'love', 'loved',
+        'enjoy', 'enjoyed', 'impressive', 'cool', 'super', 'valuable', 'effective', 'organized', 'nice',
+        'thank', 'thanks', 'best', 'recommend', 'inspiring', 'interactive', 'insightful',
+    ];
+
+    private const NEGATIVE_WORDS = [
+        'bad', 'poor', 'rushed', 'dropped', 'slow', 'boring', 'confusing', 'unclear', 'late', 'delay',
+        'delayed', 'echo', 'echoed', 'hard', 'difficult', 'crowded', 'noisy', 'issue', 'issues',
+        'problem', 'problems', 'disorganized', 'short', 'long', 'hot', 'cold', 'broken', 'fail',
+        'failed', 'worst', 'terrible', 'weak', 'lack', 'missing', 'unsatisfactory',
+    ];
+
+    private const STOP_WORDS = [
+        'the', 'and', 'for', 'that', 'this', 'with', 'was', 'were', 'are', 'have', 'has', 'had', 'not',
+        'but', 'you', 'your', 'our', 'their', 'they', 'from', 'about', 'into', 'more', 'very', 'also',
+        'can', 'could', 'would', 'should', 'will', 'just', 'than', 'then', 'when', 'what', 'which',
+        'there', 'here', 'all', 'any', 'some', 'please', 'next', 'time', 'before', 'after', 'during',
+        'too', 'much', 'many', 'really', 'quite', 'been', 'being', 'did', 'does', 'doing', 'make',
+    ];
+
     private function summarizeSubset(Collection $subset): array
     {
         $total = $subset->count();
@@ -55,9 +76,94 @@ class FeedbackAnalyticsService
     }
 
     /**
-     * Build analytics & observer telemetry scoped by role:
-     * - Organizer ($includeOrganizerEvaluation = false): Event Feedback ONLY.
-     * - Admin ($includeOrganizerEvaluation = true): Event Feedback + Staff Organizer Evaluation.
+     * Analyze sentiment (Positive / Neutral / Negative) and extract top recurring keywords
+     * from comments and open-ended text answers.
+     *
+     * @return array<string, mixed>
+     */
+    private function analyzeSentimentAndKeywords(Collection $submissions): array
+    {
+        $positive = 0;
+        $neutral = 0;
+        $negative = 0;
+        $wordCounts = [];
+
+        foreach ($submissions as $sub) {
+            $texts = [];
+            if (is_string($sub->comments) && trim($sub->comments) !== '') {
+                $texts[] = $sub->comments;
+            }
+            foreach ($sub->answers ?? [] as $ans) {
+                if (is_string($ans->answer_text) && trim($ans->answer_text) !== '' && $ans->rating_value === null) {
+                    $texts[] = $ans->answer_text;
+                }
+            }
+
+            $combined = strtolower(implode(' ', $texts));
+            $words = preg_split('/[^a-z0-9-]+/i', $combined, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+            $posScore = 0;
+            $negScore = 0;
+            foreach ($words as $w) {
+                if (in_array($w, self::POSITIVE_WORDS, true)) {
+                    $posScore++;
+                }
+                if (in_array($w, self::NEGATIVE_WORDS, true)) {
+                    $negScore++;
+                }
+                if (strlen($w) >= 3 && !in_array($w, self::STOP_WORDS, true) && !ctype_digit($w)) {
+                    $wordCounts[$w] = ($wordCounts[$w] ?? 0) + 1;
+                }
+            }
+
+            // Combine text sentiment with overall rating as a tie-breaker
+            if ($posScore > $negScore) {
+                $positive++;
+            } elseif ($negScore > $posScore) {
+                $negative++;
+            } else {
+                if ((int) $sub->overall_rating >= 4) {
+                    $positive++;
+                } elseif ((int) $sub->overall_rating <= 2) {
+                    $negative++;
+                } else {
+                    $neutral++;
+                }
+            }
+        }
+
+        $total = $submissions->count();
+        arsort($wordCounts);
+        $topKeywords = [];
+        foreach (array_slice($wordCounts, 0, 12, true) as $word => $count) {
+            $topKeywords[] = [
+                'word' => $word,
+                'count' => $count,
+                'sentiment' => in_array($word, self::POSITIVE_WORDS, true)
+                    ? 'positive'
+                    : (in_array($word, self::NEGATIVE_WORDS, true) ? 'negative' : 'neutral'),
+            ];
+        }
+
+        return [
+            'positive' => [
+                'count' => $positive,
+                'percentage' => $total > 0 ? round(($positive / $total) * 100, 1) : 0.0,
+            ],
+            'neutral' => [
+                'count' => $neutral,
+                'percentage' => $total > 0 ? round(($neutral / $total) * 100, 1) : 0.0,
+            ],
+            'negative' => [
+                'count' => $negative,
+                'percentage' => $total > 0 ? round(($negative / $total) * 100, 1) : 0.0,
+            ],
+            'top_keywords' => $topKeywords,
+        ];
+    }
+
+    /**
+     * Build analytics, sentiment/keyword insights, reflection notes, & observer telemetry scoped by role.
      *
      * @return array<string, mixed>
      */
@@ -86,7 +192,8 @@ class FeedbackAnalyticsService
             ? $this->summarizeSubset($organizerSubs)
             : null;
 
-        // Cross-module participation metrics (Module 4 tables)
+        $sentimentAnalysis = $this->analyzeSentimentAndKeywords($submissions);
+
         $registeredCount = EventRegistration::query()
             ->where('event_id', $form->event_id)
             ->where('status', 'registered')
@@ -104,7 +211,6 @@ class FeedbackAnalyticsService
             ? round(($eventSubs->count() / $denominator) * 100, 1)
             : 0.0;
 
-        // Per-question analysis (filtered to 'event' only for Organizer; both for Admin)
         $questionBreakdown = [];
         foreach ($form->questions as $question) {
             $targetType = $question->target_type ?? 'event';
@@ -163,7 +269,6 @@ class FeedbackAnalyticsService
             $questionBreakdown[] = $entry;
         }
 
-        // Filter Observer telemetry for Organizer so staff organizer evaluations are never exposed to Organizers
         $rawAlerts = Cache::get("feedback_low_rating_alerts_{$form->id}", []);
         $rawAudit = Cache::get("feedback_audit_log_{$form->id}", []);
         $cachedStats = Cache::get("event_rating_stats_{$form->event_id}");
@@ -191,6 +296,7 @@ class FeedbackAnalyticsService
                 'description' => $form->description,
                 'is_open' => $form->is_open,
                 'closes_at' => $form->closes_at?->toIso8601String(),
+                'reflection_notes' => $form->reflection_notes,
             ],
             'event' => [
                 'id' => $form->event?->id,
@@ -210,6 +316,7 @@ class FeedbackAnalyticsService
             ],
             'event_feedback' => $eventSummary,
             'organizer_evaluation' => $organizerSummary,
+            'sentiment_analysis' => $sentimentAnalysis,
             'rating_distribution' => $overallSummary['rating_distribution'],
             'question_breakdown' => $questionBreakdown,
             'observer_activity' => [
@@ -222,7 +329,8 @@ class FeedbackAnalyticsService
     }
 
     /**
-     * Build CSV Evaluation Report with formula-injection neutralization and role scoping.
+     * Build CSV Evaluation Report with formula-injection neutralization, reflection notes,
+     * sentiment summary, and anonymous identity masking for non-Admin exports.
      */
     public function buildEvaluationCsv(FeedbackForm $form, bool $includeOrganizerEvaluation = false): string
     {
@@ -259,10 +367,19 @@ class FeedbackAnalyticsService
             fputcsv($handle, ['Staff Organizer Rating (Average)', $analytics['organizer_evaluation']['average_rating'] . ' / 5 (' . $analytics['organizer_evaluation']['total_responses'] . ' responses)']);
         }
         fputcsv($handle, ['Participant Response Rate (%)', $analytics['summary']['response_rate_percent'] . '%']);
+        fputcsv($handle, ['Sentiment (Positive / Neutral / Negative)', sprintf(
+            '%s%% / %s%% / %s%%',
+            $analytics['sentiment_analysis']['positive']['percentage'],
+            $analytics['sentiment_analysis']['neutral']['percentage'],
+            $analytics['sentiment_analysis']['negative']['percentage']
+        )]);
         fputcsv($handle, ['Low Ratings (<= 2 Stars)', $analytics['summary']['low_rating_count']]);
+        if (!empty($analytics['form']['reflection_notes'])) {
+            fputcsv($handle, ['Post-Event Reflection / Action Plan', $this->safeCsvCell($analytics['form']['reflection_notes'])]);
+        }
         fputcsv($handle, []);
 
-        fputcsv($handle, ['Submission ID', 'Evaluation Type', 'University ID', 'Member Name', 'Role', 'Faculty', 'Rating', 'Comments', 'Submitted At', 'Question Answers']);
+        fputcsv($handle, ['Submission ID', 'Evaluation Type', 'Anonymous', 'University ID', 'Member Name', 'Role', 'Faculty', 'Rating', 'Comments', 'Submitted At', 'Question Answers']);
 
         foreach ($submissions as $sub) {
             $answerParts = [];
@@ -276,13 +393,21 @@ class FeedbackAnalyticsService
                 ? 'Organizer Evaluation (Staff)'
                 : 'Event Feedback (Participant)';
 
+            $maskIdentity = (bool) $sub->is_anonymous && !$includeOrganizerEvaluation;
+            $uniId = $maskIdentity ? 'Anonymous' : ($sub->user?->university_id ?? '');
+            $memberName = $maskIdentity
+                ? (($sub->evaluation_type ?? 'event') === 'organizer' ? 'Anonymous Staff' : 'Anonymous Participant')
+                : ($sub->user?->full_name ?? '');
+            $faculty = $maskIdentity ? '-' : ($sub->user?->faculty ?? '');
+
             fputcsv($handle, [
                 $sub->id,
                 $evalLabel,
-                $this->safeCsvCell($sub->user?->university_id ?? ''),
-                $this->safeCsvCell($sub->user?->full_name ?? ''),
+                $sub->is_anonymous ? 'Yes' : 'No',
+                $this->safeCsvCell($uniId),
+                $this->safeCsvCell($memberName),
                 $this->safeCsvCell($sub->user?->role?->name ?? ''),
-                $this->safeCsvCell($sub->user?->faculty ?? ''),
+                $this->safeCsvCell($faculty),
                 $sub->overall_rating,
                 $this->safeCsvCell($sub->comments ?? ''),
                 $sub->submitted_at?->toDateTimeString() ?? '',
@@ -298,7 +423,7 @@ class FeedbackAnalyticsService
     }
 
     /**
-     * Build system-wide Admin analytics overview across ALL events and ALL organizers.
+     * Build system-wide Admin analytics overview across ALL events, ALL organizers, and ALL event categories.
      *
      * @return array<string, mixed>
      */
@@ -320,13 +445,9 @@ class FeedbackAnalyticsService
         $eventSummary = $this->summarizeSubset($eventSubs);
         $organizerSummary = $this->summarizeSubset($organizerSubs);
 
-        // Event status breakdown for donut chart
         $statusCounts = $events->groupBy('status')->map->count()->all();
-
-        // Group submissions by event_id
         $subsByEvent = $allSubmissions->groupBy(fn ($s) => $s->form?->event_id);
 
-        // Per-event performance chart data
         $eventPerformance = $events->map(function (Event $event) use ($subsByEvent) {
             $subs = $subsByEvent->get($event->id, collect());
             $evS = $subs->where('evaluation_type', 'event');
@@ -347,7 +468,27 @@ class FeedbackAnalyticsService
             ];
         })->values();
 
-        // Per-organizer performance ranking across all organizers in the system
+        // Category Performance breakdown (Workshop, Seminar, Competition, Exhibition, etc.)
+        $categoryPerformance = $events
+            ->groupBy(fn (Event $e) => $e->category?->name ?? 'General')
+            ->map(function (Collection $catEvents, string $categoryName) use ($subsByEvent) {
+                $catSubs = $catEvents->pluck('id')->flatMap(fn ($eid) => $subsByEvent->get($eid, collect()));
+                $evS = $catSubs->where('evaluation_type', 'event');
+                $orgS = $catSubs->where('evaluation_type', 'organizer');
+
+                return [
+                    'category' => $categoryName,
+                    'total_events' => $catEvents->count(),
+                    'completed_events' => $catEvents->where('status', 'completed')->count(),
+                    'event_avg_rating' => $evS->count() > 0 ? round((float) $evS->avg('overall_rating'), 2) : 0.0,
+                    'event_response_count' => $evS->count(),
+                    'organizer_avg_rating' => $orgS->count() > 0 ? round((float) $orgS->avg('overall_rating'), 2) : 0.0,
+                    'organizer_response_count' => $orgS->count(),
+                ];
+            })
+            ->sortByDesc(fn ($c) => [$c['event_avg_rating'], $c['organizer_avg_rating'], $c['total_events']])
+            ->values();
+
         $organizers = User::query()
             ->whereHas('role', fn ($q) => $q->where('name', 'organizer'))
             ->orderBy('id')
@@ -380,13 +521,11 @@ class FeedbackAnalyticsService
             ];
         })->sortByDesc(fn ($row) => [$row['staff_organizer_avg'], $row['participant_event_avg']])->values();
 
-        // Low-rated Events: events whose overall average Event Rating <= 2.0 (with at least 1 participant feedback)
         $lowRatedEvents = $eventPerformance
             ->filter(fn ($e) => $e['event_response_count'] > 0 && $e['event_avg_rating'] <= 2.0)
             ->sortBy(fn ($e) => [$e['event_avg_rating'], -$e['event_response_count']])
             ->values();
 
-        // Low-rated Organizers: organizers whose overall average Staff Organizer Rating <= 2.0 (with at least 1 staff evaluation)
         $lowRatedOrganizers = $organizerPerformance
             ->filter(fn ($o) => $o['staff_evaluation_count'] > 0 && $o['staff_organizer_avg'] <= 2.0)
             ->sortBy(fn ($o) => [$o['staff_organizer_avg'], -$o['staff_evaluation_count']])
@@ -409,6 +548,7 @@ class FeedbackAnalyticsService
             'low_event_rating_list' => $lowRatedEvents->all(),
             'low_organizer_rating_list' => $lowRatedOrganizers->all(),
             'status_breakdown' => $statusCounts,
+            'category_performance' => $categoryPerformance,
             'event_rating_distribution' => $eventSummary['rating_distribution'],
             'organizer_rating_distribution' => $organizerSummary['rating_distribution'],
             'event_performance' => $eventPerformance,
