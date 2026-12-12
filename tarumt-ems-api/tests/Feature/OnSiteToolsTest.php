@@ -90,7 +90,7 @@ class OnSiteToolsTest extends TestCase
         ])->json();
 
         $this->actingAs($otherOrganizer)->deleteJson("/api/events/{$event->id}/attendance/{$log['id']}")->assertStatus(403);
-        $this->actingAs(User::factory()->role('admin')->create())->deleteJson("/api/events/{$event->id}/attendance/{$log['id']}")->assertStatus(403);
+        $this->actingAsMfaAdmin(User::factory()->role('admin')->create())->deleteJson("/api/events/{$event->id}/attendance/{$log['id']}")->assertStatus(403);
         // Reaching this event's record through another event's URL.
         $this->actingAs($otherOrganizer)->deleteJson("/api/events/{$other->id}/attendance/{$log['id']}")->assertNotFound();
 
@@ -156,7 +156,7 @@ class OnSiteToolsTest extends TestCase
         $this->student(['university_id' => 'SOMEONE0001']);
 
         $this->actingAs($this->student())->postJson("/api/events/{$event->id}/walk-ins", ['university_id' => 'SOMEONE0001'])->assertStatus(403);
-        $this->actingAs(User::factory()->role('admin')->create())->postJson("/api/events/{$event->id}/walk-ins", ['university_id' => 'SOMEONE0001'])->assertStatus(403);
+        $this->actingAsMfaAdmin(User::factory()->role('admin')->create())->postJson("/api/events/{$event->id}/walk-ins", ['university_id' => 'SOMEONE0001'])->assertStatus(403);
         $this->actingAs(User::factory()->role('organizer')->create())->postJson("/api/events/{$event->id}/walk-ins", ['university_id' => 'SOMEONE0001'])->assertStatus(403);
     }
 
@@ -176,7 +176,7 @@ class OnSiteToolsTest extends TestCase
         $this->assertStringContainsString("'=HYPERLINK", $lines[1]);
         $this->assertStringStartsWith('"Waiting list",1,', $lines[2]);
 
-        $this->actingAs(User::factory()->role('admin')->create())->get("/api/events/{$event->id}/participants/export")->assertOk();
+        $this->actingAsMfaAdmin(User::factory()->role('admin')->create())->get("/api/events/{$event->id}/participants/export")->assertOk();
         $this->actingAs($this->student())->get("/api/events/{$event->id}/participants/export")->assertStatus(403);
     }
 

@@ -27,7 +27,7 @@ class AccountStatusTest extends TestCase
             'password' => 'password',
         ]);
 
-        $response->assertStatus(422);
+        $response->assertForbidden();
         $this->assertGuest();
     }
 

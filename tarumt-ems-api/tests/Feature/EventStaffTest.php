@@ -84,7 +84,8 @@ class EventStaffTest extends TestCase
         // Organizers run their own events and admins only oversee, so
         // neither applies to help at someone else's.
         foreach (['organizer', 'admin'] as $role) {
-            $this->actingAs(User::factory()->role($role)->create())
+            $user = User::factory()->role($role)->create();
+            ($role === 'admin' ? $this->actingAsMfaAdmin($user) : $this->actingAs($user))
                 ->postJson("/api/events/{$event->id}/staff-applications")->assertForbidden();
         }
 
@@ -185,7 +186,7 @@ class EventStaffTest extends TestCase
 
         $this->actingAs(User::factory()->role('organizer')->create())
             ->patchJson("/api/events/{$event->id}/staff/{$application['id']}", ['decision' => 'approve'])->assertForbidden();
-        $this->actingAs(User::factory()->role('admin')->create())
+        $this->actingAsMfaAdmin(User::factory()->role('admin')->create())
             ->patchJson("/api/events/{$event->id}/staff/{$application['id']}", ['decision' => 'approve'])->assertForbidden();
 
         $this->actingAs($organizer)->patchJson("/api/events/{$event->id}/staff/{$application['id']}", ['decision' => 'approve'])->assertOk();

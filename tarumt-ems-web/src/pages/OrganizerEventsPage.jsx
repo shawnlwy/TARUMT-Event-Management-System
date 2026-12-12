@@ -7,7 +7,7 @@ import EmptyState from '../components/EmptyState'
 import EventCover from '../components/EventCover'
 import PageHeader from '../components/PageHeader'
 import PageLoading from '../components/PageLoading'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import { dateParts, formatDateTime } from '../lib/format'
 import { roleOf } from '../lib/roles'
 

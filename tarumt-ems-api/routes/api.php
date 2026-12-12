@@ -7,7 +7,6 @@
 
 use App\Http\Controllers\Api\AttendanceController;
 use App\Http\Controllers\Api\AttendanceReportController;
-use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\EventBrowseController;
 use App\Http\Controllers\Api\EventRegistrationController;
 use App\Http\Controllers\Api\EventScheduleController;
@@ -25,16 +24,7 @@ use App\Http\Controllers\VenueFloorPlanController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/user', function (Request $request) {
-    return $request->user()->load('role');
-})->middleware('auth:sanctum');
-
-// --- Auth shim (Module 4 Sanctum SPA session auth) ---
-Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
-Route::middleware('auth:sanctum')->group(function () {
-    Route::post('/logout', [AuthController::class, 'logout']);
-    Route::get('/me', [AuthController::class, 'me']);
-});
+require __DIR__.'/account.php';
 
 // --- Module 5: Optional Bearer-Token Auth Helper (for Thunder Client / Postman testing) ---
 Route::prefix('feedback-auth')->group(function () {
@@ -49,11 +39,11 @@ Route::get('/webservices/events/{eventId}/rating-summary', [FeedbackAnalyticsCon
 
 // --- Module 4: Public read-only event browsing ---
 Route::get('/registration/events', [EventBrowseController::class, 'index']);
-Route::get('/registration/events/{event}', [EventBrowseController::class, 'show']);
+Route::get('/registration/events/{event}', [EventBrowseController::class, 'show'])->middleware('admin.mfa');
 Route::get('/events/{event}/schedules', [EventScheduleController::class, 'index']);
 
 // --- Authenticated APIs (Module 4 + Module 5) ---
-Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
+Route::middleware(['auth:sanctum', 'account.active', 'admin.mfa'])->group(function () {
     // ---------------------------------------------------------------------
     // Module 4: Attendee side — members, and organizers attending others' events
     // ---------------------------------------------------------------------
@@ -163,17 +153,17 @@ Route::prefix('integration/v1')
 // registration summary, forwarding that person's Sanctum token — so this one
 // authenticates the user, not a service key. See RegistrationSummaryController.
 Route::get('/integration/v1/me/registration-summary', [RegistrationSummaryController::class, 'show'])
-    ->middleware(['auth:sanctum', 'account.active', 'throttle:60,1']);
+    ->middleware(['auth:sanctum', 'account.active', 'admin.mfa', 'throttle:60,1']);
 
 Route::get('/venues/availability', [VenueController::class, 'availability'])
-    ->middleware(['auth:sanctum', 'account.active', 'role:admin,organizer']);
+    ->middleware(['auth:sanctum', 'account.active', 'admin.mfa', 'role:admin,organizer']);
 
-Route::middleware(['auth:sanctum', 'account.active', 'role:organizer,member'])->prefix('organizer/venues')->group(function () {
+Route::middleware(['auth:sanctum', 'account.active', 'admin.mfa', 'role:organizer,member'])->prefix('organizer/venues')->group(function () {
     Route::get('/{venueId}', [VenueController::class, 'organizerDetails'])->whereNumber('venueId');
     Route::get('/{venueId}/floor-plan', [VenueFloorPlanController::class, 'organizerPreview'])->whereNumber('venueId');
 });
 
-Route::middleware(['auth:sanctum', 'account.active', 'role:admin'])->group(function () {
+Route::middleware(['auth:sanctum', 'account.active', 'admin.mfa', 'role:admin'])->group(function () {
     Route::get('/venues', [VenueController::class, 'index']);
     Route::get('/venues/overview', [VenueController::class, 'overview']);
     Route::get('/venue-bookings', [VenueController::class, 'bookingIndex']);

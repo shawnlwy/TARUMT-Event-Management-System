@@ -7,7 +7,19 @@ import AttendanceReportPage from './pages/AttendanceReportPage'
 import CheckInScannerPage from './pages/CheckInScannerPage'
 import EventDetailPage from './pages/EventDetailPage'
 import EventsListPage from './pages/EventsListPage'
-import LoginPage from './pages/LoginPage'
+import LoginPage from './pages/account/LoginPage'
+import RegisterPage from './pages/account/RegisterPage'
+import ForgotPasswordPage from './pages/account/ForgotPasswordPage'
+import VerifyOtpPage from './pages/account/VerifyOtpPage'
+import ResetPasswordPage from './pages/account/ResetPasswordPage'
+import DashboardPage from './pages/account/DashboardPage'
+import ProfilePage from './pages/account/ProfilePage'
+import ChangePasswordPage from './pages/account/ChangePasswordPage'
+import AdminUsersPage from './pages/account/AdminUsersPage'
+import AccountAuditLogsPage from './pages/account/AccountAuditLogsPage'
+import AccessDeniedPage from './pages/account/AccessDeniedPage'
+import GuestRoute from './routes/GuestRoute'
+import './styles/account.css'
 import MyRegistrationsPage from './pages/MyRegistrationsPage'
 import OrganizerEventsPage from './pages/OrganizerEventsPage'
 import OrganizerParticipantsPage from './pages/OrganizerParticipantsPage'
@@ -27,12 +39,25 @@ export const router = createBrowserRouter([
     element: <Layout />,
     children: [
       { index: true, element: <Navigate to="/events" replace /> },
-      { path: 'login', element: <LoginPage /> },
+      {
+        element: <GuestRoute />,
+        children: [
+          { path: 'login', element: <LoginPage /> },
+          { path: 'register', element: <RegisterPage /> },
+          { path: 'forgot-password', element: <ForgotPasswordPage /> },
+          { path: 'verify-otp', element: <VerifyOtpPage /> },
+          { path: 'reset-password', element: <ResetPasswordPage /> },
+        ],
+      },
       { path: 'events', element: <EventsListPage /> },
       { path: 'events/:eventId', element: <EventDetailPage /> },
       {
         element: <ProtectedRoute />,
         children: [
+          { path: 'dashboard', element: <DashboardPage /> },
+          { path: 'profile', element: <ProfilePage /> },
+          { path: 'change-password', element: <ChangePasswordPage /> },
+          { path: '403', element: <AccessDeniedPage /> },
           // Attendee pages — members, and organizers attending
           // someone else's event. Admins manage; they don't attend.
           {
@@ -82,6 +107,8 @@ export const router = createBrowserRouter([
             element: <RoleRoute roles={['admin']} area="Administration" />,
             children: [
               { path: 'admin/home', element: <AdminHomePage /> },
+              { path: 'admin/users', element: <AdminUsersPage /> },
+              { path: 'admin/audit-logs', element: <AccountAuditLogsPage /> },
               { path: 'venues', element: <VenueManagementPage /> },
               { path: 'venues/overview', element: <VenueOverviewPage /> },
               { path: 'venue-bookings', element: <VenueBookingPage /> },

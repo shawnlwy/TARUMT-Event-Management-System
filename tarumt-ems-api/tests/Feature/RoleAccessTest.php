@@ -60,21 +60,21 @@ class RoleAccessTest extends TestCase
         $admin = $this->user('admin');
 
         // Read-only oversight of every event.
-        $this->actingAs($admin)->getJson('/api/organizer/events')->assertOk()->assertJsonCount(1);
-        $this->actingAs($admin)->getJson("/api/events/{$event->id}/participants")->assertOk();
-        $this->actingAs($admin)->getJson("/api/events/{$event->id}/attendance-report")->assertOk();
+        $this->actingAsMfaAdmin($admin)->getJson('/api/organizer/events')->assertOk()->assertJsonCount(1);
+        $this->actingAsMfaAdmin($admin)->getJson("/api/events/{$event->id}/participants")->assertOk();
+        $this->actingAsMfaAdmin($admin)->getJson("/api/events/{$event->id}/attendance-report")->assertOk();
 
         // No changes to someone else's event.
-        $this->actingAs($admin)->postJson("/api/events/{$event->id}/check-in", [
+        $this->actingAsMfaAdmin($admin)->postJson("/api/events/{$event->id}/check-in", [
             'method' => 'qr_scan', 'qr_token' => $registration['qr_token'],
         ])->assertStatus(403);
-        $this->actingAs($admin)->patchJson("/api/events/{$event->id}/capacity", ['max_capacity' => 99])->assertStatus(403);
-        $this->actingAs($admin)->deleteJson("/api/registrations/{$registration['id']}")->assertStatus(403);
+        $this->actingAsMfaAdmin($admin)->patchJson("/api/events/{$event->id}/capacity", ['max_capacity' => 99])->assertStatus(403);
+        $this->actingAsMfaAdmin($admin)->deleteJson("/api/registrations/{$registration['id']}")->assertStatus(403);
 
         // Never an attendee, and never holds anyone's ticket.
-        $this->actingAs($admin)->postJson("/api/events/{$event->id}/register")->assertStatus(403);
-        $this->actingAs($admin)->getJson('/api/my/registrations')->assertStatus(403);
-        $this->actingAs($admin)->get("/api/registrations/{$registration['id']}/qr-code")->assertStatus(403);
+        $this->actingAsMfaAdmin($admin)->postJson("/api/events/{$event->id}/register")->assertStatus(403);
+        $this->actingAsMfaAdmin($admin)->getJson('/api/my/registrations')->assertStatus(403);
+        $this->actingAsMfaAdmin($admin)->get("/api/registrations/{$registration['id']}/qr-code")->assertStatus(403);
     }
 
     public function test_a_member_not_on_the_events_staff_cannot_check_anyone_in(): void

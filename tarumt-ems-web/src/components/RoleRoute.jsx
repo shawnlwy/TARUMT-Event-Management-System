@@ -1,6 +1,6 @@
 import { Button } from 'react-bootstrap'
 import { Link, Outlet } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import { homeFor, roleOf } from '../lib/roles'
 import EmptyState from './EmptyState'
 import PageHeader from './PageHeader'

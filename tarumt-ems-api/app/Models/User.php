@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class User extends Authenticatable
 {
@@ -20,7 +21,7 @@ class User extends Authenticatable
 
     protected function casts(): array
     {
-        return ['password' => 'hashed', 'last_login_at' => 'datetime'];
+        return ['password' => 'hashed', 'last_login_at' => 'datetime', 'archived_at' => 'datetime'];
     }
 
     public function role()
@@ -42,12 +43,13 @@ class User extends Authenticatable
     {
         return $this->hasMany(FeedbackSubmission::class);
     }
-
-    // --- Module 4 addition -------------------------------------------------
-
-    /** True when this user's role is the given one (admin, member, organizer). */
     public function hasRole(string $name): bool
     {
         return $this->role?->name === $name;
     }
+
+    public function mfaSetting(): HasOne
+{
+    return $this->hasOne(UserMfaSetting::class);
+}
 }

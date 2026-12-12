@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, Button, Col, Dropdown, Row, Spinner } from 'react-bootstrap'
 import { Link, useLocation, useParams } from 'react-router-dom'
-import client, { API_BASE } from '../api/client'
+import client from '../api/client'
 import Agenda from '../components/Agenda'
 import ConfirmDialog from '../components/ConfirmDialog'
 import EventCover from '../components/EventCover'
 import PageHeader from '../components/PageHeader'
 import PageLoading from '../components/PageLoading'
 import StatusBadge from '../components/StatusBadge'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import { markSeen } from '../lib/statusChanges'
 import { googleCalendarUrl, outlookCalendarUrl } from '../lib/calendar'
 import { downloadFile } from '../lib/download'
@@ -311,6 +311,27 @@ function AddToCalendar({ registration, schedules, busy, onIcs }) {
   )
 }
 
+function TicketQrImage({ path }) {
+  const [image, setImage] = useState(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    let imageUrl
+    client.get(path, { responseType: 'blob', signal: controller.signal }).then(({ data }) => {
+      if (controller.signal.aborted) return
+      imageUrl = URL.createObjectURL(data)
+      setImage(imageUrl)
+    }).catch(() => {
+      if (!controller.signal.aborted) setImage(false)
+    })
+    return () => {
+      controller.abort()
+      if (imageUrl) URL.revokeObjectURL(imageUrl)
+    }
+  }, [path])
+
+  if (!image) return <p role="status">{image === false ? 'Could not load the check-in QR code.' : 'Loading QR code…'}</p>
+  return <img src={image} alt="Check-in QR code" width={160} height={160} />
+}
 function TicketPanel({ registration, onChanged, isOwner }) {
   const [calendarBusy, setCalendarBusy] = useState(false)
   const [calendarError, setCalendarError] = useState(null)
@@ -398,7 +419,7 @@ function TicketPanel({ registration, onChanged, isOwner }) {
       </div>
       <div className="ticket-stub">
         <div className="qr-frame">
-          <img src={`${API_BASE}/api/registrations/${registration.id}/qr-code?v=${ticketVersion}`} alt="Check-in QR code" width={160} height={160} />
+          <TicketQrImage key={ticketVersion} path={`/api/registrations/${registration.id}/qr-code?v=${ticketVersion}`} />
         </div>
         <span className="registration-code">#{String(registration.id).padStart(5, '0')}</span>
       </div>

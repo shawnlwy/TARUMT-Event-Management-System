@@ -87,7 +87,7 @@ class AccountAndVisibilityRulesTest extends TestCase
             'method' => 'manual', 'registration_id' => $ticket['id'], 'schedule_id' => $session->id,
         ])->assertCreated();
         $log = $this->actingAs($organizer)->getJson("/api/events/{$event->id}/attendance")->assertOk();
-        $admin = $this->actingAs(User::factory()->role('admin')->create())->getJson("/api/registrations/{$ticket['id']}")->assertOk();
+        $admin = $this->actingAsMfaAdmin(User::factory()->role('admin')->create())->getJson("/api/registrations/{$ticket['id']}")->assertOk();
 
         foreach ([$checkIn, $log, $admin] as $response) {
             $this->assertStringNotContainsString($ticket['qr_token'], $response->getContent());

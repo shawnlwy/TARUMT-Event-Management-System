@@ -2,6 +2,8 @@
 
 namespace Tests;
 
+use App\Models\User;
+use App\Services\TokenService;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
@@ -19,6 +21,12 @@ abstract class TestCase extends BaseTestCase
      * The body of a registration request. Registering needs nothing from the
      * client except, when there's a timetable clash, an acknowledgement.
      */
+    protected function actingAsMfaAdmin(User $user): static
+    {
+        $token = $user->createToken('test-mfa-session', [TokenService::ADMIN_MFA_ABILITY])->accessToken;
+        return $this->actingAs($user->withAccessToken($token), 'sanctum');
+    }
+
     protected function registrationPayload(array $overrides = []): array
     {
         return $overrides;

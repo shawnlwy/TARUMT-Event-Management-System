@@ -120,7 +120,7 @@ class EventLifecycleRulesTest extends TestCase
 
         $this->actingAs($student)->getJson("/api/registrations/{$registration['id']}")
             ->assertJsonPath('qr_token', $registration['qr_token']);
-        $adminView = $this->actingAs(User::factory()->role('admin')->create())
+        $adminView = $this->actingAsMfaAdmin(User::factory()->role('admin')->create())
             ->getJson("/api/registrations/{$registration['id']}")->assertOk()->json();
 
         $this->assertArrayNotHasKey('qr_token', $adminView);

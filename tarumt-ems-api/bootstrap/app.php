@@ -12,10 +12,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->statefulApi();
+        $middleware->api(prepend: [\App\Http\Middleware\AuthenticateBrowserSession::class]);
         $middleware->alias([
             'account.active' => \App\Http\Middleware\EnsureAccountIsActive::class,
             'role' => \App\Http\Middleware\EnsureUserHasRole::class,
+            'admin.mfa' => \App\Http\Middleware\EnsureAdminMfaVerified::class,
             'service' => \App\Http\Middleware\AuthenticateService::class,
         ]);
     })

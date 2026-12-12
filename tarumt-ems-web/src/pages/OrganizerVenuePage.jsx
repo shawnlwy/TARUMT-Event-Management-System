@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import axios from '../api/client'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import { roleOf } from '../lib/roles'
 import { venueDisplayName } from '../lib/venueDisplayName'
 import CampusMapButton from '../components/CampusMapButton'

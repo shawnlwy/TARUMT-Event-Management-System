@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Alert, Button } from 'react-bootstrap'
 import { Link, useLocation } from 'react-router-dom'
 import client from '../api/client'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import { canAttend, canHelpRun } from '../lib/roles'
 import { acknowledge, diffStatuses } from '../lib/statusChanges'
 

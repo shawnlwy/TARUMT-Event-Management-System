@@ -1,0 +1,229 @@
+/* Dialog */
+
+.confirm-dialog {
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  padding: 28px;
+  border: 1px solid var(--ems-border);
+  border-radius: 20px;
+  background: #f6fbff;
+  color: var(--color-text);
+  box-shadow: var(--ems-shadow);
+  text-align: center;
+}
+
+.confirm-dialog::backdrop {
+  background: rgba(15, 35, 52, 0.48);
+  backdrop-filter: blur(6px);
+}
+
+.confirm-icon {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  margin: 0 auto 16px;
+  border-radius: 50%;
+  background: #dceff8;
+  color: var(--color-primary);
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.confirm-dialog h2 {
+  margin: 0 0 12px;
+  font-size: 21px;
+}
+
+.confirm-dialog p {
+  margin: 0 0 24px;
+  color: var(--ems-muted);
+  line-height: 1.6;
+}
+
+.confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+/* Toast */
+
+.ui-toast {
+  position: fixed;
+  top: max(24px, env(safe-area-inset-top, 0px));
+  left: 50%;
+  z-index: 1000;
+  transform: translateX(-50%);
+  width: max-content;
+  animation: toast-slide-in 300ms ease-out both;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: min(400px, calc(100vw - 48px));
+  padding: 15px 18px;
+  border: 1px solid #bbdfd0;
+  border-radius: 12px;
+  background: #f0fdf4;
+  color: #166534;
+  box-shadow: var(--ems-shadow);
+}
+
+@keyframes toast-slide-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -100%);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.ui-toast.error {
+  border-color: #fecaca;
+  background: #fff1f2;
+  color: #991b1b;
+}
+
+.ui-toast-message {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+
+.ui-toast-close {
+  flex-shrink: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 22px;
+}
+
+/* Password */
+
+.password-strength {
+  margin-top: 4px;
+  color: var(--ems-muted);
+  font-size: 12px;
+}
+
+.strength-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.strength-meter {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  margin: 8px 0;
+}
+
+.strength-meter span {
+  height: 4px;
+  border-radius: 4px;
+  background: #cbd5e1;
+}
+
+.strength-meter .filled {
+  background: #b45309;
+}
+
+.strength-meter.score-5 .filled {
+  background: #15803d;
+}
+
+.strength-rules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 10px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.strength-rules li {
+  display: flex;
+  gap: 5px;
+  align-items: baseline;
+}
+
+.strength-rules .met {
+  color: #166534;
+}
+
+/* Loading */
+
+.ui-skeleton {
+  width: 100%;
+  max-width: 100%;
+  padding: 20px;
+  color: var(--ems-muted);
+  text-align: left;
+  font-size: 13px;
+}
+
+.ui-skeleton-lines {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.ui-skeleton-line {
+  height: 32px;
+  border-radius: 8px;
+  background: linear-gradient(100deg, #dce7ee 25%, #f5f9fc 50%, #dce7ee 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s linear infinite;
+}
+
+@keyframes skeleton-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Error */
+
+.ui-error-page {
+  min-height: 100vh;
+}
+
+/* Accessibility */
+
+.ui-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Responsive */
+
+@media (max-width: 420px) {
+  .strength-rules {
+    grid-template-columns: 1fr;
+  }
+
+  .ui-toast {
+    top: max(12px, env(safe-area-inset-top, 0px));
+    max-width: calc(100vw - 24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-skeleton-line,
+  .ui-toast {
+    animation: none;
+  }
+}
