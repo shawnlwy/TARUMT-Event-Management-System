@@ -13,7 +13,13 @@ import { useEffect, useState } from 'react';
 import { feedbackApi } from '../services/feedbackApi';
 import StarRating from './StarRating';
 
-export default function FeedbackSubmissionPanel({ selectedItem, currentUser, onRefresh }) {
+export default function FeedbackSubmissionPanel({
+  mode = 'submit',
+  selectedItem,
+  currentUser,
+  onRefresh,
+  onHistoryCountChange,
+}) {
   const event = selectedItem?.event;
   const form = selectedItem?.feedback_form;
   const eligibility = selectedItem?.eligibility;
@@ -41,7 +47,9 @@ export default function FeedbackSubmissionPanel({ selectedItem, currentUser, onR
   const loadMyHistory = async () => {
     try {
       const res = await feedbackApi.mySubmissions();
-      setMyHistory(res.data.data || []);
+      const rows = res.data.data || [];
+      setMyHistory(rows);
+      onHistoryCountChange?.(rows.length);
     } catch {
       setMyHistory([]);
     }
@@ -56,7 +64,7 @@ export default function FeedbackSubmissionPanel({ selectedItem, currentUser, onR
     setNotice(null);
     setObserverResult(null);
     loadMyHistory();
-  }, [form?.id, event?.id, currentUser?.id]);
+  }, [form?.id, event?.id, currentUser?.id, mode]);
 
   const setAnswerValue = (questionId, field, value) => {
     setAnswers((prev) => ({
@@ -227,7 +235,8 @@ export default function FeedbackSubmissionPanel({ selectedItem, currentUser, onR
       )}
 
       {/* Main Submission OR Edit Own Feedback Card */}
-      <div className="card">
+      {(mode !== 'history' || editingSubmission) && (
+        <div className="card">
         {editingSubmission ? (
           <>
             <div className="card-header">
@@ -455,9 +464,10 @@ export default function FeedbackSubmissionPanel({ selectedItem, currentUser, onR
             )
           )
         )}
-      </div>
+        </div>
+      )}
 
-      {role !== 'organizer' && role !== 'admin' && (
+      {mode === 'history' && role !== 'organizer' && role !== 'admin' && (
         <div className="card">
           <h3>My Submitted Feedback &amp; Evaluations ({myHistory.length})</h3>
           {myHistory.length === 0 ? (

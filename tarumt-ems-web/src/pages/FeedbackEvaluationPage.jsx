@@ -72,6 +72,7 @@ export default function FeedbackEvaluationPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedEventId, setSelectedEventId] = useState(routeEventId ? Number(routeEventId) : null);
   const [activeTab, setActiveTab] = useState(isManager ? 'analytics' : 'submit');
+  const [myHistoryCount, setMyHistoryCount] = useState(null);
   const [loadingEvents, setLoadingEvents] = useState(false);
   const [loadError, setLoadError] = useState(null);
 
@@ -79,7 +80,13 @@ export default function FeedbackEvaluationPage() {
     setLoadingEvents(true);
     setLoadError(null);
     try {
-      const res = await feedbackApi.listForms();
+      const [res, histRes] = await Promise.all([
+        feedbackApi.listForms(),
+        !isManager ? feedbackApi.mySubmissions().catch(() => null) : Promise.resolve(null),
+      ]);
+      if (histRes?.data?.data) {
+        setMyHistoryCount(histRes.data.data.length);
+      }
       const list = res.data.data || [];
       setItems(list);
       if (list.length > 0) {
@@ -193,6 +200,25 @@ export default function FeedbackEvaluationPage() {
 
       {loadError && <div className="m5-alert m5-alert-error mb-3">{loadError}</div>}
 
+      {!isManager && (
+        <nav className="tabs no-print mb-3" aria-label="Member feedback tabs">
+          <button
+            type="button"
+            className={`tab-btn ${activeTab === 'submit' ? 'tab-active' : ''}`}
+            onClick={() => setActiveTab('submit')}
+          >
+            Submit Feedback &amp; Evaluation
+          </button>
+          <button
+            type="button"
+            className={`tab-btn ${activeTab === 'history' ? 'tab-active' : ''}`}
+            onClick={() => setActiveTab('history')}
+          >
+            My Submitted Feedback &amp; Evaluations{myHistoryCount !== null ? ` (${myHistoryCount})` : ''}
+          </button>
+        </nav>
+      )}
+
       {routeEventNotInvolved && (
         <div className="alert alert-warning mb-3">
           You are not registered as a participant or approved as event staff for Event #{routeEventId}. Only events you
@@ -200,7 +226,15 @@ export default function FeedbackEvaluationPage() {
         </div>
       )}
 
-      {!loadingEvents && items.length === 0 ? (
+      {!isManager && activeTab === 'history' ? (
+        <FeedbackSubmissionPanel
+          mode="history"
+          selectedItem={selectedItem}
+          currentUser={user}
+          onRefresh={loadForms}
+          onHistoryCountChange={setMyHistoryCount}
+        />
+      ) : !loadingEvents && items.length === 0 ? (
         <div className="card">
           <h3>No Events Available for Feedback &amp; Evaluation</h3>
           <p className="muted mt-xs">
@@ -396,9 +430,11 @@ export default function FeedbackEvaluationPage() {
 
             {!isManager && (
               <FeedbackSubmissionPanel
+                mode="submit"
                 selectedItem={selectedItem}
                 currentUser={user}
                 onRefresh={loadForms}
+                onHistoryCountChange={setMyHistoryCount}
               />
             )}
 
