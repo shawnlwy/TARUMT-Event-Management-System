@@ -16,11 +16,18 @@ use App\Models\FeedbackAnswer;
 use App\Models\FeedbackForm;
 use App\Models\FeedbackSubmission;
 use App\Models\User;
+use App\Services\Integration\Module4AttendanceClient;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
 class FeedbackAnalyticsService
 {
+    private readonly Module4AttendanceClient $module4Client;
+
+    public function __construct(?Module4AttendanceClient $module4Client = null)
+    {
+        $this->module4Client = $module4Client ?? new Module4AttendanceClient();
+    }
     private const POSITIVE_WORDS = [
         'great', 'excellent', 'good', 'engaging', 'helpful', 'useful', 'clear', 'awesome', 'amazing',
         'informative', 'practical', 'professional', 'smooth', 'friendly', 'well', 'love', 'loved',
@@ -194,17 +201,49 @@ class FeedbackAnalyticsService
 
         $sentimentAnalysis = $this->analyzeSentimentAndKeywords($submissions);
 
-        $registeredCount = EventRegistration::query()
-            ->where('event_id', $form->event_id)
-            ->where('status', 'registered')
-            ->count();
+        // Consume Module 4 REST Web Service (GET /api/integration/v1/events/{event}/summary)
+        // for registered & attended turnout counts, with safe local Eloquent fallback.
+        $remoteSummary = $this->module4Client->getEventSummary((int) $form->event_id);
+        if ($remoteSummary !== null) {
+            $registeredCount = $remoteSummary['registered'];
+            $attendedCount = $remoteSummary['attended'];
+            $summarySource = 'module4_rest_api';
+        } else {
+            $registeredCount = EventRegistration::query()
+                ->where('event_id', $form->event_id)
+                ->where('status', 'registered')
+                ->count();
 
-        $attendedCount = AttendanceLog::query()
-            ->whereHas('registration', function ($q) use ($form) {
-                $q->where('event_id', $form->event_id);
-            })
-            ->distinct('registration_id')
-            ->count('registration_id');
+            $attendedCount = AttendanceLog::query()
+                ->whereHas('registration', function ($q) use ($form) {
+                    $q->where('event_id', $form->event_id);
+                })
+                ->distinct('registration_id')
+                ->count('registration_id');
+            $summarySource = 'local_fallback';
+        }
+
+        // Consume Module 4 REST Web Service (GET /api/integration/v1/events/{event}/attendees)
+        // to determine how many checked-in attendees have not yet submitted event feedback.
+        $submittedParticipantIds = $eventSubs->pluck('user_id')->map(fn ($id) => (int) $id)->unique()->all();
+        $remoteAttendees = $this->module4Client->getEventAttendees((int) $form->event_id);
+        if ($remoteAttendees !== null) {
+            $attendeeIds = $remoteAttendees['attendee_user_ids'];
+            $attendeesSource = 'module4_rest_api';
+        } else {
+            $attendeeIds = EventRegistration::query()
+                ->where('event_id', $form->event_id)
+                ->where('status', 'registered')
+                ->whereHas('attendanceLogs')
+                ->pluck('user_id')
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+            $attendeesSource = 'local_fallback';
+        }
+
+        $pendingFeedbackCount = count(array_diff($attendeeIds, $submittedParticipantIds));
 
         $denominator = $attendedCount > 0 ? $attendedCount : $registeredCount;
         $responseRate = $denominator > 0
@@ -311,8 +350,14 @@ class FeedbackAnalyticsService
                 'satisfaction_band' => $overallSummary['satisfaction_band'],
                 'registered_participants' => $registeredCount,
                 'attended_participants' => $attendedCount,
+                'pending_feedback_count' => $pendingFeedbackCount,
                 'response_rate_percent' => $responseRate,
                 'low_rating_count' => $overallSummary['low_rating_count'],
+            ],
+            'integration' => [
+                'module4_summary_source' => $summarySource,
+                'module4_attendees_source' => $attendeesSource,
+                'pending_feedback_count' => $pendingFeedbackCount,
             ],
             'event_feedback' => $eventSummary,
             'organizer_evaluation' => $organizerSummary,
