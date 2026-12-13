@@ -125,9 +125,7 @@ class EventRegistrationController extends Controller
         // Module 5 hand-off: "Give feedback" once it's over, for attendees.
         // Loaded onto the event already in hand — load('event.…') would reload
         // the event and drop its schedules, organiser and venue.
-        $registration->event->load('feedbackForm:id,event_id,is_open,closes_at');
         app(FeedbackStatus::class)->attach(collect([$registration]), $registration->user_id);
-        $registration->event->unsetRelation('feedbackForm');
 
         $registration->cancellable_until = $this->registrations->cancellableUntil($registration->event);
         $registration->cancellation_cutoff_hours = RegistrationService::CANCELLATION_CUTOFF_HOURS;
@@ -191,12 +189,11 @@ class EventRegistrationController extends Controller
         // "registered" status for the whole event).
         $registrations = $request->user()
             ->registrations()
-            ->with(['event.category', 'event.schedules', 'event.feedbackForm:id,event_id,is_open,closes_at', 'attendanceLogs:id,registration_id,schedule_id,checked_in_at'])
+            ->with(['event.category', 'event.schedules', 'attendanceLogs:id,registration_id,schedule_id,checked_in_at'])
             ->orderByDesc('registered_at')
             ->get();
 
         app(FeedbackStatus::class)->attach($registrations, $request->user()->id);
-        $registrations->each(fn (EventRegistration $r) => $r->event?->unsetRelation('feedbackForm'));
 
         return $registrations;
     }
