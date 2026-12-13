@@ -492,37 +492,33 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
           </div>
         </div>
 
-        <div className="modal-footer">
-          <button type="button" className="btn btn-secondary" onClick={handleClose}>
-            Close
-          </button>
-          <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => handleSubmit(false)}>
-            {saving ? 'Saving...' : 'Save as Draft'}
-          </button>
-          {(!event || event.status === 'draft') && (
-            <button type="button" className="btn btn-primary" disabled={saving} onClick={() => handleSubmit(true)}>
-              {saving ? 'Submitting...' : 'Save & Submit'}
-            </button>
-          )}
-        </div>
-      </div>
-      {confirmingClose && (
-        <div className="modal-backdrop" style={{ zIndex: 70 }} onClick={(e) => e.stopPropagation()}>
-          <div className="modal modal-sm" role="alertdialog" aria-modal="true" aria-labelledby="unsaved-changes-title">
-            <div className="modal-header">
-              <h3 id="unsaved-changes-title">Save changes?</h3>
-            </div>
-            <div className="modal-body">
-              <p className="mb-0">You have unsaved changes to this event. Save them as a draft before closing?</p>
-            </div>
-            <div className="modal-footer">
+        {confirmingClose ? (
+          <div className="modal-footer unsaved-bar" role="alert">
+            <span className="unsaved-bar-text">You have unsaved changes. Save them as a draft?</span>
+            <div className="unsaved-bar-actions">
               <button type="button" className="btn btn-ghost" onClick={() => setConfirmingClose(false)}>Keep editing</button>
               <button type="button" className="btn btn-secondary" onClick={() => { dirtyRef.current = false; onClose() }}>Discard</button>
-              <button type="button" className="btn btn-primary" disabled={saving} onClick={() => { setConfirmingClose(false); handleSubmit(false) }}>Save draft</button>
+              <button type="button" className="btn btn-primary" disabled={saving} onClick={() => { setConfirmingClose(false); handleSubmit(false) }}>
+                {saving ? 'Saving...' : 'Save draft'}
+              </button>
             </div>
           </div>
-        </div>
-      )}
+        ) : (
+          <div className="modal-footer">
+            <button type="button" className="btn btn-secondary" onClick={handleClose}>
+              Close
+            </button>
+            <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => handleSubmit(false)}>
+              {saving ? 'Saving...' : 'Save as Draft'}
+            </button>
+            {(!event || event.status === 'draft') && (
+              <button type="button" className="btn btn-primary" disabled={saving} onClick={() => handleSubmit(true)}>
+                {saving ? 'Submitting...' : 'Save & Submit'}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   )
 }
