@@ -125,6 +125,9 @@ Route::middleware(['auth:sanctum', 'account.active', 'admin.mfa'])->group(functi
         Route::patch('/forms/{formId}/toggle-status', [FeedbackFormController::class, 'toggleStatus'])->whereNumber('formId');
         Route::get('/forms/{formId}/qr-code', [FeedbackFormController::class, 'qrCode'])->whereNumber('formId');
         Route::patch('/forms/{formId}/reflection', [FeedbackFormController::class, 'updateReflection'])->whereNumber('formId');
+        Route::post('/forms/{formId}/send-reminders', [FeedbackFormController::class, 'sendReminders'])
+            ->whereNumber('formId')
+            ->middleware('throttle:5,1');
         Route::delete('/forms/{formId}', [FeedbackFormController::class, 'destroy'])->whereNumber('formId');
 
         // 2. Feedback Question Management
