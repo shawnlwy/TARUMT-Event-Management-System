@@ -1,3 +1,8 @@
+/**
+ * Author: TAN LI JUN
+ * Module: Module 1 - Account Management
+ */
+
 .mfa-setup { text-align: center; margin: 0 0 16px; color: var(--ems-muted); font-size: 13px; line-height: 1.6; }
 .mfa-qr { display: block; width: 220px; max-width: 100%; height: auto; margin: 12px auto; border-radius: 10px; background: white; }
 .mfa-setup details { padding: 10px; background: rgba(230,243,251,.82); border: 1px solid #b8d4e4; border-radius: 10px; margin-bottom: 10px; }

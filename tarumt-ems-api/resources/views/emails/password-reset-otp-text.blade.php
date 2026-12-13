@@ -1,4 +1,7 @@
-TAR UMT EVENT MANAGEMENT SYSTEM
+{{--
+  Author: TAN LI JUN
+  Module: Module 1 - Account Management
+--}}TAR UMT EVENT MANAGEMENT SYSTEM
 ================================
 
 PASSWORD RESET VERIFICATION CODE

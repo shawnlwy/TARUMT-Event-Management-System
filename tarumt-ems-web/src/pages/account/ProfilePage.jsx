@@ -1,3 +1,8 @@
+/**
+ * Author: TAN LI JUN
+ * Module: Module 1 - Account Management
+ */
+
 import { useEffect, useRef, useState } from 'react'
 import PageHeader from '../../components/PageHeader'
 import ProfileAvatar from '../../components/account/ProfileAvatar'

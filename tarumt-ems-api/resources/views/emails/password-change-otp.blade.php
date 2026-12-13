@@ -1,4 +1,7 @@
-<!DOCTYPE html>
+{{--
+  Author: TAN LI JUN
+  Module: Module 1 - Account Management
+--}}<!DOCTYPE html>
 <html lang="en">
 
 <head>

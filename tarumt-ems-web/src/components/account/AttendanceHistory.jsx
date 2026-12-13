@@ -1,3 +1,8 @@
+/**
+ * Author: TAN LI JUN
+ * Module: Module 1 - Account Management
+ */
+
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/useAuth'
 import api from '../../api/axios'

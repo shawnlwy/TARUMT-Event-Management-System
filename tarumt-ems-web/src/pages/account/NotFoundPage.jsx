@@ -1,3 +1,8 @@
+/**
+ * Author: TAN LI JUN
+ * Module: Module 1 - Account Management
+ */
+
 import { Link } from 'react-router-dom'
 
 function NotFoundPage() {
