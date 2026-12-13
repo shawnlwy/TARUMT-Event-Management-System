@@ -489,7 +489,22 @@ class MultiOrganizerDemoSeeder extends Seeder
             ['start_datetime' => $this->klTime(-2, 10), 'end_datetime' => $this->klTime(-2, 13)]
         );
 
-        // Register & QR check-in demo students (student3 left un-submitted so user can submit & test email alert!)
+        // Real email test participant (jeyiliew0217@gmail.com) — QR-checked-in on org6's completed event
+        $gmailParticipant = User::firstOrCreate(
+            ['email' => 'jeyiliew0217@gmail.com'],
+            [
+                'role_id' => $memberRole->id,
+                'university_id' => '24WMR1006',
+                'full_name' => 'Liew Je Yi',
+                'password' => $defaultPassword,
+                'phone' => '012-7788990',
+                'faculty' => 'FOCS',
+                'status' => 'active',
+            ]
+        );
+
+        // Register & QR check-in demo students (left un-submitted so user can test reminder & email alerts!)
+        $registerAndCheckIn($gmailParticipant, $evt6Ended, $org6, true);
         $registerAndCheckIn($student1, $evt6Ended, $org6, true);
         $registerAndCheckIn($student3, $evt6Ended, $org6, true);
         $assignApprovedStaff($staff1, $evt6Ended, $org6);
