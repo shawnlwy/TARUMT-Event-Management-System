@@ -9,6 +9,7 @@ const pageTitles = {
   '/verify-otp': 'Verify Email',
   '/reset-password': 'Reset Password',
   '/dashboard': 'Dashboard',
+  '/admin/dashboard': 'Admin Dashboard',
   ...Object.fromEntries(pendingModules.map(({ path, title }) => [path, title])),
   '/profile': 'My Profile',
   '/change-password': 'Security',

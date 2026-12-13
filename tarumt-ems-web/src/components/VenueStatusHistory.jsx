@@ -1,3 +1,8 @@
+/**
+ * Author: LIM WEI YANG
+ * Module: Module 3 - Venue & Floorplan Management
+ */
+
 import { useEffect, useState } from 'react'
 import api, { getErrorMessage } from '../api/client'
 import { formatDateTime } from '../lib/format'

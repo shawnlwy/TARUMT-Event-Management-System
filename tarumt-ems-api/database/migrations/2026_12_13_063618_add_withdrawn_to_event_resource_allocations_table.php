@@ -1,5 +1,10 @@
 <?php
 
+/**
+ * Author: CHEE CHUUN MUN
+ * Module: Module 2 - Event Planning and Approval
+ */
+
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;

@@ -1,5 +1,16 @@
 <?php
 
+/**
+ * Contributor: CHEE CHUUN MUN
+ * Module: Module 2 - Event Planning and Approval
+ * Scope: Original event venue-request and booking review integration.
+ */
+
+/**
+ * Author: LIM WEI YANG
+ * Module: Module 3 - Venue & Floorplan Management
+ */
+
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
@@ -9,6 +20,9 @@ use App\Services\VenueBookingService;
 use App\Services\VenueBooking\VenueAvailability;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class VenueBookingController extends Controller
 {
@@ -18,20 +32,47 @@ class VenueBookingController extends Controller
 
     public function index(Request $request, int $id)
     {
-        $event = Event::findOrFail($id);
-        abort_unless($event->canBeManagedBy($request->user()), 403);
+        $provided = (string) $request->header('X-Request-ID', '');
+        $validRequestId = Str::isUuid($provided);
+        $requestId = $validRequestId ? $provided : (string) Str::uuid();
+        $reply = fn (int $code, array $body) => response()->json([
+            'status' => $code === 200 ? 'S' : 'F',
+            'timeStamp' => now('UTC')->format('Y-m-d H:i:s'),
+            'requestID' => $requestId,
+            ...$body,
+        ], $code, ['X-Request-ID' => $requestId, 'Cache-Control' => 'no-store']);
 
-        $data = $request->validate(['schedule_id' => ['nullable', 'integer']]);
+        if (! $validRequestId) {
+            return $reply(422, ['message' => 'X-Request-ID must contain a valid UUID.']);
+        }
 
-        return response()->json([
-            'data' => $this->venueService->availableFor($event, $data['schedule_id'] ?? null)->map(fn($venue) => $venue->only([
-                'venue_id',
-                'venue_name',
-                'max_capacity',
-                'floor',
-            ])),
-        ]);
+        $event = Event::find($id);
+        if (! $event) {
+            return $reply(404, ['message' => 'Event not found.']);
+        }
+        if (! $event->canBeManagedBy($request->user())) {
+            return $reply(403, ['message' => 'You do not manage this event.']);
+        }
+
+        try {
+            [$start, $end] = $this->venueService->period($event);
+
+            return $reply(200, [
+                'booking_window' => [
+                    'starts_at' => $start->toIso8601String(),
+                    'ends_at' => $end->toIso8601String(),
+                ],
+                'data' => $this->venueService->availableFor($start, $end)->map(
+                    fn ($venue) => $venue->only(['venue_id', 'venue_name', 'max_capacity', 'floor']),
+                ),
+            ]);
+        } catch (ValidationException $exception) {
+            return $reply(422, ['message' => $exception->getMessage(), 'errors' => $exception->errors()]);
+        } catch (HttpExceptionInterface $exception) {
+            return $reply($exception->getStatusCode(), ['message' => $exception->getMessage()]);
+        }
     }
+
     public function store(Request $request, int $id)
     {
         $event = Event::findOrFail($id);
@@ -41,7 +82,6 @@ class VenueBookingController extends Controller
         }
 
         $validated = $request->validate([
-            'schedule_id' => 'nullable|integer',
             'venue_id' => 'required|integer|exists:venues,venue_id',
             'remarks' => 'nullable|string|max:500',
         ]);
@@ -51,7 +91,6 @@ class VenueBookingController extends Controller
             $validated['venue_id'],
             $request->user()->id,
             $validated['remarks'] ?? null,
-            $validated['schedule_id'] ?? null,
         );
         return response()->json([
             'message' => 'Venue booking submitted for admin approval.',

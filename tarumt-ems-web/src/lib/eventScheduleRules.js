@@ -1,3 +1,8 @@
+/**
+ * Author: CHEE CHUUN MUN
+ * Module: Module 2 - Event Planning and Approval
+ */
+
 // Date and time rules for the event form. Values use the local "YYYY-MM-DDTHH:mm" format,
 // which sorts correctly as plain text, so comparisons below are string comparisons.
 

@@ -1,3 +1,8 @@
+/**
+ * Author: CHEE CHUUN MUN
+ * Module: Module 2 - Event Planning and Approval
+ */
+
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import api, { formatDateTime, getErrorMessage } from '../api/client'

@@ -1,5 +1,10 @@
 <?php
 
+/**
+ * Author: CHEE CHUUN MUN
+ * Module: Module 2 - Event Planning and Approval
+ */
+
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
@@ -11,6 +16,7 @@ use App\Models\EventSchedule;
 use App\Services\EventManagementService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class EventController extends Controller
 {
@@ -230,6 +236,26 @@ class EventController extends Controller
      */
     public function show(Request $request, int $id)
     {
+        $requestId = $request->header('X-Request-ID');
+        $reply = function (array $data, int $code = 200) use ($requestId) {
+            if ($requestId === null) {
+                return response()->json($data, $code);
+            }
+
+            $id = Str::isUuid($requestId) ? $requestId : (string) Str::uuid();
+
+            return response()->json([
+                'status' => $code === 200 ? 'S' : 'F',
+                'timeStamp' => now('UTC')->format('Y-m-d H:i:s'),
+                'requestID' => $id,
+                ...$data,
+            ], $code, ['X-Request-ID' => $id, 'Cache-Control' => 'no-store']);
+        };
+
+        if ($requestId !== null && ! Str::isUuid($requestId)) {
+            return $reply(['message' => 'X-Request-ID must contain a valid UUID.'], 422);
+        }
+
         $event = Event::with([
             'category',
             'organizer:id,full_name,university_id,faculty',
@@ -240,11 +266,17 @@ class EventController extends Controller
             'staff',
             'approvals.admin:id,full_name',
             'series:id,name,status,owner_id'
-        ])->findOrFail($id);
+        ])->find($id);
+
+        if (! $event) {
+            return $reply(['message' => 'Event not found.'], 404);
+        }
 
         $authUser = $request->user('sanctum');
 
-        abort_unless($authUser && $event->canBeManagedBy($authUser), 403);
+        if (! $authUser || ! $event->canBeManagedBy($authUser)) {
+            return $reply(['message' => 'You do not manage this event.'], 403);
+        }
         $canViewGallery = $event->status === 'completed' || ($authUser && $event->canBeManagedBy($authUser));
 
         if ($canViewGallery) {
@@ -266,7 +298,7 @@ class EventController extends Controller
 
         $event->setAttribute('previous_series_galleries', $previousSeriesGalleries);
 
-        return response()->json(['event' => $event]);
+        return $reply(['event' => $event]);
     }
 
     /**

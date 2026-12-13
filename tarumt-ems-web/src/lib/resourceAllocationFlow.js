@@ -1,3 +1,8 @@
+/**
+ * Author: CHEE CHUUN MUN
+ * Module: Module 2 - Event Planning and Approval
+ */
+
 // Status flow for event resource allocations.
 // Mirrors app/States/ResourceAllocation/* on the API:
 //   pending -> approved -> collected -> returned_pending -> returned

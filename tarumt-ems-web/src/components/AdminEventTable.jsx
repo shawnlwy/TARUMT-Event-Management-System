@@ -1,3 +1,8 @@
+/**
+ * Author: CHEE CHUUN MUN
+ * Module: Module 2 - Event Planning and Approval
+ */
+
 import { useState } from 'react'
 import VenuePagination from './VenuePagination'
 

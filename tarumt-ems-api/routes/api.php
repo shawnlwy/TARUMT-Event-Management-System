@@ -1,6 +1,12 @@
 <?php
 
 /**
+ * Contributor: CHEE CHUUN MUN
+ * Module: Module 2 - Event Planning and Approval
+ * Scope: Event planning, approval, and resource routes are defined in event-planning.php.
+ */
+
+/**
  * Combined API Routes: Module 4 (Registration & Attendance) + Module 5 (Event Feedback & Evaluation)
  * Module 5 Author: Liew Je Yi
  */
@@ -22,6 +28,7 @@ use App\Http\Controllers\Feedback\FeedbackFormController;
 use App\Http\Controllers\Feedback\FeedbackQuestionController;
 use App\Http\Controllers\Feedback\FeedbackSubmissionController;
 use App\Http\Controllers\VenueController;
+use App\Http\Controllers\Api\VenueBookingController;
 use App\Http\Controllers\VenueFloorPlanController;
 use App\Http\Controllers\VenueStatusChangeController;
 use Illuminate\Http\Request;
@@ -172,6 +179,10 @@ Route::get('/integration/v1/events/{event}/venue', [EventVenueController::class,
 // authenticates the user, not a service key. See RegistrationSummaryController.
 Route::get('/integration/v1/me/registration-summary', [RegistrationSummaryController::class, 'show'])
     ->middleware(['auth:sanctum', 'account.active', 'admin.mfa', 'throttle:60,1']);
+
+Route::get('/venues/events/{id}/options', [VenueBookingController::class, 'index'])
+    ->whereNumber('id')
+    ->middleware(['auth:sanctum', 'account.active', 'admin.mfa', 'role:organizer']);
 
 Route::get('/venues/availability', [VenueController::class, 'availability'])
     ->middleware(['auth:sanctum', 'account.active', 'admin.mfa', 'role:admin,organizer']);

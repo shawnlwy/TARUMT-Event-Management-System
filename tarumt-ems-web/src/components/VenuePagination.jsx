@@ -1,3 +1,8 @@
+/**
+ * Author: LIM WEI YANG
+ * Module: Module 3 - Venue & Floorplan Management
+ */
+
 const pageSizes = [5, 10, 25, 50]
 
 export default function VenuePagination({ label, page, lastPage, pageSize, firstRecord, visibleCount, total, onSizeChange, onPageChange }) {

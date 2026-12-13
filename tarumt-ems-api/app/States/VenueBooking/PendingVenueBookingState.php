@@ -1,5 +1,16 @@
 <?php
 
+/**
+ * Contributor: CHEE CHUUN MUN
+ * Module: Module 2 - Event Planning and Approval
+ * Scope: Original event venue-booking state workflow.
+ */
+
+/**
+ * Author: LIM WEI YANG
+ * Module: Module 3 - Venue & Floorplan Management
+ */
+
 namespace App\States\VenueBooking;
 
 use App\Services\VenueBooking\VenueAvailability;

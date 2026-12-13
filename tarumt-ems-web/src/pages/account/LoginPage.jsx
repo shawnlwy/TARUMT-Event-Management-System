@@ -13,7 +13,7 @@ import { getApiError } from '../../utils/apiError'
 import { getSessionNotice } from '../../utils/authStorage'
 import { useAuth } from '../../context/useAuth'
 import { useUi } from '../../context/useUi'
-import { homeFor } from '../../lib/roles'
+import { ADMIN_DASHBOARD_PATH, homeFor } from '../../lib/roles'
 
 function signInDestination(search, user) {
   const redirect = new URLSearchParams(search).get('redirect')
@@ -92,7 +92,7 @@ function LoginPage() {
         onSuccess={() => {
           setChallenge(null)
           notify('Login Successful')
-          navigate('/admin/home', { replace: true })
+          navigate(ADMIN_DASHBOARD_PATH, { replace: true })
         }}
       />
     )

@@ -1,3 +1,8 @@
+/**
+ * Author: LIM WEI YANG
+ * Module: Module 3 - Venue & Floorplan Management
+ */
+
 import { toInputDateTime } from '../api/client'
 
 // Link to the venue detail page with the booking window already filled in.

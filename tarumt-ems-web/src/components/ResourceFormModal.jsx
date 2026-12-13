@@ -1,3 +1,8 @@
+/**
+ * Author: CHEE CHUUN MUN
+ * Module: Module 2 - Event Planning and Approval
+ */
+
 import { useState } from 'react'
 import api, { getErrorMessage } from '../api/client'
 import { useUi } from '../context/useUi'

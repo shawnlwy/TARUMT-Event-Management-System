@@ -1,3 +1,8 @@
+/**
+ * Author: LIM WEI YANG
+ * Module: Module 3 - Venue & Floorplan Management
+ */
+
 export function FloorPlanTypeSelect({ value, onChange, disabled }) {
   return (
     <label>Floor Plan Type

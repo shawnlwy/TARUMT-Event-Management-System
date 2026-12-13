@@ -14,6 +14,7 @@ use App\Models\Event;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
  * Module 4's client for Module 3 (Venue Booking) — the consumption side of
@@ -24,7 +25,7 @@ use Illuminate\Support\Facades\Log;
  *
  * Contract (Module 3 provides; see MODULE4.md → "Web services"):
  *   GET {VENUE_SERVICE_URL}/api/integration/v1/events/{event}/venue
- *   Header: X-Service-Key: {VENUE_SERVICE_KEY}
+ *   Headers: X-Service-Key and X-Request-ID (UUID)
  *   200 → {"event_id": 1, "venue": {"id": 3, "name": "…", "capacity": 120}}
  *   404 → no approved venue booking for this event
  *
@@ -43,7 +44,10 @@ class VenueServiceClient
 
         try {
             $response = Http::acceptJson()
-                ->withHeaders(['X-Service-Key' => (string) config('integration.venue_service.key')])
+                ->withHeaders([
+                    'X-Service-Key' => (string) config('integration.venue_service.key'),
+                    'X-Request-ID' => (string) Str::uuid(),
+                ])
                 ->timeout((float) config('integration.venue_service.timeout', 3))
                 ->get("{$base}/api/integration/v1/events/{$event->id}/venue");
         } catch (ConnectionException $e) {

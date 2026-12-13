@@ -1,3 +1,8 @@
+/**
+ * Author: CHEE CHUUN MUN
+ * Module: Module 2 - Event Planning and Approval
+ */
+
 import { useCallback, useState } from 'react'
 import { useUi } from '../context/useUi'
 import FeedbackDialog from './FeedbackDialog'

@@ -1,3 +1,8 @@
+/**
+ * Author: CHEE CHUUN MUN
+ * Module: Module 2 - Event Planning and Approval
+ */
+
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api, { formatDateTime, getErrorMessage } from '../api/client'
@@ -14,19 +19,15 @@ const ACTIVE_BOOKING_STATUSES = ['pending', 'approved']
  */
 export default function VenueBookingModal({ event, onClose, onUpdated, notify }) {
   const { confirm } = useUi()
-  const schedules = event.schedules ?? []
-  const firstSchedule = schedules[0]
-  const scheduleId = firstSchedule?.id ?? null
-  const windowStart = firstSchedule?.setup_start_datetime ?? null
-  const windowEnd = firstSchedule?.teardown_end_datetime ?? null
-  const hasWindow = Boolean(scheduleId && windowStart && windowEnd)
-
-
   const [bookings, setBookings] = useState(event.venue_bookings || [])
   const activeBooking = bookings.find((b) => ACTIVE_BOOKING_STATUSES.includes(b.status))
   const hasActiveBooking = Boolean(activeBooking)
 
   const [venues, setVenues] = useState([])
+  const [bookingWindow, setBookingWindow] = useState(null)
+  const windowStart = activeBooking?.start_datetime ?? bookingWindow?.starts_at
+  const windowEnd = activeBooking?.end_datetime ?? bookingWindow?.ends_at
+  const hasWindow = Boolean(windowStart && windowEnd)
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
@@ -35,15 +36,21 @@ export default function VenueBookingModal({ event, onClose, onUpdated, notify })
   const [error, setError] = useState('')
 
   useEffect(() => {
-    if (!hasWindow || hasActiveBooking) return undefined
+    if (hasActiveBooking) return undefined
     const controller = new AbortController()
     setLoading(true)
     setLoadError('')
-    api.get(`/events/${event.id}/venue-options`, {
-      params: { schedule_id: scheduleId },
+    setBookingWindow(null)
+    setVenues([])
+    api.get(`/venues/events/${event.id}/options`, {
+      headers: { 'X-Request-ID': crypto.randomUUID() },
       signal: controller.signal,
     })
-      .then(({ data }) => setVenues(data.data ?? []))
+      .then(({ data }) => {
+        if (controller.signal.aborted) return
+        setBookingWindow(data.booking_window)
+        setVenues(data.data ?? [])
+      })
       .catch((failure) => {
         if (controller.signal.aborted) return
         setVenues([])
@@ -53,7 +60,7 @@ export default function VenueBookingModal({ event, onClose, onUpdated, notify })
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [event.id, scheduleId, hasWindow, hasActiveBooking, reloadKey])
+  }, [event.id, hasActiveBooking, reloadKey])
 
   async function refreshEvent() {
     const { data } = await api.get(`/events/${event.id}`)
@@ -74,7 +81,6 @@ export default function VenueBookingModal({ event, onClose, onUpdated, notify })
     setRequestingVenueId(venue.venue_id)
     try {
       await api.post(`/events/${event.id}/venue-bookings`, {
-        schedule_id: scheduleId,
         venue_id: venue.venue_id,
         remarks: remarks.trim() || null,
       })
@@ -130,8 +136,8 @@ export default function VenueBookingModal({ event, onClose, onUpdated, notify })
                 {formatDateTime(windowStart)} <span className="muted">→</span> {formatDateTime(windowEnd)}
               </p>
             ) : (
-              <p className="alert alert-error" role="alert" style={{ margin: 0 }}>
-                Add the event's setup and teardown times before requesting a venue.
+              <p role={loadError ? 'alert' : 'status'} className={loadError ? 'alert alert-error' : 'muted'}>
+                {loadError || 'Checking event booking window…'}
               </p>
             )}
           </div>

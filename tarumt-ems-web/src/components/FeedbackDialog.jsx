@@ -1,3 +1,8 @@
+/**
+ * Author: LIEW JE YI
+ * Module: Module 5 - Event Feedback and Evaluation
+ */
+
 import { useEffect, useId, useRef } from 'react'
 import './FeedbackDialog.css'
 

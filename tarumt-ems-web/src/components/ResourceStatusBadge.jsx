@@ -1,3 +1,8 @@
+/**
+ * Author: CHEE CHUUN MUN
+ * Module: Module 2 - Event Planning and Approval
+ */
+
 import { Badge } from 'react-bootstrap'
 import { ALLOCATION_STATUSES } from '../lib/resourceAllocationFlow'
 

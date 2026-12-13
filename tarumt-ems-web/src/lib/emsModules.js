@@ -1,7 +1,7 @@
 export const pendingModules = [
   { number: 4, title: 'Registration & Attendance', navLabel: 'Registration & Attendance', path: '/modules/registration-attendance' },
   { number: 2, title: 'Event Planning & Approval', navLabel: 'Event Planning', path: '/modules/event-planning' },
-  { number: 3, title: 'Venue & Resource Management', navLabel: 'Venues & Resources', path: '/modules/venues-resources' },
+  { number: 3, title: 'Venue & Floorplan Management', navLabel: 'Venues & Floorplans', path: '/modules/venues-resources' },
   { number: 5, title: 'Feedback & Evaluation', navLabel: 'Feedback & Evaluation', path: '/modules/feedback' },
 ]
 

@@ -1,5 +1,10 @@
 <?php
 
+/**
+ * Author: LIM WEI YANG
+ * Module: Module 3 - Venue & Floorplan Management
+ */
+
 namespace App\Services\VenueBooking;
 
 use App\Models\VenueBooking;

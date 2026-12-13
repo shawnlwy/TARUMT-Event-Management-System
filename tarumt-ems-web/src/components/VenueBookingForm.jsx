@@ -1,3 +1,8 @@
+/**
+ * Author: LIM WEI YANG
+ * Module: Module 3 - Venue & Floorplan Management
+ */
+
 import { useEffect, useState } from 'react'
 import axios from '../api/client'
 import { bookingDateTime, bookingTimes, clockLabel } from '../lib/venueBookingTimes'

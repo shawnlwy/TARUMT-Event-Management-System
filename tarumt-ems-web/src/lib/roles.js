@@ -48,9 +48,11 @@ export function canHelpRun(user) {
 }
 
 /** Where an account lands after signing in, or when it opens a page it can't use. */
+export const ADMIN_DASHBOARD_PATH = '/admin/dashboard'
+
 export function homeFor(user) {
   const role = roleOf(user)
-  if (role === 'admin') return '/admin/home'
+  if (role === 'admin') return ADMIN_DASHBOARD_PATH
   if (role === 'organizer') return '/organizer/events'
   return '/events'
 }

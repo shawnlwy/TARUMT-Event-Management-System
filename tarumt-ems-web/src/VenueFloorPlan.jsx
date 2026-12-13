@@ -1,3 +1,8 @@
+/**
+ * Author: LIM WEI YANG
+ * Module: Module 3 - Venue & Floorplan Management
+ */
+
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import axios from './api/client'
 import { useSiteTheme } from './lib/useSiteTheme'

@@ -1,3 +1,8 @@
+/**
+ * Author: LIM WEI YANG
+ * Module: Module 3 - Venue & Floorplan Management
+ */
+
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import axios, { getErrorMessage } from '../api/client'

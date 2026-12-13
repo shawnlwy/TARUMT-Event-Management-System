@@ -1,5 +1,10 @@
 <?php
 
+/**
+ * Author: CHEE CHUUN MUN
+ * Module: Module 2 - Event Planning and Approval
+ */
+
 namespace App\Models;
 use App\States\ResourceAllocation\ApprovedAllocationState;
 use App\States\ResourceAllocation\CollectedAllocationState;

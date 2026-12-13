@@ -1,3 +1,8 @@
+/**
+ * Author: LIM WEI YANG
+ * Module: Module 3 - Venue & Floorplan Management
+ */
+
 // Booking day runs from 5:00 AM to midnight. 24 * 60 (midnight) is the end of the day only;
 // as a start it is not allowed, and as an end it means 00:00 on the next day.
 export const bookingSlotMinutes = 30

@@ -1,3 +1,8 @@
+/**
+ * Author: CHEE CHUUN MUN
+ * Module: Module 2 - Event Planning and Approval
+ */
+
 import { formatDateTime } from '../api/client'
 import StatusBadge from './StatusBadge'
 import { eventStatusNotice } from '../lib/eventStatusNotice'

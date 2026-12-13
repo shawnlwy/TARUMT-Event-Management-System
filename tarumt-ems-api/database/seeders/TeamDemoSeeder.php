@@ -375,8 +375,10 @@ class TeamDemoSeeder extends Seeder
                     'event_id' => $event->id,
                     'session_title' => $days === 1 ? 'Main Session' : 'Day '.($index + 1),
                 ], [
+                    'setup_start_datetime' => $sessionDay->setHour(10)->utc(),
                     'start_datetime' => $sessionDay->setHour(10)->utc(),
                     'end_datetime' => $sessionDay->setHour(12)->utc(),
+                    'teardown_end_datetime' => $sessionDay->setHour(12)->utc(),
                 ]);
             }
 

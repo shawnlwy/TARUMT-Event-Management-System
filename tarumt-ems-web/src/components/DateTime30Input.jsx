@@ -1,3 +1,8 @@
+/**
+ * Author: CHEE CHUUN MUN
+ * Module: Module 2 - Event Planning and Approval
+ */
+
 import { nowKey, toKey } from '../lib/eventScheduleRules'
 
 const TIME_SLOTS_30 = Array.from({ length: 48 }, (_, i) => {

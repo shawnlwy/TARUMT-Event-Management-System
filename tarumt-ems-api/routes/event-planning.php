@@ -1,5 +1,11 @@
 <?php
 
+/**
+ * Contributor: CHEE CHUUN MUN
+ * Module: Module 2 - Event Planning and Approval
+ * Scope: Event planning, approvals, categories, series, and resources.
+ */
+
 use App\Http\Controllers\Api\EventApprovalController;
 use App\Http\Controllers\Api\EventCategoryController;
 use App\Http\Controllers\Api\EventController;
@@ -21,7 +27,6 @@ Route::middleware(['auth:sanctum', 'account.active', 'admin.mfa'])->group(functi
     });
 
     Route::middleware('role:organizer')->group(function () {
-        Route::get('/events/{id}/venue-options', [VenueBookingController::class, 'index'])->whereNumber('id');
         Route::get('/my-events', [EventController::class, 'myEvents']);
         Route::get('/organizer/upcoming-events', [EventController::class, 'upcomingCampusEvents']);
         Route::post('/events', [EventController::class, 'store']);

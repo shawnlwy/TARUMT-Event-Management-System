@@ -1,3 +1,8 @@
+/**
+ * Author: CHEE CHUUN MUN
+ * Module: Module 2 - Event Planning and Approval
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import api, { formatDateTime, getErrorMessage } from '../api/client'
 import { useUi } from '../context/useUi'

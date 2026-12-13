@@ -127,7 +127,8 @@ export const router = createBrowserRouter([
             element: <RoleRoute roles={['admin']} area="Administration" />,
             children: [
               { path: 'admin/event-planning', element: <Navigate to="/admin/events?tab=pending" replace /> },
-              { path: 'admin/home', element: <AdminHomePage /> },
+              { path: 'admin/dashboard', element: <AdminHomePage /> },
+              { path: 'admin/home', element: <Navigate to="/admin/dashboard" replace /> },
               { path: 'admin/users', element: <AdminUsersPage /> },
               { path: 'admin/audit-logs', element: <AccountAuditLogsPage /> },
               { path: 'venues', element: <VenueManagementPage /> },

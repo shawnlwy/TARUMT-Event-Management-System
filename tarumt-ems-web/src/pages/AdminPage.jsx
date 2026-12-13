@@ -1,3 +1,9 @@
+/**
+ * Contributor: CHEE CHUUN MUN
+ * Module: Module 2 - Event Planning and Approval
+ * Scope: Original event approval and resource review workflow.
+ */
+
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AdminEventCategories, AdminEventProposals, ReviewDialog } from '../components/AdminEventSections'

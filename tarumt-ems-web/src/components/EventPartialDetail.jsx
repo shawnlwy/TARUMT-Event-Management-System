@@ -1,3 +1,8 @@
+/**
+ * Author: CHEE CHUUN MUN
+ * Module: Module 2 - Event Planning and Approval
+ */
+
 import { Modal } from 'react-bootstrap'
 import StatusBadge from './StatusBadge'
 import { formatDate, formatTime } from '../lib/format'

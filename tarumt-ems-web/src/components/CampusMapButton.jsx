@@ -1,3 +1,8 @@
+/**
+ * Author: LIM WEI YANG
+ * Module: Module 3 - Venue & Floorplan Management
+ */
+
 import { useId, useRef } from 'react'
 import '../styles/campus-map.css'
 

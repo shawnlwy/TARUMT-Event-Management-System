@@ -1,3 +1,9 @@
+/**
+ * Contributor: CHEE CHUUN MUN
+ * Module: Module 2 - Event Planning and Approval
+ * Scope: Event Planning and Resource Management navigation destinations.
+ */
+
 import { useState } from 'react'
 import { useSiteTheme } from '../lib/useSiteTheme'
 import { Button, Container, Dropdown, Nav, Navbar } from 'react-bootstrap'
@@ -29,7 +35,7 @@ export default function Layout() {
   const links = [
     ...(organizer ? [{ to: '/organizer/events', title: 'My Events', icon: 'clipboard-check', active: managingParticipants }] : []),
     ...(admin ? [
-      { to: '/admin/home', title: 'Home', icon: 'speedometer2' },
+      { to: '/admin/dashboard', title: 'Dashboard', icon: 'speedometer2' },
       { to: '/admin/users', title: 'User Management', icon: 'people', active: Boolean(accountAuditLog) },
       { to: '/admin/resources', title: 'Resources', icon: 'boxes' },
       { to: '/venues', title: 'Venues', icon: 'geo-alt' },
