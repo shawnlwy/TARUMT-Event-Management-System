@@ -80,7 +80,9 @@ class FeedbackAuthorizationService
         }
 
         $roleName = strtolower((string) ($user->role?->name ?? ''));
-        return $roleName === 'organizer' && (int) $event->organizer_id === (int) $user->id;
+
+        // Same rule as the rest of the app: the edition's organizer, or the owner of its series.
+        return $roleName === 'organizer' && $event->canBeManagedBy($user);
     }
 
     public function isApprovedEventStaff(User $user, Event $event): bool
