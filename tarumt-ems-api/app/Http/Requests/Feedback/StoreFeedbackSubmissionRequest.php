@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Author: [Your Full Name]
+ * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
  * Description: Validates and sanitizes participant feedback submissions and per-question answers.
  */

@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Author: [Your Full Name]
+ * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
  * Function: Automated verification of Inter-Module REST Web Service consumption (Module 5 -> Module 4)
  *           and exposure (Module 5 -> GET /api/webservices/events/{eventId}/rating-summary).

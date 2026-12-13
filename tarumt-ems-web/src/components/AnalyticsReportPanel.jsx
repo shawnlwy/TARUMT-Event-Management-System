@@ -1,5 +1,5 @@
 /**
- * Author: [Your Full Name]
+ * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
  * Functions: 5. Response Management, 6. Feedback Analysis, 7. Statistics & Visualization, 8. Evaluation Report
  * Enhancements:

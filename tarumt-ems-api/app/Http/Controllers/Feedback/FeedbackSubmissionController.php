@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Author: [Your Full Name]
+ * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
  * Functions: 3. Feedback Submission, 4. Event Rating Management, 5. Feedback Response Management
  * Enhancements:

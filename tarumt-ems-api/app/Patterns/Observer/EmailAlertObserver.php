@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Author: [Your Full Name]
+ * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
  * Pattern: Observer Pattern (Concrete Observer 4 - Email Alert Notification)
  * Description: Automatically sends an email alert via Laravel Mail when a low rating (<= 2) is submitted

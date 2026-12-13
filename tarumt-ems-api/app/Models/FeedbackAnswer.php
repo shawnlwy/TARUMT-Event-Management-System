@@ -1,5 +1,11 @@
 <?php
 
+/**
+ * Author: Liew Je Yi
+ * Module: Module 5 - Event Feedback & Evaluation Module
+ * Description: Eloquent model for per-question rating, multiple-choice, and open-ended feedback answers.
+ */
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;

@@ -1,5 +1,11 @@
 <?php
 
+/**
+ * Author: Liew Je Yi
+ * Module: Module 5 - Event Feedback & Evaluation Module
+ * Description: Eloquent model for participant event feedback and staff organizer evaluation submissions.
+ */
+
 namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 

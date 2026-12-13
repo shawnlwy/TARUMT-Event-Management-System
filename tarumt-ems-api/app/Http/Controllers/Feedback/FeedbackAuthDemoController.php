@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Author: [Your Full Name]
+ * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
  * Description: Standalone Sanctum token login helper for Module 5 development & RBAC demo testing.
  *              Isolated under /api/feedback-auth/* to avoid route conflicts with Module 1.
@@ -29,7 +29,7 @@ class FeedbackAuthDemoController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'data' => $users->map(fn (User $u) => [
+            'data' => $users->map(fn(User $u) => [
                 'id' => $u->id,
                 'university_id' => $u->university_id,
                 'full_name' => $u->full_name,

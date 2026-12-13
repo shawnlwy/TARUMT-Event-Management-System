@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Author: [Your Full Name]
+ * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
  * Description: Seeds 4 additional TAR UMT organizers and 8 events (4 ended/completed, 4 upcoming/future)
  *              with registrations, QR attendance logs, approved event staff, feedback forms, and sample ratings

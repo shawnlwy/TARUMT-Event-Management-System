@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Author: [Your Full Name]
+ * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
  * Description: Aggregates feedback analytics, Sentiment & Top Keywords analysis, Admin category &
  *              organizer performance overview, observer telemetry, and safe CSV evaluation reports.

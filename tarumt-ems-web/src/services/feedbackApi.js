@@ -1,5 +1,5 @@
 /**
- * Author: [Your Full Name]
+ * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
  * Description: Module 5 API client reusing the shared Account Management API client (../api/client).
  */

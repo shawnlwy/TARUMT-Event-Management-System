@@ -1,5 +1,5 @@
 /**
- * Author: [Your Full Name]
+ * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
  * Description: Interactive and read-only 1-to-5 star rating widget.
  */

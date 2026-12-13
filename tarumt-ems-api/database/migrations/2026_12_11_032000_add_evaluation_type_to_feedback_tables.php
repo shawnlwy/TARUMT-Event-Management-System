@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Author: [Your Full Name]
+ * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
  * Description: Adds target_type to feedback_questions and evaluation_type to feedback_submissions
  *              to distinguish Participant Event Feedback ('event') from Staff Organizer Evaluation ('organizer').

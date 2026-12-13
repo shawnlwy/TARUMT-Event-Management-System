@@ -2,7 +2,7 @@
 
 /**
  * Combined API Routes: Module 4 (Registration & Attendance) + Module 5 (Event Feedback & Evaluation)
- * Module 5 Author: [Your Full Name]
+ * Module 5 Author: Liew Je Yi
  */
 
 use App\Http\Controllers\Api\AttendanceController;

@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Author: [Your Full Name]
+ * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
  * Description: Centralizes RBAC, event visibility, QR attendance verification, and post-event rules:
  *              - Member Participant (event_registrations.status = 'registered'):
