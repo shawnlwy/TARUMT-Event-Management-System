@@ -343,9 +343,16 @@ Module 5 has an open form for that event (`feedback_forms.is_open`, before
 didn't check in are never asked. A one-line reminder also appears under the
 navigation bar until they open it or dismiss it.
 
-Module 4 only reads Module 5's tables to decide whether to show the button
-(`app/Services/Feedback/FeedbackStatus.php`); the form itself is Module 5's
-page. Its address is set in the web app's `.env`:
+Module 4 gets form availability from Module 5's
+`GET /api/webservices/events/{eventId}/rating-summary`, which is registered
+on the `Module/VenueManagement` branch. Set `FEEDBACK_SERVICE_URL` in the
+Laravel backend's `.env` to the base URL of the running backend that serves
+that route (for example, `http://127.0.0.1:8001`). The client appends the API path.
+The service must use the same event and form IDs as Module 4, which checks the
+student's submission in the shared database. If the service is unavailable,
+the ticket still loads with the feedback section hidden.
+
+The feedback form page address is set separately in the web app's `.env`:
 
 ```
 VITE_FEEDBACK_URL=/events/{eventId}/feedback   # default; or a full https:// address

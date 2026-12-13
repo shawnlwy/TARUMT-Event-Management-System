@@ -40,4 +40,9 @@ return [
         'timeout' => (float) env('VENUE_SERVICE_TIMEOUT', 3),
     ],
 
+    'feedback_service' => [
+        'base_url' => env('FEEDBACK_SERVICE_URL'),
+        'timeout' => (float) env('FEEDBACK_SERVICE_TIMEOUT', 3),
+    ],
+
 ];
