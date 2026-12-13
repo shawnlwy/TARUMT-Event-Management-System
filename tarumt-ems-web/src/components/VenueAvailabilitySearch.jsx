@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import axios from '../api/client'
 import { venueDisplayName } from '../lib/venueDisplayName'
 import VenuePagination from './VenuePagination'
-import { bookingTimes, bookingTimeValue, clockLabel } from '../lib/venueBookingTimes'
+import { bookingDateTime, bookingTimes, bookingTimeValue, clockLabel, minutesFromValue } from '../lib/venueBookingTimes'
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 const venueColumns = [
@@ -48,7 +48,10 @@ export default function VenueAvailabilitySearch({ organizer = false }) {
     if (!requestKey) return
     const controller = new AbortController()
     axios.get('/api/venues/availability', {
-      params: { starts_at: queryStartDate + 'T' + queryStart, ends_at: queryEndDate + 'T' + queryEnd },
+      params: {
+        starts_at: bookingDateTime(queryStartDate, minutesFromValue(queryStart)),
+        ends_at: bookingDateTime(queryEndDate, minutesFromValue(queryEnd, { isEnd: true })),
+      },
       signal: controller.signal,
     }).then(({ data }) => {
       if (!controller.signal.aborted) setResponse({ key: requestKey, venues: data })

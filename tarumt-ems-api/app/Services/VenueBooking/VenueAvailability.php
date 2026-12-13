@@ -42,21 +42,45 @@ final class VenueAvailability
         return $venue;
     }
 
+    /**
+     * Booking periods must start in the future, end after they start, and use 30-minute times
+     * between 5:00 AM and midnight. Midnight is only valid as an end time, and it means 00:00
+     * on the following day.
+     */
     public function validatePeriod(CarbonImmutable $start, CarbonImmutable $end): void
     {
-        if ($end <= $start || !$this->isBookingTime($start) || !$this->isBookingTime($end)) {
+        if ($start->lt(CarbonImmutable::now('Asia/Kuala_Lumpur'))) {
             throw ValidationException::withMessages([
-                'ends_at' => 'The end must be after the start. Use 30-minute times between 8:00 AM and 9:00 PM.',
+                'starts_at' => 'The start time must be in the future.',
+            ]);
+        }
+
+        if ($end <= $start) {
+            throw ValidationException::withMessages([
+                'ends_at' => 'The end must be after the start.',
+            ]);
+        }
+
+        if (!$this->isBookingTime($start, false) || !$this->isBookingTime($end, true)) {
+            throw ValidationException::withMessages([
+                'ends_at' => 'Use 30-minute times between 5:00 AM and 12:00 AM (midnight).',
             ]);
         }
     }
 
-    private function isBookingTime(CarbonImmutable $time): bool
+    private function isBookingTime(CarbonImmutable $time, bool $isEnd): bool
     {
-        $clock = $time->format('H:i');
+        $minutes = $time->hour * 60 + $time->minute;
+        if ($isEnd && $minutes === 0) {
+            $minutes = 24 * 60;
+        }
 
-        return $clock >= '08:00' && $clock <= '21:00' && $time->minute % 30 === 0 && $time->second === 0;
+        $first = 5 * 60;
+        $last = $isEnd ? 24 * 60 : 23 * 60 + 30;
+
+        return $time->second === 0 && $minutes % 30 === 0 && $minutes >= $first && $minutes <= $last;
     }
+
     public function availableVenues(CarbonImmutable $start, CarbonImmutable $end): Collection
     {
         $this->validatePeriod($start, $end);
