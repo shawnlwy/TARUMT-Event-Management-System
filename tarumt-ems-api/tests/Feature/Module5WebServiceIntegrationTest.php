@@ -12,6 +12,7 @@ namespace Tests\Feature;
 use App\Models\Event;
 use App\Models\EventCategory;
 use App\Models\FeedbackForm;
+use App\Models\FeedbackSubmission;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\Feedback\FeedbackAnalyticsService;
@@ -19,6 +20,7 @@ use App\Services\Feedback\FeedbackAuthorizationService;
 use App\Services\Integration\Module4AttendanceClient;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -202,5 +204,66 @@ class Module5WebServiceIntegrationTest extends TestCase
                 'status',
                 'data' => ['event_id', 'average_rating', 'total_responses', 'rating_distribution'],
             ]);
+    }
+
+    public function test_organizer_can_send_reminders_to_pending_attendees_via_module4_api(): void
+    {
+        $memberRole = Role::firstOrCreate(['name' => 'member']);
+        $alreadySubmittedStudent = User::create([
+            'role_id' => $memberRole->id,
+            'university_id' => '24WMR9992',
+            'full_name' => 'Already Submitted Student',
+            'email' => 'submitted.m5test@tarumt.edu.my',
+            'password' => Hash::make('password'),
+            'status' => 'active',
+        ]);
+
+        FeedbackSubmission::create([
+            'form_id' => $this->form->id,
+            'user_id' => $alreadySubmittedStudent->id,
+            'evaluation_type' => 'event',
+            'overall_rating' => 5,
+            'comments' => 'Already submitted!',
+            'submitted_at' => now(),
+        ]);
+
+        Cache::forget("feedback_reminder_cooldown_{$this->form->id}");
+        Cache::forget("feedback_last_reminder_{$this->form->id}");
+
+        Http::fake([
+            "http://127.0.0.1:8001/api/integration/v1/events/{$this->event->id}/attendees" => Http::response([
+                'event_id' => $this->event->id,
+                'session_count' => 1,
+                'event_ended' => true,
+                'attendees' => [
+                    ['user_id' => $alreadySubmittedStudent->id, 'sessions_attended' => 1],
+                    ['user_id' => $this->student->id, 'sessions_attended' => 1],
+                ],
+            ], 200),
+        ]);
+
+        // Non-organizer member must be blocked with 403
+        $this->actingAs($this->student, 'sanctum')
+            ->postJson("/api/feedback/forms/{$this->form->id}/send-reminders")
+            ->assertStatus(403);
+
+        // Owning organizer succeeds and reminds ONLY the pending attendee ($this->student)
+        $response = $this->actingAs($this->organizer, 'sanctum')
+            ->postJson("/api/feedback/forms/{$this->form->id}/send-reminders")
+            ->assertOk()
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('data.attendees_source', 'module4_rest_api')
+            ->assertJsonPath('data.pending_count', 1)
+            ->assertJsonPath('data.reminded_names', [$this->student->full_name]);
+
+        $this->assertGreaterThanOrEqual(1, $response->json('data.emails_sent') + $response->json('data.logged_fallback'));
+
+        // Immediate second click hits 60s anti-spam cooldown (429)
+        $this->actingAs($this->organizer, 'sanctum')
+            ->postJson("/api/feedback/forms/{$this->form->id}/send-reminders")
+            ->assertStatus(429);
+
+        Cache::forget("feedback_reminder_cooldown_{$this->form->id}");
+        Cache::forget("feedback_last_reminder_{$this->form->id}");
     }
 }

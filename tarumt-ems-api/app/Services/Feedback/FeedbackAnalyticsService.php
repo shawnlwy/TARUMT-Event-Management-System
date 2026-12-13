@@ -358,6 +358,7 @@ class FeedbackAnalyticsService
                 'module4_summary_source' => $summarySource,
                 'module4_attendees_source' => $attendeesSource,
                 'pending_feedback_count' => $pendingFeedbackCount,
+                'last_reminder' => Cache::get("feedback_last_reminder_{$form->id}"),
             ],
             'event_feedback' => $eventSummary,
             'organizer_evaluation' => $organizerSummary,

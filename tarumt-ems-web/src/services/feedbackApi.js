@@ -25,6 +25,9 @@ export const feedbackApi = {
       reflection_notes: reflectionNotes,
     });
   },
+  sendPendingReminders: async (formId) => {
+    return client.post(`/api/feedback/forms/${formId}/send-reminders`);
+  },
   deleteForm: async (formId) => {
     return client.delete(`/api/feedback/forms/${formId}`);
   },
