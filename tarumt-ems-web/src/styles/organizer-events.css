@@ -527,3 +527,9 @@
 .organizer-planning .event-detail-window {
   margin: 0 0 0.5rem;
 }
+
+/* Series grouping on My Events */
+.organizer-series-group { border: 1px solid var(--line, #dde3ea); border-radius: 10px; padding: 0.6rem 0.8rem; margin-bottom: 0.75rem; }
+.organizer-series-group-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; }
+.organizer-series-toggle { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0; background: none; border: 0; }
+.organizer-series-group-body { margin-top: 0.6rem; display: grid; gap: 0.6rem; }

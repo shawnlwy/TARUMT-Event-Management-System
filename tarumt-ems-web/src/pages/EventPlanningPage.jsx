@@ -1,15 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Dropdown } from 'react-bootstrap'
 import api, { getErrorMessage } from '../api/client'
 import EventFormModal from '../components/EventFormModal'
 import EventImagesModal from '../components/EventImagesModal'
-import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import SeriesManageModal from '../components/SeriesManageModal'
 import ResourceBookingModal from '../components/ResourceBookingModal'
 import VenueBookingModal from '../components/VenueBookingModal'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import EventCover from '../components/EventCover'
 import PageHeader from '../components/PageHeader'
 import VenuePagination from '../components/VenuePagination'
 import { eventStatusNotice } from '../lib/eventStatusNotice'
+import { useAuth } from '../context/useAuth'
 import { useUi } from '../context/useUi'
 import { ReviewDialog } from '../components/AdminEventSections'
 import { formatDateTime } from '../lib/format'
@@ -23,8 +25,32 @@ function hasEnded(event) {
   return last > 0 && last <= Date.now()
 }
 
+// Latest session start of an event, used to order events and series.
+function latestStart(event) {
+  const starts = (event.schedules || []).map((s) => new Date(s.start_datetime).getTime()).filter((t) => !Number.isNaN(t))
+  return starts.length ? Math.max(...starts) : 0
+}
+
+// Group the matching events by series. Standalone events form their own group.
+// Editions inside a series run newest first; series run newest first by their latest edition.
+function buildGroups(events) {
+  const byKey = new Map()
+  for (const event of events) {
+    const key = event.series_id ? `series-${event.series_id}` : `event-${event.id}`
+    if (!byKey.has(key)) byKey.set(key, { key, seriesId: event.series_id ?? null, series: event.series ?? null, events: [] })
+    byKey.get(key).events.push(event)
+  }
+  const groups = [...byKey.values()]
+  for (const group of groups) {
+    group.events.sort((a, b) => latestStart(b) - latestStart(a) || b.id - a.id)
+    group.latest = Math.max(...group.events.map(latestStart))
+  }
+  return groups.sort((a, b) => b.latest - a.latest)
+}
+
 export default function EventPlanningPage({ notify }) {
   const { confirm } = useUi()
+  const { user } = useAuth()
   const { search: filterQuery } = useLocation()
   const [events, setEvents] = useState([])
   const [categories, setCategories] = useState([])
@@ -35,8 +61,9 @@ export default function EventPlanningPage({ notify }) {
   const phase = filters.get('phase') ?? ''
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
-  const [pagination, setPagination] = useState(null)
   const [refresh, setRefresh] = useState(0)
+  const [openSeries, setOpenSeries] = useState(() => new Set())
+  const [managingSeriesId, setManagingSeriesId] = useState(null)
 
   function updateFilters(values) {
     setFilters(Object.fromEntries(Object.entries(values).filter(([, value]) => value)), { replace: true })
@@ -53,19 +80,14 @@ export default function EventPlanningPage({ notify }) {
 
   const fetchMyEvents = () => setRefresh((value) => value + 1)
 
+  // Load every matching event at once so series can be grouped; the status filter
+  // is applied by the server, so a series only shows editions with that status.
   useEffect(() => {
     const controller = new AbortController()
-    const params = { per_page: pageSize, page, status: statusFilter, search: search.trim(), phase }
+    const params = { per_page: 500, status: statusFilter, search: search.trim(), phase }
     api
       .get('/my-events', { params, signal: controller.signal })
-      .then(({ data }) => {
-        if (data.last_page < page) {
-          setPage(data.last_page)
-          return
-        }
-        setEvents(data.data || [])
-        setPagination(data)
-      })
+      .then(({ data }) => setEvents(data.data || []))
       .catch((err) => {
         if (!controller.signal.aborted) notify(getErrorMessage(err, 'Failed to load your events.'), 'error')
       })
@@ -73,13 +95,31 @@ export default function EventPlanningPage({ notify }) {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [notify, page, pageSize, phase, refresh, search, statusFilter])
+  }, [notify, phase, refresh, search, statusFilter])
 
+  const loadSeries = () => api.get('/series').then(({ data }) => setSeriesList(data.data || [])).catch(() => {})
 
   useEffect(() => {
     api.get('/categories').then(({ data }) => setCategories(data.data || [])).catch(() => {})
-    api.get('/series').then(({ data }) => setSeriesList(data.data || [])).catch(() => {})
+    loadSeries()
   }, [])
+
+  const groups = useMemo(() => buildGroups(events), [events])
+  const lastPage = Math.max(1, Math.ceil(groups.length / pageSize))
+  const currentPage = Math.min(page, lastPage)
+  const firstRecord = (currentPage - 1) * pageSize
+  const visibleGroups = groups.slice(firstRecord, firstRecord + pageSize)
+
+  const managingSeries = managingSeriesId ? seriesList.find((item) => item.id === managingSeriesId) : null
+
+  function toggleSeries(key) {
+    setOpenSeries((current) => {
+      const next = new Set(current)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
 
   async function runAction(event, action, label, message) {
     const deleting = action === 'delete'
@@ -102,6 +142,140 @@ export default function EventPlanningPage({ notify }) {
     } finally {
       setActing(false)
     }
+  }
+
+  function renderEventCard(event) {
+    const notice = eventStatusNotice(event)
+    const session = event.schedules?.[0]
+    const status = event.status
+    const editable = ['draft', 'revision_requested'].includes(status)
+    const running = ['approved', 'published'].includes(status)
+    const ended = hasEnded(event)
+    const ticketed = event.requires_registration !== false
+    const name = event.title || 'Untitled Draft'
+    const registrationUrl = '/events/' + event.id
+    const tools = [
+      status !== 'cancelled' && {
+        icon: 'images', label: 'Images', count: (event.banner_images?.length ?? 0) + (event.gallery_images?.length ?? 0),
+        onClick: () => setImagesEvent(event),
+      },
+      running && event.requires_venue !== false && {
+        icon: 'geo-alt', label: 'Venue', count: event.venue_bookings?.length ?? 0, onClick: () => setVenueEvent(event),
+      },
+      (running || status === 'suspended') && {
+        icon: 'boxes', label: 'Resources', count: event.resource_allocations?.length ?? 0, onClick: () => setResourceEvent(event),
+      },
+      (running || status === 'completed') && {
+        icon: 'person-badge', label: 'Staff',
+        count: event.pending_staff_count > 0 ? event.pending_staff_count + ' Pending' : event.staff?.length ?? 0,
+        to: registrationUrl + '/participants?tab=staff',
+      },
+      ticketed && { icon: 'people', label: 'Participants', to: registrationUrl + '/participants' },
+    ].filter(Boolean)
+    const transitions = [
+      editable && { icon: 'pencil', label: 'Edit Event', onClick: () => setFormModal({ event }) },
+      editable && {
+        icon: 'send', label: 'Submit for Approval',
+        onClick: () => runAction(event, 'submit', 'Submit for Approval', 'Send this event to the administrator for approval?'),
+      },
+      status === 'pending_approval' && {
+        icon: 'arrow-return-left', label: 'Withdraw to Draft',
+        onClick: () => runAction(event, 'unsubmit', 'Withdraw to Draft', 'Withdraw this proposal from admin review and return it to Draft?'),
+      },
+      status === 'approved' && {
+        icon: 'broadcast', label: 'Publish Event',
+        onClick: () => runAction(event, 'publish', 'Publish Event', 'Publish this event so it can appear in the campus events directory?'),
+      },
+      running && ended && {
+        icon: 'check-circle', label: 'Complete Event',
+        onClick: () => runAction(event, 'complete', 'Complete Event', 'Mark this event as Completed? Any required bookings and resource returns must already be complete.'),
+      },
+      status === 'draft' && { icon: 'trash', label: 'Delete Draft', danger: true, onClick: () => runAction(event, 'delete', 'Delete Draft', 'Permanently delete this draft event?') },
+      // Backend allows cancel from approved, published and revision_requested only.
+      // A proposal under review must be withdrawn to Draft first.
+      (running || status === 'revision_requested') && {
+        icon: 'x-circle', label: 'Cancel Event', danger: true, onClick: () => setCancelling(event),
+      },
+    ].filter(Boolean)
+
+    return (
+      <article key={event.id} className="organizer-event-card">
+        <EventCover event={event} variant="thumb" />
+        <div className="organizer-event-content">
+          <div className="organizer-event-meta">
+            <span className="organizer-event-status" data-status={status}>
+              {status.replaceAll('_', ' ')}
+            </span>
+            {[event.category?.name, event.edition_label].filter(Boolean).join(' · ')}
+          </div>
+          <h2>{name}</h2>
+          <p className="organizer-event-date">
+            <i className="bi bi-calendar3" aria-hidden="true" />
+            {session?.start_datetime ? formatDateTime(session.start_datetime) : 'No date set'}
+            {event.schedules?.length > 1 && ' · ' + event.schedules.length + ' sessions'}
+          </p>
+          {notice && <p className="organizer-event-notice">
+            <i className="bi bi-info-circle" aria-hidden="true" />{notice.title}
+          </p>}
+          {ticketed && <dl className="organizer-event-stats">
+            <div><dt>Registered</dt><dd>{event.registered_count}{event.max_capacity > 0 && <small> / {event.max_capacity}</small>}</dd></div>
+            <div><dt>Waitlisted</dt><dd>{event.waitlisted_count}</dd></div>
+            <div><dt>Checked In</dt><dd>{event.checked_in_count}</dd></div>
+            <div><dt>Cancelled</dt><dd>{event.cancelled_count}</dd></div>
+          </dl>}
+        </div>
+        <div className="organizer-event-actions">
+          <Link className="venue-view-link" to={'/organizer/events/' + event.id + filterQuery}
+            title={notice ? 'View Status Details' : 'View Details'} aria-label={'View details for ' + name}>
+            <i className="bi bi-eye" aria-hidden="true" />
+          </Link>
+          {tools.length + transitions.length > 0 && (
+            <Dropdown align="end">
+              <Dropdown.Toggle id={'organizer-event-actions-' + event.id} variant="secondary" size="sm" aria-label={'More actions for ' + name}>
+                <i className="bi bi-three-dots" aria-hidden="true" />
+              </Dropdown.Toggle>
+              <Dropdown.Menu>
+                {[...tools, ...transitions].map(({ icon, label, count, danger, to, onClick }) => (
+                  <Dropdown.Item key={label} as={to ? Link : 'button'} to={to} onClick={onClick} className={danger ? 'text-danger' : undefined}>
+                    <i className={'bi bi-' + icon} aria-hidden="true" />
+                    {label}{count !== undefined && <small>{count}</small>}
+                  </Dropdown.Item>
+                ))}
+              </Dropdown.Menu>
+            </Dropdown>
+          )}
+        </div>
+      </article>
+    )
+  }
+
+  function renderSeriesGroup(group) {
+    const open = openSeries.has(group.key)
+    const latest = group.events[0]
+    const seriesInfo = seriesList.find((item) => item.id === group.seriesId) ?? group.series
+    const name = seriesInfo?.name ?? 'Series'
+    const canManage = seriesInfo && seriesInfo.owner_id === user?.id
+    const count = group.events.length
+    return (
+      <section key={group.key} className="organizer-series-group" aria-label={name}>
+        <div className="organizer-series-group-header">
+          <button type="button" className="subtle organizer-series-toggle" aria-expanded={open}
+            onClick={() => toggleSeries(group.key)}>
+            <i className={'bi bi-chevron-' + (open ? 'down' : 'right')} aria-hidden="true" />
+            <span className="fw-semibold">{name}</span>
+          </button>
+          <small className="muted">
+            {count} {count === 1 ? 'edition' : 'editions'} · latest: {latest.edition_label || latest.title || 'Untitled'} ({latest.status.replaceAll('_', ' ')})
+          </small>
+          {canManage && (
+            <button type="button" className="subtle" onClick={() => setManagingSeriesId(seriesInfo.id)}>
+              <i className="bi bi-people me-1" aria-hidden="true" />Manage series
+            </button>
+          )}
+        </div>
+        {open && <div className="organizer-series-group-body">{group.events.map(renderEventCard)}</div>}
+      </section>
+    )
   }
 
   return (
@@ -141,120 +315,17 @@ export default function EventPlanningPage({ notify }) {
 
       {loading ? (
         <div className="card empty-state">Loading your events...</div>
-      ) : events.length === 0 ? (
+      ) : groups.length === 0 ? (
         <div className="card empty-state">No events match these filters.</div>
       ) : (
         <div className="organizer-event-list">
-          {events.map((event) => {
-            const notice = eventStatusNotice(event)
-            const session = event.schedules?.[0]
-            const status = event.status
-            const editable = ['draft', 'revision_requested'].includes(status)
-            const running = ['approved', 'published'].includes(status)
-            const ended = hasEnded(event)
-            const ticketed = event.requires_registration !== false
-            const name = event.title || 'Untitled Draft'
-            const registrationUrl = '/events/' + event.id
-            const tools = [
-              status !== 'cancelled' && {
-                icon: 'images', label: 'Images', count: (event.banner_images?.length ?? 0) + (event.gallery_images?.length ?? 0),
-                onClick: () => setImagesEvent(event),
-              },
-              running && event.requires_venue !== false && {
-                icon: 'geo-alt', label: 'Venue', count: event.venue_bookings?.length ?? 0, onClick: () => setVenueEvent(event),
-              },
-              (running || status === 'suspended') && {
-                icon: 'boxes', label: 'Resources', count: event.resource_allocations?.length ?? 0, onClick: () => setResourceEvent(event),
-              },
-              (running || status === 'completed') && {
-                icon: 'person-badge', label: 'Staff',
-                count: event.pending_staff_count > 0 ? event.pending_staff_count + ' Pending' : event.staff?.length ?? 0,
-                to: registrationUrl + '/participants?tab=staff',
-              },
-              ticketed && { icon: 'people', label: 'Participants', to: registrationUrl + '/participants' },
-            ].filter(Boolean)
-            const transitions = [
-              editable && { icon: 'pencil', label: 'Edit Event', onClick: () => setFormModal({ event }) },
-              editable && {
-                icon: 'send', label: 'Submit for Approval',
-                onClick: () => runAction(event, 'submit', 'Submit for Approval', 'Send this event to the administrator for approval?'),
-              },
-              status === 'pending_approval' && {
-                icon: 'arrow-return-left', label: 'Withdraw to Draft',
-                onClick: () => runAction(event, 'unsubmit', 'Withdraw to Draft', 'Withdraw this proposal from admin review and return it to Draft?'),
-              },
-              status === 'approved' && {
-                icon: 'broadcast', label: 'Publish Event',
-                onClick: () => runAction(event, 'publish', 'Publish Event', 'Publish this event so it can appear in the campus events directory?'),
-              },
-              running && ended && {
-                icon: 'check-circle', label: 'Complete Event',
-                onClick: () => runAction(event, 'complete', 'Complete Event', 'Mark this event as Completed? Any required bookings and resource returns must already be complete.'),
-              },
-              status === 'draft' && { icon: 'trash', label: 'Delete Draft', danger: true, onClick: () => runAction(event, 'delete', 'Delete Draft', 'Permanently delete this draft event?') },
-              // Backend allows cancel from approved, published and revision_requested only.
-              // A proposal under review must be withdrawn to Draft first.
-              (running || status === 'revision_requested') && {
-                icon: 'x-circle', label: 'Cancel Event', danger: true, onClick: () => setCancelling(event),
-              },
-            ].filter(Boolean)
-
-            return (
-              <article key={event.id} className="organizer-event-card">
-                <EventCover event={event} variant="thumb" />
-                <div className="organizer-event-content">
-                  <div className="organizer-event-meta">
-                    <span className="organizer-event-status" data-status={status}>
-                      {status.replaceAll('_', ' ')}
-                    </span>
-                    {[event.category?.name, event.series?.name].filter(Boolean).join(' · ')}
-                  </div>
-                  <h2>{name}</h2>
-                  <p className="organizer-event-date">
-                    <i className="bi bi-calendar3" aria-hidden="true" />
-                    {session?.start_datetime ? formatDateTime(session.start_datetime) : 'No date set'}
-                    {event.schedules?.length > 1 && ' · ' + event.schedules.length + ' sessions'}
-                  </p>
-                  {notice && <p className="organizer-event-notice">
-                    <i className="bi bi-info-circle" aria-hidden="true" />{notice.title}
-                  </p>}
-                  {ticketed && <dl className="organizer-event-stats">
-                    <div><dt>Registered</dt><dd>{event.registered_count}{event.max_capacity > 0 && <small> / {event.max_capacity}</small>}</dd></div>
-                    <div><dt>Waitlisted</dt><dd>{event.waitlisted_count}</dd></div>
-                    <div><dt>Checked In</dt><dd>{event.checked_in_count}</dd></div>
-                    <div><dt>Cancelled</dt><dd>{event.cancelled_count}</dd></div>
-                  </dl>}
-                </div>
-                <div className="organizer-event-actions">
-                  <Link className="venue-view-link" to={'/organizer/events/' + event.id + filterQuery}
-                    title={notice ? 'View Status Details' : 'View Details'} aria-label={'View details for ' + name}>
-                    <i className="bi bi-eye" aria-hidden="true" />
-                  </Link>
-                  {tools.length + transitions.length > 0 && (
-                    <Dropdown align="end">
-                      <Dropdown.Toggle id={'organizer-event-actions-' + event.id} variant="secondary" size="sm" aria-label={'More actions for ' + name}>
-                        <i className="bi bi-three-dots" aria-hidden="true" />
-                      </Dropdown.Toggle>
-                      <Dropdown.Menu>
-                        {[...tools, ...transitions].map(({ icon, label, count, danger, to, onClick }) => (
-                          <Dropdown.Item key={label} as={to ? Link : 'button'} to={to} onClick={onClick} className={danger ? 'text-danger' : undefined}>
-                            <i className={'bi bi-' + icon} aria-hidden="true" />
-                            {label}{count !== undefined && <small>{count}</small>}
-                          </Dropdown.Item>
-                        ))}
-                      </Dropdown.Menu>
-                    </Dropdown>
-                  )}
-                </div>
-              </article>
-            )
-          })}
+          {visibleGroups.map((group) => (group.seriesId ? renderSeriesGroup(group) : renderEventCard(group.events[0])))}
         </div>
       )}
 
-      {pagination?.total > 0 && <div className="venue-module organizer-event-pagination"><VenuePagination label="My Events Pagination" page={pagination.current_page}
-        lastPage={pagination.last_page} pageSize={pagination.per_page} firstRecord={(pagination.from ?? 1) - 1}
-        visibleCount={events.length} total={pagination.total}
+      {groups.length > 0 && <div className="venue-module organizer-event-pagination"><VenuePagination label="My Events Pagination" page={currentPage}
+        lastPage={lastPage} pageSize={pageSize} firstRecord={firstRecord}
+        visibleCount={visibleGroups.length} total={groups.length}
         onSizeChange={(size) => { setPageSize(size); setPage(1) }} onPageChange={setPage} /></div>}
 
       {cancelling && <ReviewDialog title="Cancel Event" name={cancelling.title || 'Untitled Draft'}
@@ -274,6 +345,19 @@ export default function EventPlanningPage({ notify }) {
           onClose={() => setFormModal(null)}
           onSaved={() => {
             setFormModal(null)
+            loadSeries()
+            fetchMyEvents()
+          }}
+        />
+      )}
+
+      {managingSeries && (
+        <SeriesManageModal
+          series={managingSeries}
+          notify={notify}
+          onClose={() => setManagingSeriesId(null)}
+          onChanged={async () => {
+            await loadSeries()
             fetchMyEvents()
           }}
         />
@@ -296,7 +380,6 @@ export default function EventPlanningPage({ notify }) {
           onUpdated={fetchMyEvents}
         />
       )}
-
 
       {venueEvent && (
         <VenueBookingModal
