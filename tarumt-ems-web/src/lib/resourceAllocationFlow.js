@@ -94,6 +94,9 @@ export function organizerActions(allocation) {
 }
 
 // Actions an admin may take on an allocation, per API state.
+// Returns are recorded in one step: the admin enters how many came back and the
+// rest is missing. Using the returned endpoint from any of these states avoids
+// the intermediate missing_pending step that a separate "mark missing" needed.
 export function adminActions(allocation) {
   switch (allocation.status) {
     case 'pending':
@@ -103,8 +106,24 @@ export function adminActions(allocation) {
     case 'collected':
     case 'returned_pending':
     case 'missing_pending':
-      return ['return', 'missing']
+      return ['record']
     default:
       return []
   }
+}
+
+// The returned quantity the admin should start from: the organizer's report when
+// there is one, otherwise everything that was approved.
+export function reportedReturned(allocation) {
+  if (['returned_pending', 'missing_pending'].includes(allocation.status) && allocation.quantity_returned != null) {
+    return allocation.quantity_returned
+  }
+  return approvedQuantity(allocation)
+}
+
+// Plain-language summary of what the organizer told the admin, or null if nothing yet.
+export function organizerReport(allocation) {
+  if (allocation.status === 'collected') return 'The organizer has not reported a return yet.'
+  if (!['returned_pending', 'missing_pending'].includes(allocation.status)) return null
+  return `Organizer reported ${allocation.quantity_returned ?? 0} returned and ${allocation.quantity_missing ?? 0} missing.`
 }

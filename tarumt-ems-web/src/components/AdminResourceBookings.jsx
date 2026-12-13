@@ -7,6 +7,8 @@ import {
   adminActions,
   approvedQuantity,
   clampReturned,
+  organizerReport,
+  reportedReturned,
 } from '../lib/resourceAllocationFlow'
 import ResourceStatusBadge from './ResourceStatusBadge'
 import VenuePagination from './VenuePagination'
@@ -58,6 +60,12 @@ export default function AdminResourceBookings({ allocations, resources, onChange
     try {
       await api.patch(`/admin/resource-allocations/${allocation.id}/review`, payload)
       notify?.(message)
+      // Drop the typed quantity so the next state starts from the server's figures.
+      setInputs((current) => {
+        const next = { ...current }
+        delete next[allocation.id]
+        return next
+      })
       await onChanged()
     } catch (err) {
       setError(getErrorMessage(err, 'Could not update this allocation.'))
@@ -84,23 +92,19 @@ export default function AdminResourceBookings({ allocations, resources, onChange
 
   const collect = (allocation) => review(allocation, { status: 'collected' }, 'Marked as collected.')
 
-  const returnQuantity = (allocation) => clampReturned(allocation, inputs[allocation.id]?.returned ?? approvedQuantity(allocation))
+  const returnQuantity = (allocation) => clampReturned(allocation, inputs[allocation.id]?.returned ?? reportedReturned(allocation))
 
-  const confirmReturn = (allocation) => {
+  // One step for a whole return: the returned count is what the admin confirms,
+  // and anything not returned is recorded as missing in the same request.
+  const recordReturn = (allocation) => {
     const approved = approvedQuantity(allocation)
     const returned = returnQuantity(allocation)
+    const missing = approved - returned
     return review(
       allocation,
-      { status: 'returned', quantity_returned: returned, quantity_missing: approved - returned },
-      approved - returned > 0 ? `Return confirmed: ${approved - returned} marked missing.` : 'Return confirmed.',
+      { status: 'returned', quantity_returned: returned, quantity_missing: missing },
+      missing > 0 ? `Recorded ${returned} returned and ${missing} missing.` : 'Return confirmed: all items are back.',
     )
-  }
-
-  const markMissing = (allocation) => {
-    const approved = approvedQuantity(allocation)
-    const missing = approved - returnQuantity(allocation)
-    if (missing < 1) return
-    return review(allocation, { status: 'missing', quantity_missing: missing }, `Marked ${missing} as missing.`)
   }
 
   const renderActions = (allocation) => {
@@ -109,6 +113,8 @@ export default function AdminResourceBookings({ allocations, resources, onChange
     const busy = busyId === allocation.id
     const approved = approvedQuantity(allocation)
     const returned = returnQuantity(allocation)
+    const missing = approved - returned
+    const report = organizerReport(allocation)
 
     return (
       <div className="resource-action-stack">
@@ -129,29 +135,32 @@ export default function AdminResourceBookings({ allocations, resources, onChange
         {actions.includes('collect') && (
           <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => collect(allocation)}>Mark collected</button>
         )}
-        {actions.includes('return') && (
-          <div className="resource-inline-row">
-            <input
-              type="number"
-              min="0"
-              max={approved}
-              aria-label={`Returned quantity for ${allocation.resource?.name ?? 'resource'}`}
-              value={inputs[allocation.id]?.returned ?? approved}
-              onChange={(e) => setInput(allocation.id, 'returned', e.target.value)}
-              onBlur={(e) => setInput(allocation.id, 'returned', clampReturned(allocation, e.target.value))}
-            />
-            <span className="muted resource-hint">of {approved}</span>
-            <button className="btn btn-success btn-sm" disabled={busy} onClick={() => confirmReturn(allocation)}>Confirm return</button>
+        {actions.includes('record') && (
+          <div className="resource-action-stack">
+            {report && <span className="muted resource-hint">{report}</span>}
+            <div className="resource-inline-row">
+              <label className="muted resource-hint">
+                Returned{' '}
+                <input
+                  type="number"
+                  min="0"
+                  max={approved}
+                  aria-label={`Returned quantity for ${allocation.resource?.name ?? 'resource'}`}
+                  value={inputs[allocation.id]?.returned ?? reportedReturned(allocation)}
+                  onChange={(e) => setInput(allocation.id, 'returned', e.target.value)}
+                  onBlur={(e) => setInput(allocation.id, 'returned', clampReturned(allocation, e.target.value))}
+                />
+              </label>
+              <span className="muted resource-hint">of {approved}</span>
+            </div>
+            <button
+              className={`btn btn-sm ${missing > 0 ? 'btn-warning' : 'btn-success'}`}
+              disabled={busy}
+              onClick={() => recordReturn(allocation)}
+            >
+              {missing > 0 ? `Confirm ${returned} returned, ${missing} missing` : 'Confirm all returned'}
+            </button>
           </div>
-        )}
-        {actions.includes('missing') && (
-          <button
-            className="btn btn-danger btn-sm"
-            disabled={busy || approved - returned < 1}
-            onClick={() => markMissing(allocation)}
-          >
-            Mark {approved - returned} missing
-          </button>
         )}
       </div>
     )
