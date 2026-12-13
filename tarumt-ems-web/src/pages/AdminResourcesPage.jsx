@@ -1,10 +1,30 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import api, { getErrorMessage } from '../api/client'
+import AdminResourceBookings from '../components/AdminResourceBookings'
 import PageHeader from '../components/PageHeader'
 import VenuePagination from '../components/VenuePagination'
 import { useUi } from '../context/useUi'
+import { BOOKED_STATUSES, approvedQuantity } from '../lib/resourceAllocationFlow'
 import '../styles/venue.css'
 import '../styles/admin-directory.css'
+import '../styles/resource-flow.css'
+
+// Loads every allocation across all events, flattened and tagged with its event.
+async function fetchAllocations(signal) {
+  const rows = []
+  for (let page = 1; ; page++) {
+    const { data } = await api.get('/admin/events', { params: { summary: 1, per_page: 50, page }, signal })
+    data.data.forEach((event) => {
+      ;(event.resource_allocations ?? []).forEach((allocation) => {
+        rows.push({
+          ...allocation,
+          event: { id: event.id, title: event.title, status: event.status, organizer: event.organizer?.full_name ?? null },
+        })
+      })
+    })
+    if (page >= data.last_page) return rows
+  }
+}
 
 const statuses = { available: 'Available', maintenance: 'Maintenance', retired: 'Retired' }
 const emptyFilters = { name: '', category: '', status: '' }
@@ -25,6 +45,8 @@ export default function AdminResourcesPage() {
   const [sort, setSort] = useState({ field: 'name', direction: 'ascending' })
   const [pageSize, setPageSize] = useState(10)
   const [requestedPage, setRequestedPage] = useState(1)
+  const [allocations, setAllocations] = useState(null)
+  const [bookingError, setBookingError] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -35,6 +57,34 @@ export default function AdminResourcesPage() {
       })
     return () => controller.abort()
   }, [])
+
+  const loadBookings = async (signal) => {
+    try {
+      const rows = await fetchAllocations(signal)
+      if (!signal?.aborted) setAllocations(rows)
+    } catch (error) {
+      if (!signal?.aborted) setBookingError(getErrorMessage(error, 'Could not load resource bookings.'))
+    }
+  }
+
+  useEffect(() => {
+    const controller = new AbortController()
+    loadBookings(controller.signal)
+    return () => controller.abort()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Per resource: quantity currently out (approved and not yet closed) and requests waiting for review.
+  const usage = useMemo(() => {
+    const map = new Map()
+    ;(allocations ?? []).forEach((allocation) => {
+      const entry = map.get(allocation.resource_id) ?? { booked: 0, awaiting: 0 }
+      if (BOOKED_STATUSES.includes(allocation.status)) entry.booked += approvedQuantity(allocation)
+      if (allocation.status === 'pending') entry.awaiting += allocation.quantity_requested
+      map.set(allocation.resource_id, entry)
+    })
+    return map
+  }, [allocations])
 
   const visibleResources = (resources ?? [])
     .filter((resource) => resource.name.toLowerCase().includes(filters.name.trim().toLowerCase()))
@@ -161,6 +211,8 @@ export default function AdminResourcesPage() {
                       }}>{label}<i className={`bi bi-${icon}`} aria-hidden="true" /></button>
                     </th>
                   })}
+                  <th scope="col">In use now</th>
+                  <th scope="col">Awaiting review</th>
                   <th scope="col">Actions</th>
                 </tr></thead>
                 <tbody>{rows.length ? rows.map((resource) => (
@@ -169,6 +221,8 @@ export default function AdminResourcesPage() {
                     <td>{resource.category || '—'}</td>
                     <td>{resource.total_quantity}</td>
                     <td><span className={`status ${resource.status === 'available' ? 'active' : resource.status}`}>{statuses[resource.status]}</span></td>
+                    <td>{allocations === null ? '…' : usage.get(resource.id)?.booked ?? 0}</td>
+                    <td>{allocations === null ? '…' : usage.get(resource.id)?.awaiting ?? 0}</td>
                     <td><div className="venue-row-actions">
                       <button type="button" title="Edit" aria-label={`Edit ${resource.name}`} disabled={busy} onClick={() => {
                         setEditingId(resource.id)
@@ -179,13 +233,28 @@ export default function AdminResourcesPage() {
                         onClick={() => deleteResource(resource)}><i className="bi bi-trash" aria-hidden="true" /></button>
                     </div></td>
                   </tr>
-                )) : <tr><td colSpan={columns.length + 1} className="booking-empty">No resources found.</td></tr>}</tbody>
+                )) : <tr><td colSpan={columns.length + 3} className="booking-empty">No resources found.</td></tr>}</tbody>
               </table>
             </div>
             {rows.length > 0 && <VenuePagination label="Resource Pagination" page={page} lastPage={lastPage} pageSize={pageSize}
               firstRecord={firstRecord} visibleCount={rows.length} total={visibleResources.length}
               onSizeChange={setPageSize} onPageChange={setRequestedPage} />}
           </>}
+      </section>
+      <section className="directory" aria-label="Resource Bookings">
+        <div className="resource-inline-row" style={{ justifyContent: 'space-between', marginBottom: '0.75rem' }}>
+          <h3 className="resource-section-title">Bookings &amp; returns</h3>
+          <button type="button" className="subtle" onClick={() => loadBookings()}>Refresh</button>
+        </div>
+        {bookingError && <p className="list-message" role="alert">{bookingError}</p>}
+        {allocations === null && !bookingError
+          ? <p className="list-message" role="status">Loading bookings…</p>
+          : allocations && <AdminResourceBookings
+            allocations={allocations}
+            resources={resources ?? []}
+            notify={notify}
+            onChanged={() => loadBookings()}
+          />}
       </section>
     </main>
   )
