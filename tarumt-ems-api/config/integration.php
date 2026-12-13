@@ -55,4 +55,11 @@ return [
         'timeout' => (float) env('MEMBER_SEARCH_TIMEOUT', 3),
     ],
 
+    // Module 4 (Registration & Attendance) — the service Module 5 (Feedback & Evaluation) consumes.
+    'module4_service' => [
+        'base_url' => env('MODULE4_SERVICE_URL'), // e.g. http://127.0.0.1:8001 (separate artisan serve instance)
+        'key' => env('M4_SERVICE_KEY_MODULE5'),   // shared 32+ char key verified by AuthenticateService
+        'timeout' => (float) env('MODULE4_SERVICE_TIMEOUT', 3),
+    ],
+
 ];
