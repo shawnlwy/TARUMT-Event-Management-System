@@ -256,7 +256,7 @@ export default function ResourceBookingModal({ event, onClose, onUpdated, notify
   }
 
   return (
-    <div className="event-planning">
+    <div className="event-planning organizer-planning">
       <div className="modal-backdrop" onClick={onClose}>
         <div className="modal modal-lg" role="dialog" aria-modal="true" aria-label="Resource bookings" onClick={(e) => e.stopPropagation()}>
           <div className="modal-header">

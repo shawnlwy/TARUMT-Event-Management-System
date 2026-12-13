@@ -67,7 +67,7 @@ export default function ResourceFormModal({ resource, categories, onClose, onSav
   const fieldError = (key) => errors[key] && <span className="field-error" role="alert">{errors[key]}</span>
 
   return (
-    <div className="event-planning">
+    <div className="event-planning organizer-planning">
       <div className="modal-backdrop" onClick={onClose}>
         <div className="modal" role="dialog" aria-modal="true" aria-label={isEdit ? 'Edit resource' : 'Add resource'} onClick={(e) => e.stopPropagation()}>
           <form onSubmit={submit} noValidate>
