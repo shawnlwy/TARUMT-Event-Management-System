@@ -333,8 +333,11 @@ a {
   transform: none;
 }
 
+/* Fixed colours, not --paper: a QR code needs a light surround in both themes,
+   and in the light theme --paper is the dark text colour. */
 .qr-frame {
-  background: var(--paper);
+  background: #ede8db;
+  color: #232825;
   padding: 16px;
   border-radius: 10px;
   display: inline-block;
@@ -425,7 +428,6 @@ a {
   --bs-alert-border-color: rgba(217, 104, 78, 0.4);
   --bs-alert-color: var(--paper);
 }
-.alert .btn-close { filter: invert(1) grayscale(1); }
 .btn-link { --bs-btn-color: var(--brand); --bs-btn-hover-color: #edc568; }
 .alert-info {
   --bs-alert-bg: rgba(227, 179, 65, 0.12);
