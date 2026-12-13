@@ -289,6 +289,11 @@ only their module's key.
 | `GET /api/integration/v1/events/{event}/summary` | Module 2 Event Planning — turnout on the event page | `{event_id, max_capacity, registered, waitlisted, cancelled, attended, attendance_rate}` |
 | `GET /api/integration/v1/users/{user}/attendance` | Module 1 Accounts — attendance record on a profile | `{user_id, events_attended: [{event_id, title, category, starts_at, ends_at, sessions_attended, session_count}]}` |
 
+Every answer, success or failure, also carries the Interface Agreement's
+`status` (`S` / `F`), `timeStamp` (UTC, `YYYY-MM-DD HH:MM:SS`) and `requestID`
+beside the fields above. `requestID` echoes the caller's `X-Request-ID` UUID, or
+is generated when none is sent. A failure adds `message`.
+
 `401` without a valid key, `404` for an unknown event or user. No emails,
 phone numbers or ticket tokens are ever returned.
 

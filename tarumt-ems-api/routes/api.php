@@ -31,6 +31,7 @@ use App\Http\Controllers\VenueController;
 use App\Http\Controllers\Api\VenueBookingController;
 use App\Http\Controllers\VenueFloorPlanController;
 use App\Http\Controllers\VenueStatusChangeController;
+use App\Support\IntegrationReply;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -163,10 +164,12 @@ Route::middleware(['auth:sanctum', 'account.active', 'admin.mfa'])->group(functi
 Route::prefix('integration/v1')
     ->middleware(['service', 'throttle:120,1'])
     ->group(function () {
-        Route::get('/events/{event}/attendance/{user}', [AttendanceServiceController::class, 'attendance']);
-        Route::get('/events/{event}/summary', [AttendanceServiceController::class, 'summary']);
-        Route::get('/events/{event}/attendees', [AttendanceServiceController::class, 'attendees']);
-        Route::get('/users/{user}/attendance', [AttendanceServiceController::class, 'history']);
+        $notFound = fn (Request $request) => IntegrationReply::make($request, ['message' => 'Event or user not found.'], 404);
+
+        Route::get('/events/{event}/attendance/{user}', [AttendanceServiceController::class, 'attendance'])->missing($notFound);
+        Route::get('/events/{event}/summary', [AttendanceServiceController::class, 'summary'])->missing($notFound);
+        Route::get('/events/{event}/attendees', [AttendanceServiceController::class, 'attendees'])->missing($notFound);
+        Route::get('/users/{user}/attendance', [AttendanceServiceController::class, 'history'])->missing($notFound);
     });
 
 Route::get('/integration/v1/events/{event}/venue', [EventVenueController::class, 'show'])

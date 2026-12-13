@@ -84,6 +84,43 @@ class ModuleIntegrationTest extends TestCase
         $this->getJson($url, $this->service())->assertOk();
     }
 
+    public function test_every_integration_answer_carries_status_timestamp_and_request_id(): void
+    {
+        [$event, $came] = $this->eventWithAttendance();
+        $id = (string) \Illuminate\Support\Str::uuid();
+        $headers = $this->service() + ['X-Request-ID' => $id];
+        $time = '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/';
+
+        foreach (["events/{$event->id}/attendance/{$came->id}", "events/{$event->id}/summary",
+            "events/{$event->id}/attendees", "users/{$came->id}/attendance"] as $path) {
+            $response = $this->getJson("/api/integration/v1/{$path}", $headers)
+                ->assertOk()
+                ->assertHeader('X-Request-ID', $id)
+                ->assertJsonPath('status', 'S')
+                ->assertJsonPath('requestID', $id);
+            $this->assertMatchesRegularExpression($time, $response->json('timeStamp'));
+        }
+
+        // A caller that sends no id still gets its answer, with a new one.
+        $generated = $this->getJson("/api/integration/v1/events/{$event->id}/summary", $this->service())
+            ->assertOk()->json('requestID');
+        $this->assertTrue(\Illuminate\Support\Str::isUuid($generated));
+
+        // Failures use the same envelope.
+        $this->getJson("/api/integration/v1/events/{$event->id}/summary", ['X-Request-ID' => $id])
+            ->assertStatus(401)
+            ->assertJsonPath('status', 'F')
+            ->assertJsonPath('requestID', $id)
+            ->assertJsonStructure(['timeStamp', 'message']);
+        foreach (['events/999999/summary', 'users/999999/attendance'] as $path) {
+            $this->getJson("/api/integration/v1/{$path}", $headers)
+                ->assertNotFound()
+                ->assertJsonPath('status', 'F')
+                ->assertJsonPath('requestID', $id)
+                ->assertJsonStructure(['timeStamp', 'message']);
+        }
+    }
+
     public function test_module5_can_ask_whether_someone_attended(): void
     {
         [$event, $came, $absent] = $this->eventWithAttendance();
@@ -91,10 +128,15 @@ class ModuleIntegrationTest extends TestCase
 
         $this->getJson("/api/integration/v1/events/{$event->id}/attendance/{$came->id}", $this->service())
             ->assertOk()
-            ->assertExactJson([
-                'event_id' => $event->id, 'user_id' => $came->id, 'registration_status' => 'registered',
-                'attended' => true, 'sessions_attended' => 1, 'session_count' => 1,
-            ]);
+            ->assertJsonStructure(['status', 'timeStamp', 'requestID'])
+            ->assertJsonPath('status', 'S')
+            ->assertJsonPath('event_id', $event->id)
+            ->assertJsonPath('user_id', $came->id)
+            ->assertJsonPath('registration_status', 'registered')
+            ->assertJsonPath('attended', true)
+            ->assertJsonPath('sessions_attended', 1)
+            ->assertJsonPath('session_count', 1)
+            ->assertJsonCount(9); // the envelope's three fields and these six, nothing else
         $this->getJson("/api/integration/v1/events/{$event->id}/attendance/{$absent->id}", $this->service())
             ->assertJsonPath('attended', false);
         $this->getJson("/api/integration/v1/events/{$event->id}/attendance/{$stranger->id}", $this->service())
@@ -136,10 +178,10 @@ class ModuleIntegrationTest extends TestCase
             ->assertOk()
             ->assertJsonPath('event_ended', false)
             ->assertJsonPath('session_count', 1)
-            ->assertExactJson([
-                'event_id' => $event->id, 'session_count' => 1, 'event_ended' => false,
-                'attendees' => [['user_id' => $came->id, 'sessions_attended' => 1]],
-            ])
+            ->assertJsonPath('status', 'S')
+            ->assertJsonPath('event_id', $event->id)
+            ->assertJsonPath('attendees', [['user_id' => $came->id, 'sessions_attended' => 1]])
+            ->assertJsonCount(7) // the envelope's three fields and these four, nothing else
             ->json();
 
         $this->assertStringNotContainsString('@', json_encode($body)); // ids, not contact details

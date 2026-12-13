@@ -9,6 +9,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\IntegrationReply;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -44,6 +45,6 @@ class AuthenticateService
             }
         }
 
-        return response()->json(['message' => 'A valid X-Service-Key header is required.'], 401);
+        return IntegrationReply::make($request, ['message' => 'A valid X-Service-Key header is required.'], 401);
     }
 }

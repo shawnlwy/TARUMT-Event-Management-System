@@ -13,6 +13,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Models\EventRegistration;
 use App\Models\User;
+use App\Support\IntegrationReply;
 use Illuminate\Http\Request;
 
 /**
@@ -22,6 +23,7 @@ use Illuminate\Http\Request;
  * decision — no emails, phone numbers or ticket tokens ever leave through
  * here (data minimisation). Callers authenticate as a module with an
  * X-Service-Key (AuthenticateService), not as a person.
+ * Every answer carries status, timeStamp and requestID (IntegrationReply).
  *
  *  - Module 5 (Feedback): "did this person attend this event?" — so only
  *    real attendees can submit feedback — and "who attended?", to invite
@@ -34,7 +36,7 @@ use Illuminate\Http\Request;
 class AttendanceServiceController extends Controller
 {
     /** GET /api/integration/v1/events/{event}/attendance/{user} */
-    public function attendance(Event $event, User $user)
+    public function attendance(Request $request, Event $event, User $user)
     {
         $registration = EventRegistration::where('event_id', $event->id)
             ->where('user_id', $user->id)
@@ -43,7 +45,7 @@ class AttendanceServiceController extends Controller
 
         $sessionCount = $event->schedules()->count();
 
-        return response()->json([
+        return IntegrationReply::make($request, [
             'event_id' => $event->id,
             'user_id' => $user->id,
             'registration_status' => $registration?->status ?? 'not_registered',
@@ -54,7 +56,7 @@ class AttendanceServiceController extends Controller
     }
 
     /** GET /api/integration/v1/events/{event}/summary */
-    public function summary(Event $event)
+    public function summary(Request $request, Event $event)
     {
         $counts = EventRegistration::where('event_id', $event->id)
             ->selectRaw('status, count(*) as total')
@@ -68,7 +70,7 @@ class AttendanceServiceController extends Controller
 
         $registered = (int) ($counts['registered'] ?? 0);
 
-        return response()->json([
+        return IntegrationReply::make($request, [
             'event_id' => $event->id,
             'max_capacity' => $event->max_capacity,
             'registered' => $registered,
@@ -85,7 +87,7 @@ class AttendanceServiceController extends Controller
      * them all to give feedback in one go. User ids and session counts only;
      * Module 5 looks up whatever contact details it is allowed to itself.
      */
-    public function attendees(Event $event)
+    public function attendees(Request $request, Event $event)
     {
         $attendees = EventRegistration::where('event_id', $event->id)
             ->where('status', 'registered')
@@ -101,7 +103,7 @@ class AttendanceServiceController extends Controller
 
         $ends = $event->schedules()->max('end_datetime');
 
-        return response()->json([
+        return IntegrationReply::make($request, [
             'event_id' => $event->id,
             'session_count' => $event->schedules()->count(),
             // Feedback is usually collected once it's over; say whether it is.
@@ -135,6 +137,6 @@ class AttendanceServiceController extends Controller
             ->sortBy('starts_at')
             ->values();
 
-        return response()->json(['user_id' => $user->id, 'events_attended' => $records]);
+        return IntegrationReply::make($request, ['user_id' => $user->id, 'events_attended' => $records]);
     }
 }
