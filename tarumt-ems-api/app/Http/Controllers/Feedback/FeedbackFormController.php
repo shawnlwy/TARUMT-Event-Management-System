@@ -579,6 +579,7 @@ class FeedbackFormController extends Controller
         $frontendBase = rtrim((string) env('FRONTEND_URL', 'http://localhost:5173'), '/');
         $feedbackUrl = "{$frontendBase}/events/{$form->event_id}/feedback";
         $eventTitle = $form->event?->title ?? "Event #{$form->event_id}";
+        $organizerName = $form->event?->organizer?->full_name ?? 'Event Organizer';
         $deadlineLine = $form->closes_at
             ? 'Please submit your feedback before ' . $form->closes_at->timezone('Asia/Kuala_Lumpur')->format('d M Y, h:i A') . ' (MYT).'
             : 'The feedback form is currently open.';
@@ -590,16 +591,26 @@ class FeedbackFormController extends Controller
         foreach ($recipients as $recipient) {
             $remindedNames[] = $recipient->full_name;
             $subject = "[TAR UMT EMS] Reminder: Share Your Feedback for {$eventTitle}";
-            $body = "Hi {$recipient->full_name},\n\n"
-                . "Thank you for attending \"{$eventTitle}\"! Your QR attendance is verified.\n"
-                . "We would appreciate 2 minutes of your time to share your event feedback and rating:\n\n"
-                . "Direct Feedback Link: {$feedbackUrl}\n\n"
-                . "{$deadlineLine}\n\n"
-                . "You can also choose to submit your feedback anonymously.\n\n"
-                . "— TAR UMT Event Management System (Module 5)";
+
+            $safeRecipient = e($recipient->full_name);
+            $safeEventTitle = e($eventTitle);
+            $safeFeedbackUrl = e($feedbackUrl);
+            $safeDeadline = e($deadlineLine);
+            $safeOrganizer = e($organizerName);
+
+            $htmlBody = "<div style=\"font-family: Arial, sans-serif; font-size: 14px; line-height: 1.6; color: #222;\">"
+                . "<p>Hi {$safeRecipient},</p>"
+                . "<p>Thank you for attending <strong>&ldquo;{$safeEventTitle}&rdquo;</strong>!<br>"
+                . "Your QR attendance is verified.<br>"
+                . "We would appreciate 2 minutes of your time to share your event feedback and rating:</p>"
+                . "<p>Direct Feedback Link: <a href=\"{$safeFeedbackUrl}\">{$safeFeedbackUrl}</a></p>"
+                . "<p>{$safeDeadline}</p>"
+                . "<p>You can also choose to submit your feedback anonymously.</p>"
+                . "<p>&mdash; TAR UMT Event Management System<br>{$safeOrganizer}</p>"
+                . "</div>";
 
             try {
-                Mail::raw($body, function ($message) use ($recipient, $subject) {
+                Mail::html($htmlBody, function ($message) use ($recipient, $subject) {
                     $message->to($recipient->email)->subject($subject);
                 });
                 $emailsSent++;
