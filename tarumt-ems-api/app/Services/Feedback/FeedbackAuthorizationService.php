@@ -19,11 +19,55 @@ use App\Models\Event;
 use App\Models\EventRegistration;
 use App\Models\EventSchedule;
 use App\Models\User;
+use App\Services\Integration\Module4AttendanceClient;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 class FeedbackAuthorizationService
 {
+    private readonly Module4AttendanceClient $module4Client;
+
+    public function __construct(?Module4AttendanceClient $module4Client = null)
+    {
+        $this->module4Client = $module4Client ?? new Module4AttendanceClient();
+    }
+
+    /**
+     * Resolve participant registration & QR attendance status by consuming Module 4's
+     * REST Web Service (GET /api/integration/v1/events/{event}/attendance/{user}) first,
+     * with a safe fallback to local Eloquent queries when Module 4's service is unconfigured/offline.
+     *
+     * @return array{is_participant: bool, attended: bool, sessions_attended: int, source: string}
+     */
+    private function resolveParticipantAttendance(User $user, Event $event): array
+    {
+        $remote = $this->module4Client->checkUserAttendance((int) $event->id, (int) $user->id);
+        if ($remote !== null) {
+            return [
+                'is_participant' => $remote['registration_status'] === 'registered',
+                'attended' => $remote['attended'],
+                'sessions_attended' => $remote['sessions_attended'],
+                'source' => 'module4_rest_api',
+            ];
+        }
+
+        $registration = EventRegistration::query()
+            ->where('event_id', $event->id)
+            ->where('user_id', $user->id)
+            ->where('status', 'registered')
+            ->first();
+
+        $sessionsAttended = $registration
+            ? AttendanceLog::where('registration_id', $registration->id)->count()
+            : 0;
+
+        return [
+            'is_participant' => $registration !== null,
+            'attended' => $sessionsAttended > 0,
+            'sessions_attended' => $sessionsAttended,
+            'source' => 'local_fallback',
+        ];
+    }
     public function isAdmin(User $user): bool
     {
         return strtolower((string) ($user->role?->name ?? '')) === 'admin';
@@ -88,11 +132,7 @@ class FeedbackAuthorizationService
             return true;
         }
 
-        return EventRegistration::query()
-            ->where('event_id', $event->id)
-            ->where('user_id', $user->id)
-            ->where('status', 'registered')
-            ->exists();
+        return $this->resolveParticipantAttendance($user, $event)['is_participant'];
     }
 
     /**
@@ -130,19 +170,13 @@ class FeedbackAuthorizationService
             ];
         }
 
-        // Check per-event involvement: Approved Event Staff vs Registered Participant
+        // Check per-event involvement: Approved Event Staff vs Registered Participant (via Module 4 REST API)
         $approvedStaff = $this->isApprovedEventStaff($user, $event);
-
-        $registration = EventRegistration::query()
-            ->where('event_id', $event->id)
-            ->where('user_id', $user->id)
-            ->where('status', 'registered')
-            ->first();
-
-        $isParticipant = $registration !== null;
-        $attended = $registration
-            ? AttendanceLog::where('registration_id', $registration->id)->exists()
-            : false;
+        $attendanceInfo = $this->resolveParticipantAttendance($user, $event);
+        $isParticipant = $attendanceInfo['is_participant'];
+        $attended = $attendanceInfo['attended'];
+        $attendanceSource = $attendanceInfo['source'];
+        $sessionsAttended = $attendanceInfo['sessions_attended'];
 
         // 2. Member Staff -> Evaluates the Organizer ONLY after the event has ended
         if ($approvedStaff) {
@@ -175,6 +209,8 @@ class FeedbackAuthorizationService
                 return [
                     'eligible' => false,
                     'attended' => false,
+                    'sessions_attended' => 0,
+                    'attendance_source' => $attendanceSource,
                     'is_event_staff' => false,
                     'is_participant' => true,
                     'event_ended' => $eventEnded,
@@ -186,6 +222,8 @@ class FeedbackAuthorizationService
             return [
                 'eligible' => true,
                 'attended' => true,
+                'sessions_attended' => $sessionsAttended,
+                'attendance_source' => $attendanceSource,
                 'is_event_staff' => false,
                 'is_participant' => true,
                 'event_ended' => $eventEnded,
@@ -198,6 +236,8 @@ class FeedbackAuthorizationService
         return [
             'eligible' => false,
             'attended' => false,
+            'sessions_attended' => 0,
+            'attendance_source' => $attendanceSource,
             'is_event_staff' => false,
             'is_participant' => false,
             'event_ended' => $eventEnded,

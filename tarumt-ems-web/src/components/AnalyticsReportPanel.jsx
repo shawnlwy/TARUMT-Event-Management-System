@@ -284,11 +284,22 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
               )}
 
               <div className="kpi-card">
-                <span className="kpi-label">Participant Response Rate</span>
+                <div className="row-between">
+                  <span className="kpi-label">Participant Response Rate</span>
+                  {analytics.integration?.module4_summary_source === 'module4_rest_api' && (
+                    <span className="badge badge-info" title="Live turnout fetched from Module 4 REST Web Service">
+                      Module 4 API ✓
+                    </span>
+                  )}
+                </div>
                 <div className="kpi-value">{analytics.summary.response_rate_percent}%</div>
                 <small className="muted">
                   {analytics.event_feedback.total_responses} of {analytics.summary.attended_participants} attended (
-                  {analytics.summary.registered_participants} registered)
+                  {analytics.summary.registered_participants} registered
+                  {typeof analytics.summary.pending_feedback_count === 'number'
+                    ? ` · ${analytics.summary.pending_feedback_count} pending`
+                    : ''}
+                  )
                 </small>
               </div>
 
