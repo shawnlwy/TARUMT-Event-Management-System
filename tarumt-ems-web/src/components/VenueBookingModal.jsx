@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import api, { formatDateTime, getErrorMessage } from '../api/client'
+import { Link } from 'react-router-dom'
+import api, { formatDateTime, getErrorMessage, toInputDateTime } from '../api/client'
 import { useUi } from '../context/useUi'
 import StatusBadge from './StatusBadge'
 
@@ -18,6 +19,16 @@ export default function VenueBookingModal({ event, onClose, onUpdated, notify })
   const windowStart = firstSchedule?.setup_start_datetime ?? null
   const windowEnd = firstSchedule?.teardown_end_datetime ?? null
   const hasWindow = Boolean(scheduleId && windowStart && windowEnd)
+
+  // Local "YYYY-MM-DDTHH:mm" values for the venue detail page's date and time parameters.
+  const localStart = toInputDateTime(windowStart)
+  const localEnd = toInputDateTime(windowEnd)
+  const detailHref = (venueId) => '/organizer/venues/' + venueId + '?' + new URLSearchParams({
+    startDate: localStart.slice(0, 10),
+    start: localStart.slice(11, 16),
+    endDate: localEnd.slice(0, 10),
+    end: localEnd.slice(11, 16),
+  }).toString()
 
   const [bookings, setBookings] = useState(event.venue_bookings || [])
   const activeBooking = bookings.find((b) => ACTIVE_BOOKING_STATUSES.includes(b.status))
@@ -172,14 +183,19 @@ export default function VenueBookingModal({ event, onClose, onUpdated, notify })
                         {venue.floor ? ` · Floor ${venue.floor}` : ''}
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      disabled={requestingVenueId !== null}
-                      onClick={() => requestVenue(venue)}
-                    >
-                      {requestingVenueId === venue.venue_id ? 'Requesting…' : 'Request this venue'}
-                    </button>
+                    <div className="venue-option-actions">
+                      <Link className="btn btn-secondary btn-sm" to={detailHref(venue.venue_id)} target="_blank" rel="noreferrer">
+                        View details
+                      </Link>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={requestingVenueId !== null}
+                        onClick={() => requestVenue(venue)}
+                      >
+                        {requestingVenueId === venue.venue_id ? 'Requesting…' : 'Request this venue'}
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ul>

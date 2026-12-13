@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import api, { getErrorMessage, toInputDateTime } from '../api/client'
 import { readImageFilesAsBase64 } from '../api/imageUtils'
 import DateTime30Input from './DateTime30Input'
-import { nowKey, scheduleBounds, validateSchedule } from '../lib/eventScheduleRules'
+import { EARLIEST_START_TIME, nowKey, scheduleBounds, validateSchedule } from '../lib/eventScheduleRules'
 
 // Server error keys that map to a field in this form. Anything else is shown as a general message.
 const KNOWN_FIELD = /^(title|category_id|description|registration_deadline|setup_start_datetime|teardown_end_datetime|schedules(\.\d+\.(session_title|start_datetime|end_datetime|notes))?)$/
@@ -451,6 +451,7 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
                   value={form.setup_start_datetime}
                   min={bounds.setup_start_datetime.min}
                   max={bounds.setup_start_datetime.max}
+                  earliestTime={EARLIEST_START_TIME}
                   invalid={Boolean(fieldError('setup_start_datetime'))}
                   onChange={(val) => updateForm({ setup_start_datetime: val })}
                 />
@@ -522,6 +523,7 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
                         value={s.start_datetime}
                         min={bounds[`schedules.${idx}.start_datetime`].min}
                         max={bounds[`schedules.${idx}.start_datetime`].max}
+                        earliestTime={EARLIEST_START_TIME}
                         invalid={Boolean(fieldError(`schedules.${idx}.start_datetime`))}
                         onChange={(val) => updateSession(idx, 'start_datetime', val)}
                       />

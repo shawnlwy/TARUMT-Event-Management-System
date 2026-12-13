@@ -2,6 +2,8 @@
 // which sorts correctly as plain text, so comparisons below are string comparisons.
 
 export const SLOT_MINUTES = 30
+// Setup start and session start cannot be earlier than this time of day.
+export const EARLIEST_START_TIME = '05:00'
 
 const pad = (n) => String(n).padStart(2, '0')
 
@@ -99,6 +101,9 @@ export function validateSchedule(form, sessions, { submit = false, now = nowKey(
   if (teardown && lastEnd && teardown < lastEnd) {
     add('teardown_end_datetime', 'Teardown end must be on or after the last session end.')
   }
+  if (setup && setup.slice(11, 16) < EARLIEST_START_TIME) {
+    add('setup_start_datetime', 'Setup start cannot be earlier than 5:00 AM.')
+  }
   if (setup && teardown && teardown <= setup) {
     add('teardown_end_datetime', 'Teardown end must be after setup start.')
   }
@@ -111,6 +116,9 @@ export function validateSchedule(form, sessions, { submit = false, now = nowKey(
     const end = toKey(s.end_datetime)
     if (start && end && end <= start) {
       add(`schedules.${s.index}.end_datetime`, 'End must be after the start time.')
+    }
+    if (start && start.slice(11, 16) < EARLIEST_START_TIME) {
+      add(`schedules.${s.index}.start_datetime`, 'Session cannot start earlier than 5:00 AM.')
     }
     if (setup && start && start < setup) {
       add(`schedules.${s.index}.start_datetime`, 'Session must start on or after setup start.')

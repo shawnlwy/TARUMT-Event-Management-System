@@ -29,8 +29,18 @@ trait ValidatesEventSchedule
         );
     }
 
+    /** Minutes after midnight for a stored "Y-m-d H:i" value, in campus time. */
+    private function minutesOfDay(string $value): int
+    {
+        $dt = Carbon::parse($value);
+
+        return $dt->hour * 60 + $dt->minute;
+    }
+
     protected function validateEventSchedule(Validator $validator): void
     {
+        $earliest = 5 * 60;
+
         $sessions = $this->savedSessions();
         $setup    = $this->input('setup_start_datetime');
         $teardown = $this->input('teardown_end_datetime');
@@ -53,6 +63,10 @@ trait ValidatesEventSchedule
             }
         }
 
+        if ($setup && $this->minutesOfDay($setup) < $earliest) {
+            $validator->errors()->add('setup_start_datetime', 'Setup start cannot be earlier than 5:00 AM.');
+        }
+
         if ($setup && $teardown && strtotime($teardown) <= strtotime($setup)) {
             $validator->errors()->add('teardown_end_datetime', 'Teardown end must be after setup start.');
         }
@@ -68,6 +82,9 @@ trait ValidatesEventSchedule
         }
 
         foreach ($sessions as $i => $s) {
+            if (!empty($s['start_datetime']) && $this->minutesOfDay($s['start_datetime']) < $earliest) {
+                $validator->errors()->add("schedules.{$i}.start_datetime", 'Session cannot start earlier than 5:00 AM.');
+            }
             if ($setup && !empty($s['start_datetime']) && strtotime($s['start_datetime']) < strtotime($setup)) {
                 $validator->errors()->add("schedules.{$i}.start_datetime", 'Session must start within the event setup and teardown window.');
             }

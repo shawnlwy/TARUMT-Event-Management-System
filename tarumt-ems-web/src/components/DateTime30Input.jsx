@@ -12,9 +12,10 @@ const TIME_SLOTS_30 = Array.from({ length: 48 }, (_, i) => {
 /**
  * Date + 30-minute time picker.
  * `min` and `max` ("YYYY-MM-DDTHH:mm") limit what can be picked: dates outside the range
- * cannot be selected and time slots outside it are disabled.
+ * cannot be selected and time slots outside it are disabled. `earliestTime` ("HH:mm") disables
+ * every slot before that time of day on any date.
  */
-export default function DateTime30Input({ value, onChange, min = '', max = '', invalid = false }) {
+export default function DateTime30Input({ value, onChange, min = '', max = '', invalid = false, earliestTime = '' }) {
   const [datePart = '', timePart = ''] = (value || '').split('T')
   const normalizedTime = timePart ? timePart.slice(0, 5) : ''
 
@@ -24,7 +25,7 @@ export default function DateTime30Input({ value, onChange, min = '', max = '', i
   const maxDate = maxKey.slice(0, 10)
 
   const inRange = (candidate) => (!minKey || candidate >= minKey) && (!maxKey || candidate <= maxKey)
-  const slotAllowed = (date, time) => inRange(`${date}T${time}`)
+  const slotAllowed = (date, time) => inRange(`${date}T${time}`) && (!earliestTime || time >= earliestTime)
   const firstAllowedSlot = (date) => TIME_SLOTS_30.find((slot) => slotAllowed(date, slot.value))?.value || ''
   const baseDate = datePart || minDate || nowKey().slice(0, 10)
 
