@@ -395,7 +395,7 @@ th {
   font-size: 1.1rem;
 }
 
-.modal-:scope {
+.modal-body {
   padding: 1.25rem;
   overflow-y: auto;
   display: flex;

@@ -183,16 +183,18 @@ export default function OrganizerParticipantsPage() {
     }
   }
 
-  const back = isAdmin && searchParams.get('from') === 'admin-events'
+  const back = isAdmin
     ? { to: '/admin/events?tab=events', label: 'All Events' }
-    : isHelper ? { to: '/staff/events', label: 'Staff events' }
-      : { to: '/organizer/events', label: isAdmin ? 'All Events' : 'My events' }
+    : isHelper ? { to: '/staff/events', label: 'Staff Events' }
+      : { to: '/organizer/events', label: 'My Events' }
+
+  const backButton = <Button as={Link} to={back.to} variant="outline-light" size="sm">Back to {back.label}</Button>
 
   if (loading) return <PageLoading />
   if (error) {
     return (
       <>
-        <PageHeader back={back} title="Participants" />
+        <PageHeader title="Participants" actions={backButton} />
         <Alert variant="danger">{error}</Alert>
       </>
     )
@@ -223,18 +225,18 @@ export default function OrganizerParticipantsPage() {
   return (
     <>
       <PageHeader
-        back={back}
         title="Participants"
         subtitle={eventTitle}
         actions={<>
-          {!readOnly && !openToAll && <Button size="sm" className="btn-brand" onClick={() => setWalkInOpen(true)}><i className="bi bi-person-plus me-1" /> Add walk-in</Button>}
-          {canCheckIn && !openToAll && <Button as={Link} to={`/events/${eventId}/check-in`} variant={isHelper ? undefined : 'outline-light'} className={isHelper ? 'btn-brand' : undefined} size="sm"><i className="bi bi-qr-code-scan me-1" /> QR check-in</Button>}
+          {!readOnly && !openToAll && <Button size="sm" className="btn-brand" onClick={() => setWalkInOpen(true)}><i className="bi bi-person-plus me-1" /> Add Walk-In</Button>}
+          {canCheckIn && !openToAll && <Button as={Link} to={`/events/${eventId}/check-in`} variant={isHelper ? undefined : 'outline-light'} className={isHelper ? 'btn-brand' : undefined} size="sm"><i className="bi bi-qr-code-scan me-1" /> QR Check-In</Button>}
           {!isHelper && (
             <Button variant="outline-light" size="sm" disabled={exporting} onClick={exportRoster}>
-              {exporting ? <Spinner size="sm" animation="border" /> : <><i className="bi bi-download me-1" /> Export roster</>}
+              {exporting ? <Spinner size="sm" animation="border" /> : <><i className="bi bi-download me-1" /> Export Roster</>}
             </Button>
           )}
-          {!isHelper && <Button as={Link} to={`/events/${eventId}/report`} variant="outline-light" size="sm"><i className="bi bi-bar-chart me-1" /> Attendance report</Button>}
+          {!isHelper && <Button as={Link} to={`/events/${eventId}/report`} variant="outline-light" size="sm"><i className="bi bi-bar-chart me-1" /> Attendance Report</Button>}
+          {backButton}
         </>}
       />
 
@@ -256,8 +258,8 @@ export default function OrganizerParticipantsPage() {
 
       <ConfirmDialog
         show={!!undoing}
-        title="Undo this check-in?"
-        confirmLabel="Undo check-in"
+        title="Undo Check-In?"
+        confirmLabel="Undo Check-In"
         busy={undoBusy}
         error={undoError}
         onConfirm={confirmUndo}
@@ -308,7 +310,7 @@ export default function OrganizerParticipantsPage() {
           <Form.Control type="search" placeholder="Name or university ID" value={query} onChange={(e) => setQuery(e.target.value)} />
         </Form.Group>
         <Form.Group className="filter-select" controlId="attendanceFilter">
-          <Form.Label>Check-in</Form.Label>
+          <Form.Label>Check-In</Form.Label>
           <Form.Select value={attendanceFilter} onChange={(e) => setAttendanceFilter(e.target.value)}>
             <option value="">Everyone</option>
             <option value="in">Checked in ({participants.filter((p) => p.status === 'registered' && p.attendance_logs?.length > 0).length})</option>
@@ -378,7 +380,7 @@ export default function OrganizerParticipantsPage() {
         <Tab eventKey="cancelled" title={`Cancelled (${cancelled.length})`}>
           <ParticipantTable rows={cancelled} busyId={busyId} scheduleTitleById={scheduleTitleById} hasQuery={!!needle} cancelledView />
         </Tab>
-        <Tab eventKey="log" title={`Check-in log (${visibleLog.length})`}>
+        <Tab eventKey="log" title={`Check-In Log (${visibleLog.length})`}>
           <CheckInLogTable rows={visibleLog} onUndo={readOnly ? undefined : (log) => { setUndoError(null); setUndoing(log) }} />
         </Tab>
         {!isHelper && (
@@ -450,7 +452,7 @@ function ParticipantTable({ rows, busyId, onCheckIn, onRemove, scheduleTitleById
                 <div className="d-flex gap-2">
                   {onCheckIn && (
                     <Button size="sm" variant="outline-light" disabled={busyId === p.id} onClick={() => onCheckIn(p)}>
-                      {busyId === p.id ? <Spinner size="sm" animation="border" /> : 'Manual check-in'}
+                      {busyId === p.id ? <Spinner size="sm" animation="border" /> : 'Manual Check-In'}
                     </Button>
                   )}
                   {onRemove && !(p.attendance_logs?.length > 0) && (
@@ -500,7 +502,7 @@ function CheckInLogTable({ rows, onUndo }) {
             <td data-label="Method">
               <span className="d-inline-flex align-items-center gap-1">
                 <i className={`bi ${log.check_in_method === 'qr_scan' ? 'bi-qr-code-scan' : 'bi-pencil-square'}`} />
-                {log.check_in_method === 'qr_scan' ? 'QR scan' : 'Manual'}
+                {log.check_in_method === 'qr_scan' ? 'QR Scan' : 'Manual'}
               </span>
             </td>
             <td data-label="Recorded by">{log.scanner?.full_name ?? '—'}</td>

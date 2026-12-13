@@ -2,7 +2,7 @@
   margin-inline-start: auto;
 }
 
-.organizer-events-page .filters {
+.venue-module .organizer-event-filters {
   grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)) auto;
 }
 
@@ -135,7 +135,9 @@
 }
 
 .organizer-event-actions .dropdown-menu {
-  min-width: 13rem;
+  min-width: 11rem;
+  padding-block: 0;
+  border-radius: 0;
   background: var(--surface);
   border-color: var(--line);
   box-shadow: 0 6px 18px var(--app-header-shadow);
@@ -145,8 +147,20 @@
   display: flex;
   align-items: center;
   gap: 0.55rem;
-  padding-block: 0.4rem;
+  width: 100%;
+  padding: 0.3rem 0.6rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--paper);
   font-size: 0.87rem;
+  font-weight: 650;
+  line-height: 1.4;
+  text-align: start;
+}
+
+.organizer-event-actions .dropdown-item:is(:hover, :focus-visible, :active) {
+  background: var(--surface-raised);
 }
 
 .organizer-event-actions .dropdown-item small {
@@ -159,7 +173,7 @@
 }
 
 @media (max-width: 850px) {
-  .organizer-events-page .filters {
+  .venue-module .organizer-event-filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -183,4 +197,243 @@
     gap: 0.7rem;
     padding: 0.75rem;
   }
+}
+
+
+.organizer-planning .page-header-row {
+  width: 100%;
+}
+
+.organizer-planning .page-header-actions {
+  margin-inline-start: auto;
+}
+
+.venue-module .organizer-registration-filters {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
+.organizer-registration-filters .form-label {
+  margin-bottom: 6px;
+}
+
+.venue-module .organizer-calendar-filters {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto;
+}
+
+.organizer-schedule-day .section-heading {
+  padding-bottom: 1rem;
+}
+
+.organizer-event-actions .venue-view-link {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+}
+
+.organizer-detail-content {
+  display: grid;
+  gap: 1rem;
+}
+
+.organizer-detail-content > div:not(.alert) {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.organizer-detail-content h4 {
+  font-size: 1.05rem;
+}
+
+.organizer-series > section + section {
+  margin-top: 1.5rem;
+}
+
+.organizer-series > section > h2 {
+  margin-bottom: 0.75rem;
+}
+
+.venue-module .organizer-series-card {
+  margin-bottom: 0.75rem;
+  padding: 1rem;
+}
+
+.organizer-series-summary,
+.organizer-series-people ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 1rem;
+}
+
+.organizer-series-summary {
+  justify-content: space-between;
+}
+
+.organizer-series-summary h3 {
+  margin-bottom: 0.2rem;
+  font-size: 1.1rem;
+}
+
+.organizer-series-people {
+  margin-top: 0.8rem;
+}
+
+.organizer-series-people ul {
+  margin: 0.35rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.organizer-series-people li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding-inline-start: 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.organizer-series-tools {
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.organizer-series-tools summary {
+  font-weight: 650;
+}
+
+.organizer-series-forms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 1rem;
+  padding-top: 0.75rem;
+}
+
+.organizer-series-forms form {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 0.65rem;
+}
+
+.organizer-series-forms label {
+  width: 100%;
+}
+
+.organizer-planning .modal-backdrop {
+  z-index: 1050;
+}
+
+.organizer-planning .modal-backdrop > .modal {
+  position: relative;
+  inset: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--paper);
+}
+
+@media (max-width: 700px) {
+  .venue-module .organizer-calendar-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.venue-module .organizer-planning-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.organizer-planning-link .bi {
+  flex: none;
+  line-height: 1;
+}
+
+.venue-module .organizer-schedule-table {
+  table-layout: fixed;
+}
+
+.schedule-time-col { width: 20%; }
+.schedule-event-col { width: 44%; }
+.schedule-organizer-col { width: 22%; }
+.schedule-status-col { width: 14%; }
+
+.organizer-schedule-table td {
+  overflow-wrap: anywhere;
+}
+
+[data-bs-theme="light"] .organizer-planning .event-status-badge {
+  color: var(--bs-secondary-text-emphasis) !important;
+  background-color: var(--bs-secondary-bg-subtle) !important;
+}
+
+[data-bs-theme="light"] .organizer-planning .event-status-badge.bg-success {
+  color: var(--bs-success-text-emphasis) !important;
+  background-color: var(--bs-success-bg-subtle) !important;
+}
+
+[data-bs-theme="light"] .organizer-planning .event-status-badge.bg-primary {
+  color: var(--bs-primary-text-emphasis) !important;
+  background-color: var(--bs-primary-bg-subtle) !important;
+}
+
+[data-bs-theme="light"] .organizer-planning .event-status-badge.bg-warning {
+  color: var(--bs-warning-text-emphasis) !important;
+  background-color: var(--bs-warning-bg-subtle) !important;
+}
+
+[data-bs-theme="light"] .organizer-planning .event-status-badge.bg-danger {
+  color: var(--bs-danger-text-emphasis) !important;
+  background-color: var(--bs-danger-bg-subtle) !important;
+}
+
+.event-planning .event-detail-banners {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+.event-planning .event-detail-banners figure {
+  margin: 0;
+  align-content: start;
+}
+
+.event-planning .event-detail-banners figure:first-child {
+  grid-column: 1 / -1;
+}
+
+.event-planning .event-detail-banners img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: clamp(180px, 32vw, 360px);
+  object-fit: contain;
+  border-radius: 9px;
+  background: var(--surface-raised);
+}
+
+.event-planning .event-detail-banners figcaption {
+  margin-top: 0.35rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.organizer-detail-content > div.event-detail-schedules {
+  padding: 1rem 0 0;
+  overflow: hidden;
+}
+
+.organizer-detail-content .event-detail-schedules > :is(h4, p) {
+  padding-inline: 1rem;
+}
+
+.organizer-detail-content .event-detail-schedules .table-wrap {
+  margin: 0;
+  border-radius: 0;
 }

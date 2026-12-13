@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\EventRegistrationController;
 use App\Http\Controllers\Api\EventScheduleController;
 use App\Http\Controllers\Api\EventStaffController;
 use App\Http\Controllers\Api\Integration\AttendanceServiceController;
+use App\Http\Controllers\Api\Integration\EventVenueController;
 use App\Http\Controllers\Api\Integration\RegistrationSummaryController;
 use App\Http\Controllers\Api\WalkInController;
 use App\Http\Controllers\Feedback\FeedbackAnalyticsController;
@@ -22,6 +23,7 @@ use App\Http\Controllers\Feedback\FeedbackQuestionController;
 use App\Http\Controllers\Feedback\FeedbackSubmissionController;
 use App\Http\Controllers\VenueController;
 use App\Http\Controllers\VenueFloorPlanController;
+use App\Http\Controllers\VenueStatusChangeController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -157,6 +159,11 @@ Route::prefix('integration/v1')
         Route::get('/users/{user}/attendance', [AttendanceServiceController::class, 'history']);
     });
 
+Route::get('/integration/v1/events/{event}/venue', [EventVenueController::class, 'show'])
+    ->whereNumber('event')
+    ->middleware('throttle:120,1,venue-integration');
+
+
 // Module 1 (Account Management) asks for the signed-in person's own
 // registration summary, forwarding that person's Sanctum token — so this one
 // authenticates the user, not a service key. See RegistrationSummaryController.
@@ -173,6 +180,8 @@ Route::middleware(['auth:sanctum', 'account.active', 'admin.mfa', 'role:organize
 
 Route::middleware(['auth:sanctum', 'account.active', 'admin.mfa', 'role:admin'])->group(function () {
     Route::get('/venues', [VenueController::class, 'index']);
+    Route::get('/venues/{venue}/status-changes', [VenueStatusChangeController::class, 'venue'])->whereNumber('venue');
+    Route::get('/venue-bookings/{booking}/status-changes', [VenueStatusChangeController::class, 'booking'])->whereNumber('booking');
     Route::get('/venues/overview', [VenueController::class, 'overview']);
     Route::get('/venue-bookings', [VenueController::class, 'bookingIndex']);
     Route::post('/venue-bookings', [VenueController::class, 'storeBooking']);

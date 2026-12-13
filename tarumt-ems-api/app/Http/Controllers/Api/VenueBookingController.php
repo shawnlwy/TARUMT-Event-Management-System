@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Models\VenueBooking;
 use App\Services\VenueBookingService;
+use App\Services\VenueBooking\VenueAvailability;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 
@@ -105,6 +106,28 @@ class VenueBookingController extends Controller
         ]);
     }
 
+    public function completeNonEventBookings()
+    {
+        $completed = DB::transaction(function () {
+            $bookings = VenueBooking::query()
+                ->whereNull('event_id')
+                ->where('status', 'approved')
+                ->where('end_datetime', '<=', now())
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($bookings as $booking) {
+                $booking->state()->complete();
+            }
+
+            return $bookings->count();
+        }, 3);
+
+        return response()->json(['completed_count' => $completed]);
+    }
+
+
     /**
      * Admin: List venue bookings (filterable by ?status=pending).
      * GET /api/admin/venue-bookings
@@ -129,6 +152,20 @@ class VenueBookingController extends Controller
         return response()->json(['data' => $query->get()]);
     }
 
+    public function reviewConflicts(VenueBooking $booking, VenueAvailability $availability)
+    {
+        abort_unless($booking->status === 'pending', 409, 'Only pending bookings can be reviewed.');
+
+        $conflicts = $availability->pendingConflicts($booking)->load(['venue:venue_id,venue_name', 'event:id,title']);
+
+        return response()->json(['data' => $conflicts->map(fn (VenueBooking $conflict) => [
+            'id' => $conflict->id,
+            'venue_name' => $conflict->venue?->venue_name,
+            'event_title' => $conflict->event?->title,
+        ])]);
+    }
+
+
     /**
      * Admin: Approve or reject a pending venue booking.
      * PATCH /api/admin/venue-bookings/{booking}/review
@@ -136,23 +173,30 @@ class VenueBookingController extends Controller
     public function review(Request $request, VenueBooking $booking)
     {
         if ($request->user()->role?->name !== 'admin') {
-            return response()->json(['message' => 'Unauthorized: Admin access required.'], 403);
+            return response()->json([
+            'auto_rejected_ids' => $rejectedIds,'message' => 'Unauthorized: Admin access required.'], 403);
         }
 
         $validated = $request->validate([
             'decision' => 'required|in:approved,rejected',
             'remarks'  => 'nullable|string|max:500',
+            'confirmed_conflict_ids' => ['sometimes', 'array', 'list'],
+            'confirmed_conflict_ids.*' => ['integer', 'distinct', 'min:1'],
         ]);
 
-        DB::transaction(function () use ($booking, $request, $validated) {
+        $rejectedIds = DB::transaction(function () use ($booking, $request, $validated) {
             $current = VenueBooking::query()->lockForUpdate()->findOrFail($booking->id);
-            abort_unless($current->event_id, 404);
-            match ($validated['decision']) {
-                'approved' => $current->state()->approve($request->user()->id, $validated['remarks'] ?? null),
-                'rejected' => $current->state()->reject($request->user()->id, $validated['remarks'] ?? null),
-            };
+            $actorId = $request->user()->id;
+            $remarks = $validated['remarks'] ?? null;
+            if ($validated['decision'] === 'approved') {
+                return $current->state()->approve($actorId, $remarks, $validated['confirmed_conflict_ids'] ?? null);
+            }
+
+            $current->state()->reject($actorId, $remarks);
+            return [];
         }, 3);
         return response()->json([
+            'auto_rejected_ids' => $rejectedIds,
             'message' => "Venue booking {$validated['decision']}.",
             'booking' => $booking->fresh(['venue:venue_id,venue_name', 'event:id,title,status']),
         ]);

@@ -114,9 +114,20 @@ class RegistrationOtpService
     private function deliver(string $email, array $delivery): array
     {
         try {
-            Mail::to($email)->send(new RegistrationOtpMail($delivery['name'], $delivery['otp']));
-        } catch (Throwable) {
-            Log::warning('Registration verification email delivery failed.');
+            $message = Mail::to($email)->send(new RegistrationOtpMail($delivery['name'], $delivery['otp']));
+            if ($message === null) {
+                throw new \RuntimeException('No mail transport receipt was returned.');
+            }
+
+            Log::info('Registration verification email submitted to mail transport.', [
+                'mailer' => config('mail.default'),
+                'message_id' => $message->getMessageId(),
+            ]);
+        } catch (Throwable $exception) {
+            Log::warning('Registration verification email delivery failed.', [
+                'mailer' => config('mail.default'),
+                'exception_type' => $exception::class,
+            ]);
             $this->reject('Unable to send the verification email. Please try again later.', 503);
         }
 

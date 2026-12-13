@@ -75,13 +75,27 @@ final class VenueAvailability
         })->values();
     }
 
-    private function overlappingBookings(CarbonImmutable $start, CarbonImmutable $end): Builder
+    private function overlappingBookings(CarbonImmutable $start, CarbonImmutable $end, array $statuses = ['approved', 'completed']): Builder
     {
         return VenueBooking::query()
-            ->whereIn('status', ['approved', 'completed'])
+            ->whereIn('status', $statuses)
             ->where('start_datetime', '<', $end->utc())
             ->where('end_datetime', '>', $start->utc());
     }
+
+    public function pendingConflicts(VenueBooking $booking, bool $lock = false): Collection
+    {
+        $venue = Venue::findOrFail($booking->venue_id);
+        $related = $this->venueLineage($venue)->merge($this->subtree($venue, $lock))->unique();
+        $query = $this->overlappingBookings(
+            $booking->start_datetime->toImmutable(),
+            $booking->end_datetime->toImmutable(),
+            ['pending'],
+        )->whereIn('venue_id', $related)->whereKeyNot($booking->getKey())->orderBy('id');
+
+        return $query->when($lock, fn ($query) => $query->lockForUpdate())->get();
+    }
+
 
     private function venueLineage(Venue $venue, ?Collection $venues = null): Collection
     {
@@ -100,6 +114,11 @@ final class VenueAvailability
 
     public function lockSubtree(Venue $venue): Collection
     {
+        return $this->subtree($venue, true);
+    }
+
+    private function subtree(Venue $venue, bool $lock): Collection
+    {
         $affected = collect([$venue->getKey()]);
         $parents = $affected;
 
@@ -107,7 +126,7 @@ final class VenueAvailability
             $parents = Venue::query()
                 ->whereIn('parent_venue_id', $parents)
                 ->whereNotIn('venue_id', $affected)
-                ->lockForUpdate()
+                ->when($lock, fn ($query) => $query->lockForUpdate())
                 ->pluck('venue_id');
             $affected = $affected->merge($parents);
         }

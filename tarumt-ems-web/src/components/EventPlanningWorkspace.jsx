@@ -1,24 +1,24 @@
 import { useCallback, useState } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { useUi } from '../context/useUi'
+import FeedbackDialog from './FeedbackDialog'
 import '../styles/event-planning.css'
+import '../styles/venue.css'
+import '../styles/admin-directory.css'
+import '../styles/organizer-events.css'
 
-export default function EventPlanningWorkspace({ Page, admin = false }) {
-  const [message, setMessage] = useState(null)
-  const notify = useCallback((text, type = 'success') => setMessage({ text, type }), [])
+export default function EventPlanningWorkspace({ Page }) {
+  const { notify } = useUi()
+  const [error, setError] = useState('')
+
+  const report = useCallback((message, type = 'success') => {
+    if (type === 'error') setError(message)
+    else notify(message, type)
+  }, [notify])
 
   return (
-    <section className="event-planning">
-      <nav className="segmented d-flex flex-wrap gap-2 mb-3" aria-label="Event planning">
-        {admin ? <Link to="/admin/home">Admin Home</Link> : <>
-          <NavLink className="btn btn-sm btn-secondary" end to="/organizer/events">My Events</NavLink>
-          <NavLink className="btn btn-sm btn-secondary" end to="/organizer/planning/calendar">Calendar</NavLink>
-          <NavLink className="btn btn-sm btn-secondary" end to="/organizer/planning/series">Series</NavLink>
-        </>}
-      </nav>
-      {message && <div className={`alert alert-${message.type === 'error' ? 'danger' : 'success'}`} role={message.type === 'error' ? 'alert' : 'status'}>
-        {message.text}
-      </div>}
-      <Page notify={notify} />
+    <section className="event-planning organizer-planning">
+      <Page notify={report} />
+      {error && <FeedbackDialog variant="error" messages={Array.isArray(error) ? error : [error]} onClose={() => setError('')} />}
     </section>
   )
 }

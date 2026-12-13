@@ -86,12 +86,19 @@ class EventBrowseController extends Controller
             ? EventRegistration::where('event_id', $event->id)->where('user_id', $user->id)->first()
             : null;
 
-        // A draft/pending-approval event is Module 2's work in progress, not
-        // public yet — visible only to the organizer who owns it, an admin,
-        // or someone who already has a registration against it.
+        $myStaffApplication = $user
+            ? EventStaff::where('event_id', $event->id)->where('user_id', $user->id)->first(['id', 'status', 'message', 'decided_at'])
+            : null;
+
+        $canViewStaffHistory = $user?->status === 'active'
+            && $myStaffApplication?->status === 'approved'
+            && in_array($event->status, ['completed', 'cancelled', 'suspended'], true);
+
         $canView = $event->status === 'published'
             || $myRegistration !== null
+            || $canViewStaffHistory
             || ($user && $event->canBeManagedBy($user));
+
 
         abort_unless($canView, 404);
 
@@ -125,9 +132,7 @@ class EventBrowseController extends Controller
         ]);
         $event->is_organizer = $user && $event->isRunBy($user);
         // Module 4 Event Staff: where this staff member's application stands.
-        $event->my_staff_application = $user
-            ? EventStaff::where('event_id', $event->id)->where('user_id', $user->id)->first(['id', 'status', 'message', 'decided_at'])
-            : null;
+        $event->my_staff_application = $myStaffApplication;
         $event->cancellable_until = $this->registrations->cancellableUntil($event);
         $event->cancellation_cutoff_hours = RegistrationService::CANCELLATION_CUTOFF_HOURS;
         $event->queue_frozen = $this->registrations->queueFrozen($event);

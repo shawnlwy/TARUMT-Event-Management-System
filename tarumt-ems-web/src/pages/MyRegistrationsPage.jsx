@@ -181,7 +181,7 @@ function RegistrationRow({ registration: r, past }) {
       </div>
       <EventCover event={r.event} variant="thumb" />
       <div className="ticket-body">
-        <h3 className="mb-1">{r.event.title}</h3>
+        <h3 className="event-title mb-1">{r.event.title}</h3>
         <p className="small text-secondary mb-0">
           {first ? formatDateTime(first.start_datetime) : 'Date to be announced'}
           {r.status === 'registered' && sessionCount > 0 && (past || attendedCount > 0) && ` · attended ${attendedCount} of ${sessionCount}`}

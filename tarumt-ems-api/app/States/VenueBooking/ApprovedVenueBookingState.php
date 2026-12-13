@@ -8,10 +8,7 @@ class ApprovedVenueBookingState extends VenueBookingState
 {
     public function cancel(?string $remarks = null): void
     {
-        $this->booking->update([
-            'status'  => 'cancelled',
-            'remarks' => $remarks ?? $this->booking->remarks,
-        ]);
+        $this->transitionTo('cancelled', $remarks);
     }
 
     public function complete(): void
@@ -26,6 +23,6 @@ class ApprovedVenueBookingState extends VenueBookingState
             throw new HttpException(422, 'Cannot complete venue booking before the booking end time has passed.');
         }
 
-        $this->booking->update(['status' => 'completed']);
+        $this->transitionTo('completed');
     }
 }

@@ -81,7 +81,10 @@ function AccountAuditLogsPage() {
             <p role="status">{loading ? 'Loading records...' : result ? `${result.total} record(s) found` : 'Account activity history'}</p>
           </div>
           <div className="admin-toolbar-actions audit-toolbar-actions">
-            <button type="button" className="account-button secondary" disabled={loading} onClick={() => load(1)}>Refresh</button>
+            <button type="button" className="account-button secondary audit-refresh" aria-label="Refresh audit log" title="Refresh audit log"
+              disabled={loading} onClick={() => load(1)}>
+              <i className="bi bi-arrow-clockwise" aria-hidden="true" />
+            </button>
             <div className="user-filter">
               <select aria-label="Filter by action" value={query.action} onChange={(event) => load(1, event.target.value)}>
                 <option value="">All Actions</option>

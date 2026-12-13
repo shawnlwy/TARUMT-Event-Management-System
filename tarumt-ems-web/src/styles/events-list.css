@@ -18,7 +18,37 @@
 .upcoming-events .event-card { border-radius: 14px; box-shadow: 0 4px 14px var(--app-header-shadow); }
 .upcoming-events .event-card:hover { border-color: var(--brand); }
 .upcoming-events .event-card-title { font-weight: 700; line-height: 1.3; }
-.upcoming-events :is(.event-card-title, .ticket-body h3) a { color: var(--paper) !important; }
+.upcoming-events .view-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.upcoming-events .view-toggle button {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  box-shadow: none;
+}
+
+.upcoming-events .view-toggle button:is([aria-pressed="true"], :hover) {
+  color: var(--brand);
+}
+
+.upcoming-events .view-toggle button[aria-pressed="true"] {
+  box-shadow: inset 0 -2px var(--brand);
+}
+
+.upcoming-events .view-toggle button:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
 .upcoming-events .event-card-date { background: var(--surface); border: 1px solid var(--line); border-radius: 9px; }
 .upcoming-events .event-card-time {
   display: flex;

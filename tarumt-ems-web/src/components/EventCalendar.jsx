@@ -119,7 +119,7 @@ export default function EventCalendar({ events, allEvents = events }) {
       {selectedSessions.length === 0 && <p className="text-secondary mb-0">No events on this day.</p>}
       {selectedSessions.map(({ event, session, clash }) => (
         <div className="border-top border-secondary-subtle py-3" key={`${event.id}-${session.id}`}>
-          <Link className="link-light fw-semibold" to={`/events/${event.id}`}>{event.title}</Link>
+          <Link className="event-title-link fw-semibold" to={`/events/${event.id}`}>{event.title}</Link>
           {session.session_title && <span className="text-secondary"> · {session.session_title}</span>}
           <div className="small text-secondary">
             {formatTime(session.start_datetime)} – {formatTime(session.end_datetime)}

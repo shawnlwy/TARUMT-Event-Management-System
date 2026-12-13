@@ -61,15 +61,15 @@ export default function VenueBookingForm({ initialVenueId, onCancel, onCreated }
         <h2 id="create-booking-details">Booking Details</h2>
         {loadError && <p role="alert">Could not load venues.</p>}
 
-        <div className="fields">
+        <div className="fields booking-create-fields">
           <label>Venue ID
             <input type="text" value={venueId} placeholder="e.g. VN001" required
               aria-invalid={Boolean(venues && venueId.trim() && !canBook)}
-              aria-describedby={venueId.trim() && venues ? 'booking-venue-match' : undefined}
+              aria-describedby="booking-venue-match"
               onChange={(event) => setVenueId(event.target.value)} />
-            {venueId.trim() && venues && <small id="booking-venue-match" className="optional">
-              {selected ? canBook ? selected.venue_name : `${selected.venue_name} is not bookable.` : 'Venue ID not found.'}
-            </small>}
+            <small id="booking-venue-match" className="optional booking-venue-hint" aria-live="polite">
+              {venueId.trim() && venues && (selected ? canBook ? selected.venue_name : selected.venue_name + ' is not bookable.' : 'Venue ID not found.')}
+            </small>
           </label>
           <label><span>Event ID <small className="optional">(optional)</small></span>
             <input type="number" name="event_id" min="1" step="1" />

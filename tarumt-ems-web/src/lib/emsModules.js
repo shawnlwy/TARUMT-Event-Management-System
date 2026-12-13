@@ -17,7 +17,7 @@ export function dashboardSections(role) {
     {
       title: 'Event Oversight',
       cards: [
-        { title: 'Registration & Attendance', description: 'Oversee all events and attendance reports.', links: [{ to: '/organizer/events', label: 'All Events' }] },
+        { title: 'Registration & Attendance', description: 'Oversee all events and attendance reports.', links: [{ to: '/admin/events?tab=events', label: 'All Events' }] },
         venues,
         feedback,
       ],

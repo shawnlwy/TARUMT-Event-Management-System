@@ -113,7 +113,7 @@ export default function RegistrationDetailPage() {
     <>
       <PageHeader
         back={{ to: '/my/registrations', label: 'My registrations' }}
-        title={<Link to={`/events/${event.id}`} className="link-light link-underline-opacity-0 link-underline-opacity-75-hover">{event.title}</Link>}
+        title={<Link to={`/events/${event.id}`} className="event-title-link">{event.title}</Link>}
         subtitle={<>
           {event.schedules?.[0] ? `${formatDate(event.schedules[0].start_datetime)}, ${formatTime(event.schedules[0].start_datetime)}` : 'Date to be announced'}
           {' · '}Registration <span className="registration-code">#{String(registration.id).padStart(5, '0')}</span>

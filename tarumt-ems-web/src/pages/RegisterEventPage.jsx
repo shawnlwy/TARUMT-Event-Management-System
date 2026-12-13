@@ -12,6 +12,7 @@ import client from '../api/client'
 import EventCover from '../components/EventCover'
 import PageHeader from '../components/PageHeader'
 import PageLoading from '../components/PageLoading'
+import { venueDisplayName } from '../lib/venueDisplayName'
 import { dateParts, formatDate, formatDateTime, formatTime } from '../lib/format'
 
 /**
@@ -164,6 +165,7 @@ export default function RegisterEventPage() {
 
 function EventSummary({ event, preview }) {
   const date = dateParts(event.next_session_at)
+  const venueName = venueDisplayName(event.venue?.venue_name ?? event.venue?.name)
   return (
     <aside className="panel sticky-lg-top" style={{ top: '1.5rem' }}>
       <EventCover event={event} variant="card" />
@@ -178,7 +180,7 @@ function EventSummary({ event, preview }) {
           <p className="fw-semibold mb-1">{event.title}</p>
           <p className="text-secondary small mb-0">
             {event.next_session_at ? `${formatDate(event.next_session_at)}, ${formatTime(event.next_session_at)}` : 'Date to be announced'}
-            {event.venue && <><br />{event.venue.name}</>}
+            {venueName !== '—' && <><br />{venueName}</>}
           </p>
         </div>
       </div>

@@ -8,7 +8,7 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import Layout from './components/Layout'
 import EventPlanningWorkspace from './components/EventPlanningWorkspace'
-import AdminPage, { AdminEventPage } from './pages/AdminPage'
+import { AdminEventPage } from './pages/AdminPage'
 import AdminResourcesPage from './pages/AdminResourcesPage'
 import AdminEventDetailsPage from './pages/AdminEventDetailsPage'
 import SeriesPage from './pages/SeriesPage'
@@ -36,6 +36,7 @@ import GuestRoute from './routes/GuestRoute'
 import './styles/account.css'
 import MyRegistrationsPage from './pages/MyRegistrationsPage'
 import OrganizerEventsPage from './pages/OrganizerEventsPage'
+import OrganizerEventDetailsPage from './pages/OrganizerEventDetailsPage'
 import OrganizerParticipantsPage from './pages/OrganizerParticipantsPage'
 import RegisterEventPage from './pages/RegisterEventPage'
 import RegistrationDetailPage from './pages/RegistrationDetailPage'
@@ -94,8 +95,9 @@ export const router = createBrowserRouter([
             ],
           },
           {
-            element: <RoleRoute roles={['organizer']} area="Browsing venues" />,
+            element: <RoleRoute roles={['organizer']} area="Organizer tools" />,
             children: [
+              { path: 'organizer/events/:eventId', element: <OrganizerEventDetailsPage /> },
               { path: 'organizer/planning', element: <Navigate to="/organizer/events" replace /> },
               { path: 'organizer/planning/series', element: <EventPlanningWorkspace Page={SeriesPage} /> },
               { path: 'organizer/planning/calendar', element: <EventPlanningWorkspace Page={CalendarPage} /> },
@@ -124,7 +126,7 @@ export const router = createBrowserRouter([
           {
             element: <RoleRoute roles={['admin']} area="Administration" />,
             children: [
-              { path: 'admin/event-planning', element: <EventPlanningWorkspace Page={AdminPage} admin /> },
+              { path: 'admin/event-planning', element: <Navigate to="/admin/events?tab=pending" replace /> },
               { path: 'admin/home', element: <AdminHomePage /> },
               { path: 'admin/users', element: <AdminUsersPage /> },
               { path: 'admin/audit-logs', element: <AccountAuditLogsPage /> },

@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import axios from '../api/client'
+import axios, { getErrorMessage } from '../api/client'
+import { ReviewDialog } from '../components/AdminEventSections'
 import PageHeader from '../components/PageHeader'
 import FeedbackDialog from '../components/FeedbackDialog'
 import VenueBookingForm from '../components/VenueBookingForm'
 import VenueBookingDetails, { BookingDate } from '../components/VenueBookingDetails'
 import VenuePagination from '../components/VenuePagination'
+import { useUi } from '../context/useUi'
 import '../styles/venue.css'
+import '../styles/admin-directory.css'
 
 const defaultSort = { field: 'updated_at', direction: 'descending' }
 const emptyFilters = { id: '', event: '', status: '' }
@@ -39,9 +42,14 @@ function matchesVenue(venue, query) {
 
 export default function VenueBookingPage() {
   const [params, setParams] = useSearchParams()
+  const { confirm } = useUi()
   const creating = params.has('create')
   const venueFilter = params.get('venue') ?? ''
   const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
+  const [review, setReview] = useState(null)
+  const [checking, setChecking] = useState(false)
+  const [completing, setCompleting] = useState(false)
   const [bookings, setBookings] = useState([])
   const [loading, setLoading] = useState(true)
   const [listError, setListError] = useState(false)
@@ -123,19 +131,120 @@ export default function VenueBookingPage() {
     closeCreateBooking()
   }
 
+  async function startReview(booking, decision) {
+    if (decision === 'rejected') {
+      setReview({ booking, decision, conflicts: [] })
+      return
+    }
+
+    setChecking(true)
+    try {
+      const { data } = await axios.get('/api/admin/venue-bookings/' + booking.id + '/review-conflicts')
+      setReview({ booking, decision, conflicts: data.data })
+    } catch (failure) {
+      setError(getErrorMessage(failure, 'Could not check booking conflicts.'))
+    } finally {
+      setChecking(false)
+    }
+  }
+
+  async function refreshBookings() {
+    try {
+      const { data } = await axios.get('/api/venue-bookings')
+      setBookings(data)
+      setViewedBooking((current) => current && (data.find(({ id }) => id === current.id) ?? current))
+      setListError(false)
+    } catch {
+      setListError(true)
+      setViewedBooking(null)
+    }
+  }
+
+
+  async function submitReview(remarks) {
+    const { booking, decision, conflicts } = review
+    const { data } = await axios.patch('/api/admin/venue-bookings/' + booking.id + '/review', {
+      decision, remarks,
+      ...(decision === 'approved' ? { confirmed_conflict_ids: conflicts.map(({ id }) => id) } : {}),
+    })
+    const rejectedCount = data.auto_rejected_ids.length
+    const message = 'Booking #' + booking.id + ' ' + decision + '.'
+
+    await refreshBookings()
+    setNotice(rejectedCount ? message + ' ' + rejectedCount + ' conflicting pending booking(s) automatically rejected.' : message)
+  }
+
+  async function completeBooking(booking) {
+    if (completing) return
+    const accepted = await confirm({
+      title: booking ? 'Complete Booking' : 'Complete Non-Event Bookings',
+      message: booking
+        ? 'Mark booking #' + booking.id + ' as Completed? This approved booking has ended.'
+        : 'Mark all Approved bookings with no linked event and an end time that has passed as Completed? This applies across all pages and filters.',
+      confirmLabel: booking ? 'Complete Booking' : 'Complete All Eligible Bookings',
+    })
+    if (!accepted) return
+
+    setCompleting(true)
+    try {
+      const endpoint = booking
+        ? '/api/venue-bookings/' + booking.id + '/complete'
+        : '/api/admin/venue-bookings/complete-non-event'
+      const { data } = await axios.patch(endpoint)
+      await refreshBookings()
+      const count = data.completed_count
+      setNotice(booking ? 'Booking #' + booking.id + ' completed.'
+        : count ? count + (count === 1 ? ' non-event booking completed.' : ' non-event bookings completed.')
+          : 'No eligible non-event bookings to complete.')
+    } catch (failure) {
+      setError(getErrorMessage(failure, 'Could not complete the booking.'))
+    } finally {
+      setCompleting(false)
+    }
+  }
+
+
+  function reviewActions(booking) {
+    return booking.status === 'pending' && <>
+      <button type="button" title="Approve" aria-label={'Approve booking ' + booking.id} disabled={checking}
+        onClick={() => startReview(booking, 'approved')}><i className="bi bi-check-lg" aria-hidden="true" /></button>
+      <button type="button" title="Reject" aria-label={'Reject booking ' + booking.id} className="danger" disabled={checking}
+        onClick={() => startReview(booking, 'rejected')}><i className="bi bi-x-lg" aria-hidden="true" /></button>
+    </>
+  }
+
+
   return <main className="venue-module">
-    <PageHeader title={creating ? 'Create Booking' : 'Venue Booking'}
+    <PageHeader title={creating ? 'Create Booking' : viewedBooking ? 'Booking #' + viewedBooking.id : 'Venue Booking'}
       subtitle={creating || viewedBooking ? undefined : 'Manage venue reservations and review booking history.'}
-      actions={!creating && !viewedBooking && <button className="primary" type="button" onClick={() => {
-        setParams((current) => {
-          current.set('create', '1')
-          return current
-        })
-      }}><i className="bi bi-plus-lg me-1" aria-hidden="true" /> Create Booking</button>} />
+      actions={viewedBooking ? <button type="button" onClick={() => setViewedBooking(null)}>Back to Bookings</button>
+        : !creating && <>
+          <button type="button" className="subtle" disabled={completing} onClick={() => completeBooking()}>
+            <i className="bi bi-check2-all me-1" aria-hidden="true" /> Complete Non-Event Bookings
+          </button>
+          <button className="primary" type="button" onClick={() => setParams((current) => {
+            current.set('create', '1')
+            return current
+          })}><i className="bi bi-plus-lg me-1" aria-hidden="true" /> Create Booking</button>
+        </>} />
     {notice && <FeedbackDialog variant="success" messages={[notice]} onClose={() => setNotice('')} />}
+    {error && <FeedbackDialog variant="error" messages={[error]} onClose={() => setError('')} />}
+    {review && <ReviewDialog title={review.decision === 'approved' ? 'Approve Booking' : 'Reject Booking'}
+      name={'Booking #' + review.booking.id + ' · ' + (review.booking.venue?.venue_name ?? 'Venue')}
+      maxRemarksLength={500} remarksRequired={review.decision === 'rejected'}
+      onClose={() => setReview(null)} submit={submitReview}>
+      {review.decision === 'approved' && (review.conflicts.length > 0 ? (
+        <div className="alert alert-warning">
+          <p>Approving reserves this time and automatically rejects the following overlapping pending bookings. Each will receive a remark identifying the approved booking.</p>
+          <ul className="mb-0">{review.conflicts.map((booking) => <li key={booking.id}>
+            #{booking.id} · {booking.venue_name}{booking.event_title && ' · ' + booking.event_title}
+          </li>)}</ul>
+        </div>
+      ) : <p>No overlapping pending bookings were found.</p>)}
+    </ReviewDialog>}
     {creating ? <VenueBookingForm key={params.get('venueId') ?? ''} initialVenueId={params.get('venueId') ?? ''}
       onCancel={closeCreateBooking} onCreated={bookingCreated} />
-      : viewedBooking ? <VenueBookingDetails booking={viewedBooking} onBack={() => setViewedBooking(null)} /> : <>
+      : viewedBooking ? <VenueBookingDetails booking={viewedBooking} /> : <>
       <section className="directory venue-filter-panel" aria-label="Booking Filters">
         <div className="fields filters booking-filters">
           <label>Booking ID<input type="search" value={filters.id} onChange={(event) => changeFilter('id', event.target.value)} /></label>
@@ -184,6 +293,13 @@ export default function VenueBookingPage() {
                     }}>
                       <i className="bi bi-eye" aria-hidden="true" />
                     </button>
+                    {reviewActions(booking)}
+                    {booking.can_complete_non_event && (
+                      <button type="button" title="Complete Booking" aria-label={'Complete booking ' + booking.id}
+                        disabled={completing} onClick={() => completeBooking(booking)}>
+                        <i className="bi bi-check2-circle" aria-hidden="true" />
+                      </button>
+                    )}
                   </div></td>
                 </tr>) : <tr><td colSpan={columns.length + 1} className="booking-empty">
                   {hasFilters ? 'No matching bookings.' : 'No venue bookings yet.'}

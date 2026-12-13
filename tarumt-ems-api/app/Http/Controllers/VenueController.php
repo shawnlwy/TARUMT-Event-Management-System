@@ -6,6 +6,7 @@ use App\Enums\VenueStatus;
 
 use App\Models\Venue;
 use App\Models\VenueBooking;
+use App\Models\VenueStatusChange;
 use App\Services\VenueBooking\VenueAvailability;
 use App\Services\VenueBooking\VenueBookingFacade;
 use Carbon\CarbonImmutable;
@@ -156,6 +157,8 @@ class VenueController extends Controller
             'starts_at' => $booking->start_datetime->toIso8601String(),
             'ends_at' => $booking->end_datetime->toIso8601String(),
             'status' => $booking->status,
+            'can_complete_non_event' => $booking->event_id === null && $booking->status === 'approved'
+                && $booking->end_datetime !== null && $booking->end_datetime->lte(now()),
         ];
     }
     public function store(Request $request): JsonResponse
@@ -285,6 +288,9 @@ class VenueController extends Controller
                     $affectedIds = $this->setUnavailable($venue, $status, 'set this venue to '.ucfirst($status));
                 }
             }
+            if ($status === 'active') {
+                VenueStatusChange::record($venue, $status);
+            }
             $venue->fill($data)->touch();
 
             return [
@@ -340,6 +346,15 @@ class VenueController extends Controller
         if ($booking) {
             $location = $booking->venue_id == $venue->getKey() ? 'This venue' : 'One of its child venues';
             abort(409, "Cannot {$action}. {$location} has an approved booking.");
+        }
+
+        $remarks = $action === 'delete this venue' ? 'Venue deactivated through Delete Venue.' : null;
+        foreach (Venue::query()->whereKey($affected->all())->where('status', '!=', $status)->get() as $item) {
+            VenueStatusChange::record(
+                $item,
+                $status,
+                $item->is($venue) ? $remarks : "Changed with parent venue {$venue->venue_name}.",
+            );
         }
 
         Venue::query()->whereKey($affected->all())->update([

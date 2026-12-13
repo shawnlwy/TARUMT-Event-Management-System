@@ -47,7 +47,7 @@ export default function StaffEventsPage() {
 
   return (
     <>
-      <PageHeader title="Staff events" subtitle="Events you've applied to help run. Once the organiser approves, you can check attendees in." />
+      <PageHeader title="Staff Events" subtitle="Events you've applied to help run. Once the organiser approves, you can check attendees in." />
 
       {error && <Alert variant="danger">{error}</Alert>}
 
@@ -99,7 +99,7 @@ export default function StaffEventsPage() {
 }
 
 function isOver(e) {
-  return e.status === 'cancelled' || Boolean(e.ends_at && new Date(e.ends_at).getTime() < Date.now())
+  return ['cancelled', 'completed', 'suspended'].includes(e.status) || Boolean(e.ends_at && new Date(e.ends_at).getTime() < Date.now())
 }
 
 function canWork(a) {
@@ -121,7 +121,7 @@ function StaffGroup({ title, rows }) {
 function StaffEventRow({ application: a }) {
   const e = a.event
   const date = dateParts(e.next_session_at)
-  const ended = isOver(e) && e.status !== 'cancelled'
+  const ended = isOver(e) && !['cancelled', 'suspended'].includes(e.status)
 
   return (
     <div className="ticket-row ticket-row-sm">
@@ -134,9 +134,10 @@ function StaffEventRow({ application: a }) {
           <StaffStatusBadge status={a.status} />
           {e.category && <Badge bg="secondary">{e.category.name}</Badge>}
           {e.status === 'cancelled' && <Badge bg="danger">Event cancelled</Badge>}
-          {ended && e.status !== 'cancelled' && <Badge bg="dark" className="border border-secondary-subtle">Ended</Badge>}
+          {e.status === 'suspended' && <Badge bg="warning" text="dark">Event Suspended</Badge>}
+          {ended && <Badge bg="dark" className="border border-secondary-subtle">Ended</Badge>}
         </div>
-        <h3><Link to={`/events/${e.id}`} className="link-light link-underline-opacity-0 link-underline-opacity-75-hover">{e.title}</Link></h3>
+        <h3><Link to={`/events/${e.id}`} className="event-title-link">{e.title}</Link></h3>
         <p className="small text-secondary mb-0">
           {e.next_session_at ? formatDateTime(e.next_session_at) : 'No date set'}
           {e.session_count > 1 && ` · ${e.session_count} sessions`}
@@ -150,7 +151,7 @@ function StaffEventRow({ application: a }) {
             <Button as={Link} to={`/events/${e.id}/participants`} variant="outline-light" className="w-100" size="sm">Participants</Button>
           </>
         ) : (
-          <Button as={Link} to={`/events/${e.id}`} variant="outline-light" className="w-100" size="sm">View event</Button>
+          <Button as={Link} to={`/events/${e.id}`} variant="outline-light" className="w-100" size="sm">View Event</Button>
         )}
       </div>
     </div>

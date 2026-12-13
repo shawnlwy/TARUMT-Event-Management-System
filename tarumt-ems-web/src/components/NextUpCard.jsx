@@ -36,7 +36,7 @@ export default function NextUpCard({ label, event, session, actions, children })
             : <span className="next-up-when ms-2">{timeUntil(session.start_datetime)}</span>)}
         </p>
         <h2 className="h4 mb-1">
-          <Link to={`/events/${event.id}`} className="link-light link-underline-opacity-0 link-underline-opacity-75-hover">{event.title}</Link>
+          <Link to={`/events/${event.id}`} className="event-title-link">{event.title}</Link>
         </h2>
         <p className="text-secondary mb-0">
           {session

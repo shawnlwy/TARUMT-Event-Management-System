@@ -6,9 +6,6 @@ import { formatDateTime } from '../lib/format'
 import AdminEventTable from './AdminEventTable'
 
 const emptyCategory = { id: null, name: '', description: '' }
-const phaseLabels = {
-  pending: 'Pending', approved: 'Approved', completed: 'Completed', rejected: 'Rejected', cancelled: 'Cancelled',
-}
 const proposalDecisions = {
   approved: ['Approve Proposal', 'check-lg'],
   revision_requested: ['Request Revision', 'arrow-counterclockwise'],
@@ -19,7 +16,7 @@ function contains(value, search) {
   return String(value ?? '').toLowerCase().includes(search.trim().toLowerCase())
 }
 
-export function ReviewDialog({ title, name, remarksRequired, minRemarksLength = 1, submit, onClose }) {
+export function ReviewDialog({ title, name, remarksRequired, minRemarksLength = 1, maxRemarksLength = 1000, children, submit, onClose }) {
   const ref = useRef(null)
   const titleId = useId()
   const [remarks, setRemarks] = useState('')
@@ -52,8 +49,9 @@ export function ReviewDialog({ title, name, remarksRequired, minRemarksLength = 
     }}>
       <h2 id={titleId}>{title}</h2>
       <p>{name}</p>
+      {children}
       <label>{remarksRequired ? 'Remarks' : 'Remarks (Optional)'}
-        <textarea value={remarks} minLength={remarksRequired ? minRemarksLength : undefined} maxLength={1000} required={remarksRequired}
+        <textarea value={remarks} minLength={remarksRequired ? minRemarksLength : undefined} maxLength={maxRemarksLength} required={remarksRequired}
           disabled={busy} onChange={(event) => setRemarks(event.target.value)} />
       </label>
       {error && <div className="alert alert-danger mb-0" role="alert">{error}</div>}
@@ -181,55 +179,6 @@ export function AdminEventProposals({ proposals, onChanged }) {
       remarksRequired={review.decision !== 'approved'} onClose={() => setReview(null)} submit={async (remarks) => {
         await api.patch(`/admin/events/${review.row.id}/review`, { decision: review.decision, remarks })
         notify(review.decision === 'revision_requested' ? 'Revision requested.' : `Proposal ${review.decision}.`)
-        await onChanged()
-      }} />}
-  </>
-}
-
-export function AdminEventVenueBookings({ bookings, onChanged }) {
-  const { notify } = useUi()
-  const [filters, setFilters] = useState({ id: '', venue: '', event: '', status: '' })
-  const [review, setReview] = useState(null)
-  const rows = bookings.filter((row) => contains(row.id, filters.id) &&
-    (contains(row.venue?.venue_name, filters.venue) || contains(row.venue_id, filters.venue.replace(/^VN0*/i, ''))) &&
-    (contains(row.event?.title, filters.event) || contains(row.event_id, filters.event)) &&
-    (!filters.status || filters.status === row.status))
-  const fields = [
-    { label: 'Booking ID', value: (row) => row.id },
-    { label: 'Venue', value: (row) => row.venue?.venue_name, className: 'venue-name' },
-    { label: 'Event', value: (row) => row.event?.title },
-    { label: 'Starts At', value: (row) => row.start_datetime, render: (row) => row.start_datetime ? formatDateTime(row.start_datetime) : '—' },
-    { label: 'Ends At', value: (row) => row.end_datetime, render: (row) => row.end_datetime ? formatDateTime(row.end_datetime) : '—' },
-    { label: 'Status', value: (row) => row.status, render: (row) =>
-      <span className={`status booking-${row.status}`}>{phaseLabels[row.status] ?? row.status}</span> },
-  ]
-  return <>
-    <section className="directory venue-filter-panel" aria-label="Venue Booking Filters">
-      <div className="fields filters booking-filters">
-        {[['id', 'Booking ID'], ['venue', 'Venue'], ['event', 'Event']].map(([field, label]) => (
-          <label key={field}>{label}<input type="search" placeholder={field === 'id' ? undefined : 'ID or name'}
-            value={filters[field]} onChange={(event) => setFilters({ ...filters, [field]: event.target.value })} /></label>
-        ))}
-        <label>Status<select value={filters.status} onChange={(event) => setFilters({ ...filters, status: event.target.value })}>
-          <option value="">All Statuses</option>
-          {Object.entries(phaseLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select></label>
-        <button type="button" className="subtle" onClick={() => setFilters({ id: '', venue: '', event: '', status: '' })}>Clear Filters</button>
-      </div>
-    </section>
-    <AdminEventTable label="Venue Bookings" columns={fields} rows={rows} actions={(row) => row.status === 'pending' && <>
-      <button type="button" title="Approve" aria-label={`Approve booking ${row.id}`} onClick={() => setReview({ row, decision: 'approved' })}>
-        <i className="bi bi-check-lg" aria-hidden="true" />
-      </button>
-      <button type="button" className="danger" title="Reject" aria-label={`Reject booking ${row.id}`} onClick={() => setReview({ row, decision: 'rejected' })}>
-        <i className="bi bi-x-lg" aria-hidden="true" />
-      </button>
-    </>} />
-    {review && <ReviewDialog title={review.decision === 'approved' ? 'Approve Booking' : 'Reject Booking'}
-      name={`${review.row.venue?.venue_name ?? 'Venue'} · ${review.row.event?.title ?? 'Event'}`}
-      onClose={() => setReview(null)} submit={async (remarks) => {
-        await api.patch(`/admin/venue-bookings/${review.row.id}/review`, { decision: review.decision, remarks })
-        notify(`Venue booking ${review.decision}.`)
         await onChanged()
       }} />}
   </>

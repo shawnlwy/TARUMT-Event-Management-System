@@ -8,7 +8,7 @@
 import { Html5Qrcode } from 'html5-qrcode'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, Badge, Button, Form, ListGroup, ProgressBar } from 'react-bootstrap'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import client, { API_BASE } from '../api/client'
 import EmptyState from '../components/EmptyState'
 import PageHeader from '../components/PageHeader'
@@ -235,13 +235,14 @@ export default function CheckInScannerPage() {
   return (
     <>
       <PageHeader
-        back={{ to: `/events/${eventId}/participants`, label: 'Back to participants' }}
-        title="QR check-in"
+        title="QR Check-In"
         subtitle="Point the camera at an attendee's ticket. The screen shows who it is and whether they're in."
-        actions={
+        actions={<>
           <Button size="sm" variant="outline-light" onClick={toggleSound} aria-pressed={sound} title={sound ? 'Sound on' : 'Sound off'}>
             <i className={`bi ${sound ? 'bi-volume-up' : 'bi-volume-mute'} me-1`} /> {sound ? 'Sound on' : 'Sound off'}
           </Button>
+          <Button as={Link} to={'/events/' + eventId + '/participants'} size="sm" variant="outline-light">Back to Participants</Button>
+        </>
         }
       />
 
@@ -293,7 +294,7 @@ export default function CheckInScannerPage() {
               onChange={(e) => setManualToken(e.target.value)}
               autoComplete="off"
             />
-            <Button type="submit" className="btn-brand text-nowrap">Check in</Button>
+            <Button type="submit" className="btn-brand text-nowrap">Check In</Button>
           </Form>
         </div>
 

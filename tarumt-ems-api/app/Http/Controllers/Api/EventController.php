@@ -133,12 +133,12 @@ class EventController extends Controller
             'end_date'   => 'required|date|after_or_equal:start_date',
         ]);
 
-        $start = Carbon::parse($validated['start_date'])->startOfDay();
-        $end   = Carbon::parse($validated['end_date'])->endOfDay();
+        $start = Carbon::parse($validated['start_date'], 'Asia/Kuala_Lumpur')->startOfDay();
+        $end   = Carbon::parse($validated['end_date'], 'Asia/Kuala_Lumpur')->endOfDay();
 
         // Fetch all schedules within range belonging to approved or published events
         $schedules = EventSchedule::with(['event.category', 'event.organizer:id,full_name,faculty'])
-            ->whereBetween('start_datetime', [$start, $end])
+            ->whereBetween('start_datetime', [$start->copy()->utc(), $end->copy()->utc()])
             ->whereHas('event', function ($q) {
                 $q->whereIn('status', ['approved', 'published']);
             })
@@ -149,7 +149,7 @@ class EventController extends Controller
         $groupedByDate = [];
 
         foreach ($schedules as $schedule) {
-            $dateKey = Carbon::parse($schedule->start_datetime)->toDateString();
+            $dateKey = Carbon::parse($schedule->start_datetime)->setTimezone('Asia/Kuala_Lumpur')->toDateString();
 
             // Avoid duplicating the same event on the same date if it has 2 sessions that day
             $eventId = $schedule->event->id;

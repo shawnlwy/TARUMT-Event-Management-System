@@ -567,6 +567,7 @@
 .audit-toolbar-actions { flex-wrap: nowrap; justify-content: flex-end; align-items: center; margin-inline-start: auto; }
 .audit-toolbar-actions .user-filter { flex: none; min-width: 0; width: clamp(115px, 25vw, 170px); }
 .audit-toolbar-actions :is(button, select) { min-height: 38px; }
+.audit-toolbar-actions .audit-refresh { width: 38px; padding-inline: 0; font-size: 1rem; }
 @media (max-width: 600px) {
   .admin-users-toolbar:has(.audit-toolbar-actions) { flex-wrap: wrap; }
 }

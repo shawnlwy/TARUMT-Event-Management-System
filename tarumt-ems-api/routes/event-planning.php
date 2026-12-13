@@ -62,6 +62,8 @@ Route::middleware(['auth:sanctum', 'account.active', 'admin.mfa'])->group(functi
         Route::delete('/resources/{resource}', [ResourceController::class, 'destroy']);
         Route::patch('/resource-allocations/{allocation}/review', [ResourceController::class, 'reviewAllocation']);
         Route::get('/venue-bookings', [VenueBookingController::class, 'adminIndex']);
+        Route::patch('/venue-bookings/complete-non-event', [VenueBookingController::class, 'completeNonEventBookings']);
+        Route::get('/venue-bookings/{booking}/review-conflicts', [VenueBookingController::class, 'reviewConflicts']);
         Route::patch('/venue-bookings/{booking}/review', [VenueBookingController::class, 'review']);
     });
 });

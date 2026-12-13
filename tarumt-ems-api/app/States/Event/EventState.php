@@ -113,12 +113,16 @@ abstract class EventState
         DB::transaction(function () use ($reason) {
             $this->transitionTo('suspended', ['suspension_reason' => $reason], $reason);
 
-            $this->event->venueBookings()
+            $bookings = $this->event->venueBookings()
                 ->whereIn('status', ['pending', 'approved'])
-                ->update([
-                    'status'  => 'cancelled',
-                    'remarks' => "Released due to event suspension: {$reason}",
-                ]);
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($bookings as $booking) {
+                $booking->state()->cancel("Released due to event suspension: {$reason}");
+            }
+
 
             $this->event->resourceAllocations()
                 ->where('status', 'pending')

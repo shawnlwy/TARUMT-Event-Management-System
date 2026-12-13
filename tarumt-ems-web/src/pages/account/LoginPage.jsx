@@ -8,10 +8,11 @@ import { getApiError } from '../../utils/apiError'
 import { getSessionNotice } from '../../utils/authStorage'
 import { useAuth } from '../../context/useAuth'
 import { useUi } from '../../context/useUi'
+import { homeFor } from '../../lib/roles'
 
-function signInDestination(search) {
+function signInDestination(search, user) {
   const redirect = new URLSearchParams(search).get('redirect')
-  if (!redirect?.startsWith('/')) return '/dashboard'
+  if (!redirect?.startsWith('/')) return homeFor(user)
 
   try {
     const target = new URL(redirect, window.location.origin)
@@ -19,9 +20,9 @@ function signInDestination(search) {
       return target.pathname + target.search + target.hash
     }
   } catch {
-    // Use the dashboard for malformed redirect URLs.
+    // Use the account home page for malformed redirect URLs.
   }
-  return '/dashboard'
+  return homeFor(user)
 }
 
 function LoginPage() {
@@ -69,7 +70,7 @@ function LoginPage() {
         return
       }
       notify('Login Successful')
-      navigate(signInDestination(location.search), { replace: true })
+      navigate(signInDestination(location.search, result.user), { replace: true })
     } catch (error) {
       setError(getApiError(error))
     } finally {
@@ -86,7 +87,7 @@ function LoginPage() {
         onSuccess={() => {
           setChallenge(null)
           notify('Login Successful')
-          navigate(signInDestination(location.search), { replace: true })
+          navigate('/admin/home', { replace: true })
         }}
       />
     )

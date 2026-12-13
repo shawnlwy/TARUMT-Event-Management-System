@@ -7,7 +7,7 @@
 
 import { useEffect, useState } from 'react'
 import { Alert, Button, Col, Form, Row, Spinner, Table } from 'react-bootstrap'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import client from '../api/client'
 import AppliedFilters from '../components/AppliedFilters'
 import LateBadge from '../components/LateBadge'
@@ -50,11 +50,11 @@ export default function AttendanceReportPage() {
       )
   }, [eventId])
 
-  const back = { to: `/events/${eventId}/participants`, label: 'Back to participants' }
+  const backButton = <Button as={Link} to={'/events/' + eventId + '/participants'} className="d-print-none" variant="outline-light" size="sm">Back to Participants</Button>
   if (error) {
     return (
       <>
-        <PageHeader back={back} title="Attendance report" />
+        <PageHeader title="Attendance Report" actions={backButton} />
         <Alert variant="danger">{error}</Alert>
       </>
     )
@@ -64,17 +64,17 @@ export default function AttendanceReportPage() {
   return (
     <div className="attendance-report">
       <PageHeader
-        back={back}
-        title="Attendance report"
+        title="Attendance Report"
         subtitle={summary.event_title}
         actions={
-          <div className="d-flex gap-2 d-print-none">
+          <div className="d-flex flex-wrap gap-2 d-print-none">
             <Button variant="outline-light" size="sm" onClick={() => window.print()}>
-              <i className="bi bi-printer me-1" /> Print or save as PDF
+              <i className="bi bi-printer me-1" /> Print or Save as PDF
             </Button>
             <Button className="btn-brand" size="sm" onClick={exportCsv} disabled={exporting}>
               {exporting ? <Spinner size="sm" animation="border" /> : <><i className="bi bi-download me-1" /> Export CSV</>}
             </Button>
+            {backButton}
           </div>
         }
       >

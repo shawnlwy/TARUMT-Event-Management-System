@@ -110,6 +110,8 @@
   .create-panel { padding: 22px; }
   .venue-create .venue-create-section { margin: 0 0 16px; }
   .venue-create-section h2 { font-size: 1.35rem; font-weight: 750; }
+  .booking-create-fields { align-items: start; }
+  .booking-venue-hint { min-block-size: 1lh; }
   .venue-create-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   #venue-child-fields { margin-top: 16px; }
   .venue-child-section {

@@ -1,20 +1,24 @@
 import { useEffect, useState } from 'react'
 import { Dropdown } from 'react-bootstrap'
-import api, { formatDateTime, getErrorMessage } from '../api/client'
-import EventDetailModal from '../components/EventDetailModal'
+import api, { getErrorMessage } from '../api/client'
 import EventFormModal from '../components/EventFormModal'
 import EventImagesModal from '../components/EventImagesModal'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import ResourceBookingModal from '../components/ResourceBookingModal'
 import VenueBookingModal from '../components/VenueBookingModal'
 import EventCover from '../components/EventCover'
 import PageHeader from '../components/PageHeader'
 import VenuePagination from '../components/VenuePagination'
 import { eventStatusNotice } from '../lib/eventStatusNotice'
+import { useUi } from '../context/useUi'
+import { ReviewDialog } from '../components/AdminEventSections'
+import { formatDateTime } from '../lib/format'
 import '../styles/venue.css'
 import '../styles/organizer-events.css'
 
 export default function EventPlanningPage({ notify }) {
+  const { confirm } = useUi()
+  const { search: filterQuery } = useLocation()
   const [events, setEvents] = useState([])
   const [categories, setCategories] = useState([])
   const [seriesList, setSeriesList] = useState([])
@@ -33,7 +37,8 @@ export default function EventPlanningPage({ notify }) {
   }
   const [loading, setLoading] = useState(true)
 
-  const [detailEvent, setDetailEvent] = useState(null)
+  const [cancelling, setCancelling] = useState(null)
+  const [acting, setActing] = useState(false)
   const [formModal, setFormModal] = useState(null) // null | { event?: obj }
   const [resourceEvent, setResourceEvent] = useState(null)
   const [imagesEvent, setImagesEvent] = useState(null)
@@ -69,37 +74,42 @@ export default function EventPlanningPage({ notify }) {
     api.get('/series').then(({ data }) => setSeriesList(data.data || [])).catch(() => {})
   }, [])
 
-  const runAction = async (method, url, payload, successMsg) => {
+  async function runAction(event, action, label, message) {
+    const deleting = action === 'delete'
+    if (acting || !await confirm({
+      title: label,
+      message,
+      confirmLabel: label,
+      danger: deleting,
+    })) return
+
+    setActing(true)
     try {
-      await api[method](url, payload)
-      notify(successMsg)
+      const url = '/events/' + event.id
+      if (deleting) await api.delete(url)
+      else await api.patch(url + '/' + action)
+      notify(deleting ? 'Draft deleted.' : 'Event status updated.')
       fetchMyEvents()
     } catch (err) {
-      notify(getErrorMessage(err, 'Action failed.'), 'error')
+      notify(getErrorMessage(err, 'Could not update the event.'), 'error')
+    } finally {
+      setActing(false)
     }
   }
 
-  const handleDeleteDraft = (ev) => {
-    if (!window.confirm(`Permanently delete draft "${ev.title}"? This cannot be undone.`)) return
-    runAction('delete', `/events/${ev.id}`, undefined, 'Draft event deleted.')
-  }
-
-  const handleCancel = (ev) => {
-    const reason = window.prompt('Enter cancellation reason (min 10 characters):')
-    if (!reason) return
-    runAction('patch', `/events/${ev.id}/cancel`, { cancellation_reason: reason }, 'Event cancelled.')
-  }
-
   return (
-    <div className="organizer-events-page">
+    <div className="organizer-events-page venue-module">
       <PageHeader title="My Events" subtitle="Plan your events and manage venues, resources, registrations and attendance."
-        actions={<button type="button" className="btn btn-primary" onClick={() => setFormModal({ event: null })}>
-          <i className="bi bi-plus-lg me-2" aria-hidden="true" />Propose Event
-        </button>} />
+        actions={<div className="admin-resource-form-actions">
+          <Link className="venue-overview-link organizer-planning-link" to="/organizer/planning/calendar"><i className="bi bi-calendar3" aria-hidden="true" /><span>Calendar</span></Link>
+          <Link className="venue-overview-link organizer-planning-link" to="/organizer/planning/series"><i className="bi bi-collection" aria-hidden="true" /><span>Series</span></Link>
+          <button type="button" className="primary" onClick={() => setFormModal({ event: null })}>
+            <i className="bi bi-plus-lg me-1" aria-hidden="true" /> Propose Event
+          </button>
+        </div>} />
 
-      <div className="venue-module">
       <section className="directory venue-filter-panel" aria-label="Event Filters">
-        <div className="fields filters admin-category-filter">
+        <div className="fields filters organizer-event-filters">
           <label>Event Name<input type="search" value={search} onChange={(e) => updateFilters({ q: e.target.value, status: statusFilter, phase })} /></label>
           <label>Event Phase<select value={phase} onChange={(e) => updateFilters({ q: search, status: statusFilter, phase: e.target.value })}>
             <option value="">All Phases</option>
@@ -118,10 +128,9 @@ export default function EventPlanningPage({ notify }) {
             <option value="suspended">Suspended</option>
             <option value="cancelled">Cancelled</option>
           </select></label>
-          <button type="button" className="btn btn-secondary" onClick={() => updateFilters({})}>Clear Filters</button>
+          <button type="button" className="subtle" onClick={() => updateFilters({})}>Clear Filters</button>
         </div>
       </section>
-      </div>
 
       {loading ? (
         <div className="card empty-state">Loading your events...</div>
@@ -155,30 +164,28 @@ export default function EventPlanningPage({ notify }) {
                 to: registrationUrl + '/participants?tab=staff',
               },
               ticketed && { icon: 'people', label: 'Participants', to: registrationUrl + '/participants' },
-              ticketed && status === 'published' && { icon: 'qr-code-scan', label: 'Check-In', to: registrationUrl + '/check-in' },
-              ticketed && { icon: 'bar-chart', label: 'Attendance Report', to: registrationUrl + '/report' },
             ].filter(Boolean)
             const transitions = [
               editable && { icon: 'pencil', label: 'Edit Event', onClick: () => setFormModal({ event }) },
               editable && {
                 icon: 'send', label: 'Submit for Approval',
-                onClick: () => runAction('patch', registrationUrl + '/submit', {}, 'Submitted for admin approval.'),
+                onClick: () => runAction(event, 'submit', 'Submit for Approval', 'Send this event to the administrator for approval?'),
               },
               status === 'pending_approval' && {
                 icon: 'arrow-return-left', label: 'Withdraw to Draft',
-                onClick: () => runAction('patch', registrationUrl + '/unsubmit', {}, 'Event withdrawn back to draft.'),
+                onClick: () => runAction(event, 'unsubmit', 'Withdraw to Draft', 'Withdraw this proposal from admin review and return it to Draft?'),
               },
               status === 'approved' && {
                 icon: 'broadcast', label: 'Publish Event',
-                onClick: () => runAction('patch', registrationUrl + '/publish', {}, 'Event published!'),
+                onClick: () => runAction(event, 'publish', 'Publish Event', 'Publish this event so it can appear in the campus events directory?'),
               },
               running && {
                 icon: 'check-circle', label: 'Complete Event',
-                onClick: () => runAction('patch', registrationUrl + '/complete', {}, 'Event marked as completed!'),
+                onClick: () => runAction(event, 'complete', 'Complete Event', 'Mark this event as Completed? Any required bookings and resource returns must already be complete.'),
               },
-              status === 'draft' && { icon: 'trash', label: 'Delete Draft', danger: true, onClick: () => handleDeleteDraft(event) },
+              status === 'draft' && { icon: 'trash', label: 'Delete Draft', danger: true, onClick: () => runAction(event, 'delete', 'Delete Draft', 'Permanently delete this draft event?') },
               (running || ['pending_approval', 'revision_requested'].includes(status)) && {
-                icon: 'x-circle', label: 'Cancel Event', danger: true, onClick: () => handleCancel(event),
+                icon: 'x-circle', label: 'Cancel Event', danger: true, onClick: () => setCancelling(event),
               },
             ].filter(Boolean)
 
@@ -209,25 +216,21 @@ export default function EventPlanningPage({ notify }) {
                   </dl>}
                 </div>
                 <div className="organizer-event-actions">
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDetailEvent(event)}>
-                    <i className="bi bi-eye" aria-hidden="true" />{notice ? 'View Status Details' : 'View Details'}
-                  </button>
+                  <Link className="venue-view-link" to={'/organizer/events/' + event.id + filterQuery}
+                    title={notice ? 'View Status Details' : 'View Details'} aria-label={'View details for ' + name}>
+                    <i className="bi bi-eye" aria-hidden="true" />
+                  </Link>
                   {tools.length + transitions.length > 0 && (
                     <Dropdown align="end">
                       <Dropdown.Toggle id={'organizer-event-actions-' + event.id} variant="secondary" size="sm" aria-label={'More actions for ' + name}>
                         <i className="bi bi-three-dots" aria-hidden="true" />
                       </Dropdown.Toggle>
                       <Dropdown.Menu>
-                        {[tools, transitions].map((group, index) => group.length > 0 && (
-                          <div key={index}>
-                            {index === 1 && tools.length > 0 && <Dropdown.Divider />}
-                            {group.map(({ icon, label, count, danger, to, onClick }) => (
-                              <Dropdown.Item key={label} as={to ? Link : 'button'} to={to} onClick={onClick} className={danger ? 'text-danger' : undefined}>
-                                <i className={'bi bi-' + icon} aria-hidden="true" />
-                                {label}{count !== undefined && <small>{count}</small>}
-                              </Dropdown.Item>
-                            ))}
-                          </div>
+                        {[...tools, ...transitions].map(({ icon, label, count, danger, to, onClick }) => (
+                          <Dropdown.Item key={label} as={to ? Link : 'button'} to={to} onClick={onClick} className={danger ? 'text-danger' : undefined}>
+                            <i className={'bi bi-' + icon} aria-hidden="true" />
+                            {label}{count !== undefined && <small>{count}</small>}
+                          </Dropdown.Item>
                         ))}
                       </Dropdown.Menu>
                     </Dropdown>
@@ -244,7 +247,13 @@ export default function EventPlanningPage({ notify }) {
         visibleCount={events.length} total={pagination.total}
         onSizeChange={(size) => { setPageSize(size); setPage(1) }} onPageChange={setPage} /></div>}
 
-      {detailEvent && <EventDetailModal event={detailEvent} onClose={() => setDetailEvent(null)} />}
+      {cancelling && <ReviewDialog title="Cancel Event" name={cancelling.title || 'Untitled Draft'}
+        remarksRequired minRemarksLength={10} maxRemarksLength={500} onClose={() => setCancelling(null)}
+        submit={async (cancellation_reason) => {
+          await api.patch('/events/' + cancelling.id + '/cancel', { cancellation_reason })
+          notify('Event cancelled.')
+          fetchMyEvents()
+        }} />}
 
       {formModal && (
         <EventFormModal

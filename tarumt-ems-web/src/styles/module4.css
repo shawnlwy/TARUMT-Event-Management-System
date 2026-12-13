@@ -1211,3 +1211,17 @@ div.event-action { display: flex; flex-direction: column; align-items: center; g
   .event-cover-generated .bi { font-size: 1.5rem; }
   .event-cover-generated span { display: none; }
 }
+
+.event-title,
+.event-title-link {
+  color: var(--paper);
+}
+
+.event-title-link {
+  text-decoration: none;
+}
+
+.event-title-link:is(:hover, :focus-visible),
+.ticket-row:is(:hover, :focus-visible) .event-title {
+  color: var(--brand);
+}

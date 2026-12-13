@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { AdminEventCategories, AdminEventProposals, AdminEventVenueBookings, ReviewDialog } from '../components/AdminEventSections'
+import { AdminEventCategories, AdminEventProposals, ReviewDialog } from '../components/AdminEventSections'
 import api, { formatDateTime, getErrorMessage } from '../api/client'
 import EventDetailModal from '../components/EventDetailModal'
 import StatusBadge from '../components/StatusBadge'
@@ -16,7 +16,6 @@ const eventSections = [
   ['categories', 'Categories'],
   ['events', 'All Events'],
   ['pending', 'Pending Proposals'],
-  ['venues', 'Venue Bookings'],
   ['status-changes', 'Event Status Changes'],
 ]
 
@@ -38,7 +37,6 @@ function loadAdminData(unified, signal) {
     api.get('/admin/events/pending', { signal }),
     loadEvents(unified, signal),
     api.get('/categories', { signal }),
-    api.get('/admin/venue-bookings', { signal }),
   ])
 }
 
@@ -62,18 +60,16 @@ export default function AdminPage({ notify, unified = false }) {
   const [initialLoading, setInitialLoading] = useState(true)
   const [pendingEvents, setPendingEvents] = useState([])
   const [allEvents, setAllEvents] = useState([])
-  const [venueBookings, setVenueBookings] = useState([])
   const [categories, setCategories] = useState([])
   const [detailEvent, setDetailEvent] = useState(null)
 
   const [allocInputs, setAllocInputs] = useState({})
   const [catForm, setCatForm] = useState({ id: null, name: '', description: '' })
 
-  const applyAdminData = (pRes, evs, cRes, vbRes) => {
+  const applyAdminData = (pRes, evs, cRes) => {
     setPendingEvents(pRes.data.data || [])
     setAllEvents(evs)
     setCategories(cRes.data.data || [])
-    setVenueBookings(vbRes.data.data || [])
 
     const initInputs = {}
     evs.forEach((ev) => {
@@ -144,16 +140,6 @@ export default function AdminPage({ notify, unified = false }) {
     }
   }
 
-  const reviewVenueBooking = async (bookingId, decision) => {
-    try {
-      await api.patch(`/admin/venue-bookings/${bookingId}/review`, { decision })
-      notify(`Venue booking ${decision}.`)
-      loadAll()
-    } catch (err) {
-      notify(getErrorMessage(err, 'Failed to review venue booking.'), 'error')
-    }
-  }
-
   const approveAllResources = async (eventId) => {
     try {
       await api.patch(`/admin/events/${eventId}/resources/review`, { approve_all: true })
@@ -219,7 +205,7 @@ export default function AdminPage({ notify, unified = false }) {
   return (
     <div className={unified ? 'venue-module admin-event-page' : undefined}>
       {unified ? <>
-        <PageHeader title="Event" subtitle="Manage event categories, review proposals, and oversee event bookings and attendance." />
+        <PageHeader title="Event" subtitle="Manage event categories, review proposals, and oversee attendance." />
         <nav className="venue-tabs admin-event-tabs" aria-label="Event Sections">
           {eventSections.map(([value, label]) => (
             <button key={value} type="button" aria-pressed={tab === value} onClick={() => setTab(value)}>{label}</button>
@@ -236,13 +222,12 @@ export default function AdminPage({ notify, unified = false }) {
           }} />}
         {tab === 'categories' && !initialLoading && <AdminEventCategories categories={categories} onChanged={loadAll} />}
         {tab === 'pending' && !initialLoading && <AdminEventProposals proposals={pendingEvents} onChanged={loadAll} />}
-        {tab === 'venues' && !initialLoading && <AdminEventVenueBookings bookings={venueBookings} onChanged={loadAll} />}
         {tab === 'status-changes' && <AdminEventStatusChanges />}
       </> : <>
       <div className="page-header">
         <div>
           <h1 className="page-title">Admin Console</h1>
-          <p className="page-subtitle">Approve event proposals, review resource allocations, and review venue bookings.</p>
+          <p className="page-subtitle">Approve event proposals and review resource allocations.</p>
         </div>
       </div>
 
@@ -252,9 +237,6 @@ export default function AdminPage({ notify, unified = false }) {
         </button>
         <button className={`tab-btn ${tab === 'events' ? 'active' : ''}`} onClick={() => setTab('events')}>
           All Events &amp; Resource Review ({allEvents.length})
-        </button>
-        <button className={`tab-btn ${tab === 'venues' ? 'active' : ''}`} onClick={() => setTab('venues')}>
-          Venue Bookings ({venueBookings.length})
         </button>
         <button className={`tab-btn ${tab === 'categories' ? 'active' : ''}`} onClick={() => setTab('categories')}>
           Categories ({categories.length})
@@ -469,55 +451,6 @@ export default function AdminPage({ notify, unified = false }) {
               </div>
             )
           })}
-        </div>
-      )}
-
-      {!unified && tab === 'venues' && !initialLoading && (
-        <div className="card table-wrap">
-          {venueBookings.length === 0 ? (
-            <div className="empty-state">No venue bookings found.</div>
-          ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th>Event</th>
-                  <th>Venue</th>
-                  <th>Window</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {venueBookings.map((b) => (
-                  <tr key={b.id}>
-                    <td>
-                      <strong>{b.event?.title || `Event #${b.event_id}`}</strong>
-                      <div className="muted">{b.event?.organizer?.full_name}</div>
-                    </td>
-                    <td>{b.venue?.venue_name || `Venue #${b.venue_id}`}</td>
-                    <td className="muted">
-                      {formatDateTime(b.start_datetime)} → {formatDateTime(b.end_datetime)}
-                    </td>
-                    <td>
-                      <StatusBadge status={b.status} />
-                    </td>
-                    <td>
-                      {b.status === 'pending' && (
-                        <div className="actions-row">
-                          <button className="btn btn-success btn-sm" onClick={() => reviewVenueBooking(b.id, 'approved')}>
-                            Approve
-                          </button>
-                          <button className="btn btn-danger btn-sm" onClick={() => reviewVenueBooking(b.id, 'rejected')}>
-                            Reject
-                          </button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
         </div>
       )}
 

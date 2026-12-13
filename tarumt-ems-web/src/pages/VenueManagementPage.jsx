@@ -5,6 +5,7 @@ import FeedbackDialog from '../components/FeedbackDialog'
 import PageHeader from '../components/PageHeader'
 import { FloorPlanImagePicker, FloorPlanTypeSelect } from '../components/FloorPlanControls'
 import VenuePagination from '../components/VenuePagination'
+import VenueStatusHistory from '../components/VenueStatusHistory'
 import '../styles/venue.css'
 import VenueBookingSchedule from '../VenueBookingSchedule'
 import VenueFloorPlan from '../VenueFloorPlan'
@@ -450,7 +451,9 @@ export default function VenueManagementPage() {
         <button type="button" aria-pressed={venueTab === 'details'} onClick={() => setVenueTab('details')}>Details</button>
         <button type="button" aria-pressed={venueTab === 'bookings'} disabled={editing} onClick={() => setVenueTab('bookings')}>Booking</button>
         <button type="button" aria-pressed={venueTab === 'floor-plan'} disabled={editing} onClick={() => setVenueTab('floor-plan')}>Floor Plan</button>
+        <button type="button" aria-pressed={venueTab === 'status-history'} disabled={editing} onClick={() => setVenueTab('status-history')}>Status History</button>
       </nav>}
+      {viewedVenue && venueTab === 'status-history' && <VenueStatusHistory key={viewId} endpoint={'/api/venues/' + viewId + '/status-changes'} />}
       {viewedVenue && venueTab === 'bookings' && <VenueBookingSchedule key={viewId} venueId={viewId} venueCode={viewedVenue.venue_code} />}
       {viewedVenue && venueTab === 'floor-plan' && (editVenue
         ? <VenueFloorPlan key={viewId} venueId={viewId} onTypeSaved={(changes) => {

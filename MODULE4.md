@@ -357,15 +357,17 @@ When an organizer changes the number of seats, Module 4 asks Module 3 how
 many people the event's booked venue holds, and refuses more seats than
 that (or "unlimited").
 
-**Contract Module 3 needs to implement:**
+**Module 3 endpoint:**
 
 ```
 GET /api/integration/v1/events/{event}/venue
 Header: X-Service-Key: <key Module 3 issued to Module 4>
 
 200 {"event_id": 1, "venue": {"id": 3, "name": "DK A", "capacity": 120}}
-404 when the event has no approved venue booking
+404 when the event does not exist or has no approved venue booking
 ```
+
+The endpoint takes the earliest approved booking, breaking ties by booking ID. It maps the venue's database ID, name and max capacity to the response shown above.
 
 Module 4's side (`.env`): `VENUE_SERVICE_URL` (Module 3's base URL) and
 `VENUE_SERVICE_KEY`. Code: `app/Services/Integration/VenueServiceClient.php`.

@@ -49,5 +49,8 @@ export function canHelpRun(user) {
 
 /** Where an account lands after signing in, or when it opens a page it can't use. */
 export function homeFor(user) {
-  return roleOf(user) === 'admin' ? '/admin/home' : '/events'
+  const role = roleOf(user)
+  if (role === 'admin') return '/admin/home'
+  if (role === 'organizer') return '/organizer/events'
+  return '/events'
 }

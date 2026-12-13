@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import VenueStatusHistory from './VenueStatusHistory'
+
 const formatDateTime = new Intl.DateTimeFormat('en-MY', { timeZone: 'Asia/Kuala_Lumpur', dateStyle: 'medium', timeStyle: 'short' })
 
 export function BookingDate({ value }) {
@@ -5,11 +8,15 @@ export function BookingDate({ value }) {
 }
 
 export default function VenueBookingDetails({ booking, onBack }) {
-    return <section className="create-panel venue-create-section" aria-labelledby="booking-detail-title">
-      <div className="venue-create-heading">
-        <h2 id="booking-detail-title">Booking Details</h2>
-        <button type="button" onClick={onBack}>Back to Bookings</button>
-      </div>
+  const [tab, setTab] = useState('details')
+
+  return <>
+    <nav className="venue-tabs" aria-label="Booking sections">
+      <button type="button" aria-pressed={tab === 'details'} onClick={() => setTab('details')}>Details</button>
+      <button type="button" aria-pressed={tab === 'status-history'} onClick={() => setTab('status-history')}>Status History</button>
+      {onBack && <button className="ms-auto" type="button" onClick={onBack}>Back to Bookings</button>}
+    </nav>
+    {tab === 'details' ? <section className="create-panel venue-create-section" aria-label="Booking information">
       <dl className="fields venue-details">
         <div><dt>Booking ID</dt><dd>{booking.id}</dd></div>
         <div><dt>Status</dt><dd className="venue-status-text">{booking.status}</dd></div>
@@ -23,5 +30,6 @@ export default function VenueBookingDetails({ booking, onBack }) {
         <div><dt>Updated At</dt><dd><BookingDate value={booking.updated_at} /></dd></div>
         <div className="wide"><dt>Remarks</dt><dd>{booking.remarks || '—'}</dd></div>
       </dl>
-    </section>
+    </section> : <VenueStatusHistory key={booking.id} endpoint={'/api/venue-bookings/' + booking.id + '/status-changes'} />}
+  </>
 }

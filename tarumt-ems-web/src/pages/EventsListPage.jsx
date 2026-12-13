@@ -7,7 +7,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Alert, Badge, Button, Form, ProgressBar } from 'react-bootstrap'
-import { Link, Navigate, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import client from '../api/client'
 import AppliedFilters from '../components/AppliedFilters'
 import EmptyState from '../components/EmptyState'
@@ -42,12 +42,16 @@ const SORT = { soonest: 'Soonest first', seats: 'Most seats left', title: 'A–Z
 
 export default function EventsListPage() {
   const { user } = useAuth()
-  if (roleOf(user) === 'organizer') return <Navigate to="/organizer/events" replace />
   return <PublicEventsList user={user} />
 }
 
 function PublicEventsList({ user }) {
-  const [events, setEvents] = useState([])
+  const [allEvents, setEvents] = useState([])
+  const organizer = roleOf(user) === 'organizer'
+  const userId = user?.id
+  const events = useMemo(() => organizer
+    ? allEvents.filter((event) => event.organizer_id !== userId && ['open', 'waitlist'].includes(event.registration_state))
+    : allEvents, [allEvents, organizer, userId])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   // Filters live in the URL, so a filtered list survives a refresh and can
@@ -56,7 +60,7 @@ function PublicEventsList({ user }) {
   const query = params.get('q') ?? ''
   const category = params.get('category') ?? ''
   const availability = params.get('availability') ?? ''
-  const when = params.get('when') ?? ''
+  const when = organizer && params.get('when') === 'past' ? '' : (params.get('when') ?? '')
   const sort = params.get('sort') ?? 'soonest'
   // Layout preference: remembered on this device, grid by default.
   const [view, setView] = useState(() => localStorage.getItem('events-view') ?? 'grid')
@@ -135,9 +139,9 @@ function PublicEventsList({ user }) {
   if (loading) return <PageLoading />
 
   return (
-    <>
+    <div className={organizer ? 'upcoming-events venue-module organizer-registration-events' : 'upcoming-events'}>
       <PageHeader
-        title={when === 'past' ? 'Past Events' : 'Upcoming Events'}
+        title={organizer ? 'Events' : when === 'past' ? 'Past Events' : 'Upcoming Events'}
         subtitle="Browse campus events and find a session to join."
       />
 
@@ -145,12 +149,12 @@ function PublicEventsList({ user }) {
 
       {events.length > 0 && (
         <>
-          <div className={`filter-bar filters-collapsible${filtersOpen ? ' is-open' : ''}`} role="search">
+          <div className={organizer ? 'directory venue-filter-panel fields filters organizer-registration-filters' : 'filter-bar filters-collapsible' + (filtersOpen ? ' is-open' : '')} role="search">
             <Form.Group controlId="eventSearch" className="filter-search">
-              <Form.Label>Search</Form.Label>
+              <Form.Label>{organizer ? 'Event Name' : 'Search'}</Form.Label>
               <Form.Control type="search" placeholder="Event name, topic or category" value={query} onChange={(e) => setParam('q', e.target.value)} />
             </Form.Group>
-            <Button
+            {!organizer && <Button
               variant="outline-light"
               className="filter-toggle"
               aria-expanded={filtersOpen}
@@ -159,7 +163,7 @@ function PublicEventsList({ user }) {
             >
               <i className="bi bi-sliders me-1" aria-hidden="true" />
               Filters{activeFilters > 0 && ` (${activeFilters})`}
-            </Button>
+            </Button>}
             {categories.length > 1 && (
               <Form.Group controlId="eventCategory" className="filter-select">
                 <Form.Label>Category</Form.Label>
@@ -188,7 +192,7 @@ function PublicEventsList({ user }) {
                 <option value="">Any time</option>
                 <option value="week">{WHEN.week}</option>
                 <option value="month">{WHEN.month}</option>
-                <option value="past">{WHEN.past} ({events.filter((e) => e.registration_state === 'ended').length})</option>
+                {!organizer && <option value="past">{WHEN.past} ({events.filter((e) => e.registration_state === 'ended').length})</option>}
               </Form.Select>
             </Form.Group>
             <Form.Group controlId="eventSort" className="filter-select">
@@ -197,6 +201,7 @@ function PublicEventsList({ user }) {
                 {Object.entries(SORT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </Form.Select>
             </Form.Group>
+            {organizer && <button className="subtle" type="button" onClick={() => setParams({}, { replace: true })}>Clear Filters</button>}
           </div>
           <div className="upcoming-events-toolbar">
             <AppliedFilters chips={chips} onClearAll={clearAll} count={visible.length} total={events.length} noun="event" />
@@ -205,7 +210,7 @@ function PublicEventsList({ user }) {
         </>
       )}
 
-      {events.length === 0 && !error && <EmptyState>Nothing's been published yet. Check back soon.</EmptyState>}
+      {events.length === 0 && !error && <EmptyState>{organizer ? 'No events are open for registration right now.' : "Nothing's been published yet. Check back soon."}</EmptyState>}
       {events.length > 0 && visible.length === 0 && (
         <EmptyState action={<Button variant="outline-light" size="sm" onClick={clearAll}>Clear filters</Button>}>
           No events match these filters.
@@ -223,7 +228,7 @@ function PublicEventsList({ user }) {
           {visible.map((event) => <EventRow key={event.id} event={event} user={user} />)}
         </div>
       )}
-    </>
+    </div>
   )
 }
 
@@ -236,7 +241,7 @@ const VIEWS = [
 /** Grid, list or calendar — icon buttons, each with a spoken and hover label. */
 function ViewToggle({ view, onChange }) {
   return (
-    <div className="segmented view-toggle" role="group" aria-label="Layout">
+    <div className="view-toggle" role="group" aria-label="Layout">
       {VIEWS.map((v) => (
         <button key={v.key} type="button" aria-pressed={view === v.key} aria-label={v.label} title={v.label} onClick={() => onChange(v.key)}>
           <i className={`bi ${v.icon}`} aria-hidden="true" />
@@ -333,7 +338,7 @@ function EventRow({ event, user }) {
         <h3>
           {/* The stretched link makes the whole ticket clickable without
               nesting the action buttons inside a link. */}
-          <Link to={`/events/${event.id}`} className="stretched-link link-light link-underline-opacity-0">{event.title}</Link>
+          <Link to={`/events/${event.id}`} className="stretched-link event-title-link">{event.title}</Link>
         </h3>
         <p className="text-secondary small mb-2">
           {event.next_session_at && formatDateTime(event.next_session_at)}
@@ -366,7 +371,7 @@ function EventCard({ event, user }) {
       <div className="event-card-body">
         <EventBadges event={event} />
         <h3 className="event-card-title">
-          <Link to={`/events/${event.id}`} className="stretched-link link-light link-underline-opacity-0">{event.title}</Link>
+          <Link to={`/events/${event.id}`} className="stretched-link event-title-link">{event.title}</Link>
         </h3>
         <p className="event-card-time">
           <i className="bi bi-calendar3" aria-hidden="true" />

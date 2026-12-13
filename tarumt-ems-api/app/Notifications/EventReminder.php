@@ -35,7 +35,7 @@ class EventReminder extends Notification
         $tz = 'Asia/Kuala_Lumpur';
         $starts = $this->schedule->start_datetime->copy()->timezone($tz)->format('D, j M Y, g:i a');
         $ends = $this->schedule->end_datetime->copy()->timezone($tz)->format('g:i a');
-        $venue = $event->venueBookings()->where('status', 'approved')->with('venue:id,name')->first()?->venue?->name;
+        $venue = $event->venueBookings()->where('status', 'approved')->with('venue:venue_id,venue_name')->first()?->venue?->venue_name;
         $frontend = config('attendance.frontend_url');
 
         // "Today" / "Tomorrow" by the campus calendar, not by the 24-hour
