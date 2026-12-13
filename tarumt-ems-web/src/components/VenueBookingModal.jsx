@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import api, { formatDateTime, getErrorMessage, toInputDateTime } from '../api/client'
+import api, { formatDateTime, getErrorMessage } from '../api/client'
 import { useUi } from '../context/useUi'
 import StatusBadge from './StatusBadge'
+import { venueDetailHref } from '../lib/venueLinks'
 
 // Bookings in these states block a new request for the same event.
 const ACTIVE_BOOKING_STATUSES = ['pending', 'approved']
@@ -20,15 +21,6 @@ export default function VenueBookingModal({ event, onClose, onUpdated, notify })
   const windowEnd = firstSchedule?.teardown_end_datetime ?? null
   const hasWindow = Boolean(scheduleId && windowStart && windowEnd)
 
-  // Local "YYYY-MM-DDTHH:mm" values for the venue detail page's date and time parameters.
-  const localStart = toInputDateTime(windowStart)
-  const localEnd = toInputDateTime(windowEnd)
-  const detailHref = (venueId) => '/organizer/venues/' + venueId + '?' + new URLSearchParams({
-    startDate: localStart.slice(0, 10),
-    start: localStart.slice(11, 16),
-    endDate: localEnd.slice(0, 10),
-    end: localEnd.slice(11, 16),
-  }).toString()
 
   const [bookings, setBookings] = useState(event.venue_bookings || [])
   const activeBooking = bookings.find((b) => ACTIVE_BOOKING_STATUSES.includes(b.status))
@@ -184,7 +176,7 @@ export default function VenueBookingModal({ event, onClose, onUpdated, notify })
                       </span>
                     </div>
                     <div className="venue-option-actions">
-                      <Link className="btn btn-secondary btn-sm" to={detailHref(venue.venue_id)} target="_blank" rel="noreferrer">
+                      <Link className="btn btn-secondary btn-sm" to={venueDetailHref(venue.venue_id, windowStart, windowEnd)} target="_blank" rel="noreferrer">
                         View details
                       </Link>
                       <button
@@ -215,7 +207,7 @@ export default function VenueBookingModal({ event, onClose, onUpdated, notify })
                       <th>Window</th>
                       <th>Status</th>
                       <th>Remarks</th>
-                      <th>Action</th>
+                      <th>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -232,11 +224,16 @@ export default function VenueBookingModal({ event, onClose, onUpdated, notify })
                         </td>
                         <td>{b.remarks || '—'}</td>
                         <td>
-                          {ACTIVE_BOOKING_STATUSES.includes(b.status) && (
-                            <button type="button" className="btn btn-danger btn-sm" onClick={() => cancelBooking(b)}>
-                              Cancel
-                            </button>
-                          )}
+                          <div className="venue-row-actions">
+                            <Link className="btn btn-secondary btn-sm" to={venueDetailHref(b.venue_id, b.start_datetime, b.end_datetime)} target="_blank" rel="noreferrer">
+                              View venue
+                            </Link>
+                            {ACTIVE_BOOKING_STATUSES.includes(b.status) && (
+                              <button type="button" className="btn btn-danger btn-sm" onClick={() => cancelBooking(b)}>
+                                Cancel
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))}
