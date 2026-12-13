@@ -2,6 +2,8 @@
 
 namespace App\States\VenueBooking;
 
+use Symfony\Component\HttpKernel\Exception\HttpException;
+
 class ApprovedVenueBookingState extends VenueBookingState
 {
     public function cancel(?string $remarks = null): void
@@ -10,5 +12,20 @@ class ApprovedVenueBookingState extends VenueBookingState
             'status'  => 'cancelled',
             'remarks' => $remarks ?? $this->booking->remarks,
         ]);
+    }
+
+    public function complete(): void
+    {
+        $event = $this->booking->event;
+
+        if ($event && $event->schedules()->whereRaw('COALESCE(teardown_end_datetime, end_datetime) > ?', [now()])->exists()) {
+            throw new HttpException(422, 'Cannot complete venue booking before the event has ended.');
+        }
+
+        if ($this->booking->end_datetime && $this->booking->end_datetime->gt(now())) {
+            throw new HttpException(422, 'Cannot complete venue booking before the booking end time has passed.');
+        }
+
+        $this->booking->update(['status' => 'completed']);
     }
 }

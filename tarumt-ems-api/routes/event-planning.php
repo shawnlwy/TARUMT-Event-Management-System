@@ -17,6 +17,7 @@ Route::middleware(['auth:sanctum', 'account.active', 'admin.mfa'])->group(functi
         Route::get('/events/{id}', [EventController::class, 'show'])->whereNumber('id');
         Route::get('/resources', [ResourceController::class, 'index']);
         Route::patch('/venue-bookings/{booking}/cancel', [VenueBookingController::class, 'cancel']);
+        Route::patch('/venue-bookings/{booking}/complete', [VenueBookingController::class, 'complete']);
     });
 
     Route::middleware('role:organizer')->group(function () {

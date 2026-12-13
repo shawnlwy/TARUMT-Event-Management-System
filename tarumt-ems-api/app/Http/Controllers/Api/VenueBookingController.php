@@ -84,6 +84,28 @@ class VenueBookingController extends Controller
     }
 
     /**
+     * Organizer or Admin: Mark an approved venue booking as completed once the event has ended.
+     * PATCH /api/venue-bookings/{booking}/complete
+     */
+    public function complete(Request $request, VenueBooking $booking)
+    {
+        $user = $request->user();
+        $canManage = $user->role?->name === 'admin'
+            || ($booking->event && $booking->event->canBeManagedBy($user));
+
+        if (!$canManage) {
+            return response()->json(['message' => 'Unauthorized: You cannot complete this venue booking.'], 403);
+        }
+
+        $booking->state()->complete();
+
+        return response()->json([
+            'message' => 'Venue booking marked as completed.',
+            'booking' => $booking->fresh('venue:venue_id,venue_name'),
+        ]);
+    }
+
+    /**
      * Admin: List venue bookings (filterable by ?status=pending).
      * GET /api/admin/venue-bookings
      */

@@ -23,4 +23,9 @@ abstract class VenueBookingState
     {
         throw new HttpException(422, "Cannot cancel a venue booking while its status is '{$this->booking->status}'.");
     }
+
+    public function complete(): void
+    {
+        throw new HttpException(422, "Cannot complete a venue booking while its status is '{$this->booking->status}'.");
+    }
 }

@@ -139,8 +139,8 @@ abstract class EventState
             throw new HttpException(422, 'Cannot complete an event before all scheduled sessions and teardown windows have ended.');
         }
 
-        if ($this->event->venueBookings()->whereIn('status', ['pending', 'approved'])->where('end_datetime', '>', now())->exists()) {
-            throw new HttpException(422, 'Cannot complete an event while venue bookings have not ended.');
+        if ($this->event->venueBookings()->whereIn('status', ['pending', 'approved'])->exists()) {
+            throw new HttpException(422, 'Cannot complete an event until all venue bookings are completed (or cancelled/withdrawn/rejected).');
         }
 
         if ($this->event->resourceAllocations()->whereIn('status', ['pending', 'approved', 'collected', 'returned_pending', 'missing_pending'])->exists()) {
