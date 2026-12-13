@@ -188,7 +188,7 @@ function Comparison({ title, groups }) {
       {rows.length === 0 ? (
         <p className="text-secondary small mb-0">No events in these dates.</p>
       ) : (
-        <ul className="bar-chart">
+        <ul className="bar-chart bar-chart-stacked">
           {rows.map(([name, g]) => {
             const totalSeats = Math.max(g.ended_capacity ?? 0, g.ended_registered ?? 0)
             const attended = g.attended ?? 0
@@ -198,42 +198,44 @@ function Comparison({ title, groups }) {
 
             return (
               <li key={name}>
-                <div className="bar-label">
-                  <span className="fw-semibold">{name}</span>
-                  {g.upcoming_registered > 0 && (
-                    <span className="text-secondary small">+{g.upcoming_registered} seats in events still to come</span>
+                <div className="bar-row-head">
+                  <div className="bar-label">
+                    <span className="fw-semibold">{name}</span>
+                    {g.upcoming_registered > 0 && (
+                      <span className="text-secondary small">+{g.upcoming_registered} seats in upcoming events</span>
+                    )}
+                  </div>
+                  {hasEnded ? (
+                    <div className="bar-value text-secondary">
+                      <strong className="text-body">{attended}</strong> came ·{' '}
+                      <strong className="text-body">{noShow}</strong> no-show ·{' '}
+                      <strong className="text-body">{seatsLeft}</strong> left{' '}
+                      <span>({totalSeats} seats)</span>
+                    </div>
+                  ) : (
+                    <div className="text-secondary small">Not ended yet</div>
                   )}
                 </div>
-                {hasEnded ? (
-                  <>
-                    <div
-                      className="bar-track bar-track-capacity"
-                      role="img"
-                      title={`Total seats: ${totalSeats} | Attended: ${attended} | No-show: ${noShow} | Seats left: ${seatsLeft}`}
-                      aria-label={`${attended} attended, ${noShow} no-show, ${seatsLeft} seats left out of ${totalSeats} total seats`}
-                    >
-                      {attended > 0 && (
-                        <span
-                          className="bar-fill on-time"
-                          style={{ width: `${percent(attended, totalSeats)}%` }}
-                        />
-                      )}
-                      {noShow > 0 && (
-                        <span
-                          className="bar-fill no-show"
-                          style={{ width: `${percent(noShow, totalSeats)}%` }}
-                        />
-                      )}
-                    </div>
-                    <div className="bar-value">
-                      {attended} came · {noShow} no-show / {totalSeats} seats
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="text-secondary small">Not ended yet</div>
-                    <div />
-                  </>
+                {hasEnded && (
+                  <div
+                    className="bar-track bar-track-capacity"
+                    role="img"
+                    title={`Total seats: ${totalSeats} | Attended: ${attended} | No-show: ${noShow} | Seats left: ${seatsLeft}`}
+                    aria-label={`${attended} attended, ${noShow} no-show, ${seatsLeft} seats left out of ${totalSeats} total seats`}
+                  >
+                    {attended > 0 && (
+                      <span
+                        className="bar-fill on-time bar-fill-min"
+                        style={{ width: `${percent(attended, totalSeats)}%` }}
+                      />
+                    )}
+                    {noShow > 0 && (
+                      <span
+                        className="bar-fill no-show bar-fill-min"
+                        style={{ width: `${percent(noShow, totalSeats)}%` }}
+                      />
+                    )}
+                  </div>
                 )}
               </li>
             )
