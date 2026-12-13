@@ -5,15 +5,22 @@ import DateTime30Input from './DateTime30Input'
 
 const emptySession = () => ({
   session_title: '',
-  setup_start_datetime: '',
   start_datetime: '',
   end_datetime: '',
-  teardown_end_datetime: '',
   notes: '',
 })
 
+// Setup start and teardown end are set once for the whole event and saved on every session row.
+function sharedWindow(schedules = []) {
+  const setup = schedules.map((s) => s.setup_start_datetime).find(Boolean)
+  const teardown = schedules.map((s) => s.teardown_end_datetime).find(Boolean)
+  return { setup: toInputDateTime(setup), teardown: toInputDateTime(teardown) }
+}
+
 function hasMeaningfulInput(form, schedules, bannerImages) {
   if (
+    form.setup_start_datetime ||
+    form.teardown_end_datetime ||
     form.title.trim() ||
     form.description.trim() ||
     form.category_id ||
@@ -28,10 +35,8 @@ function hasMeaningfulInput(form, schedules, bannerImages) {
   return schedules.some(
     (s) =>
       s.session_title.trim() ||
-      s.setup_start_datetime ||
       s.start_datetime ||
       s.end_datetime ||
-      s.teardown_end_datetime ||
       s.notes.trim()
   )
 }
@@ -49,22 +54,20 @@ function buildPayload(form, schedules, bannerImages, isNew, submitNow) {
     edition_label: form.edition_label.trim() || null,
     submit_now: submitNow,
     banner_images: bannerImages,
+    setup_start_datetime: form.setup_start_datetime || null,
+    teardown_end_datetime: form.teardown_end_datetime || null,
     schedules: schedules
       .filter(
         (s) =>
           s.session_title.trim() ||
-          s.setup_start_datetime ||
           s.start_datetime ||
           s.end_datetime ||
-          s.teardown_end_datetime ||
           s.notes.trim()
       )
       .map((s) => ({
         session_title: s.session_title.trim() || null,
-        setup_start_datetime: s.setup_start_datetime || null,
         start_datetime: s.start_datetime || null,
         end_datetime: s.end_datetime || null,
-        teardown_end_datetime: s.teardown_end_datetime || null,
         notes: s.notes.trim() || null,
       })),
   }
@@ -101,6 +104,8 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
           requires_venue: event.requires_venue !== undefined ? Boolean(event.requires_venue) : true,
           max_capacity: event.max_capacity ?? '',
           registration_deadline: toInputDateTime(event.registration_deadline),
+          setup_start_datetime: sharedWindow(event.schedules).setup,
+          teardown_end_datetime: sharedWindow(event.schedules).teardown,
         }
       : {
           category_id: '',
@@ -115,16 +120,16 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
           requires_venue: true,
           max_capacity: '',
           registration_deadline: '',
+          setup_start_datetime: '',
+          teardown_end_datetime: '',
         }
   )
   const [schedules, setSchedules] = useState(() =>
     event?.schedules?.length
       ? event.schedules.map((s) => ({
           session_title: s.session_title || '',
-          setup_start_datetime: toInputDateTime(s.setup_start_datetime),
           start_datetime: toInputDateTime(s.start_datetime),
           end_datetime: toInputDateTime(s.end_datetime),
-          teardown_end_datetime: toInputDateTime(s.teardown_end_datetime),
           notes: s.notes || '',
         }))
       : [emptySession()]
@@ -379,9 +384,29 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
             )}
           </div>
 
+          <div className="session-box">
+            <strong style={{ fontSize: '0.92rem' }}>Event Setup &amp; Teardown (applies to all sessions)</strong>
+            <div className="form-row">
+              <div className="form-group">
+                <label>Setup Start (≤ first session start)</label>
+                <DateTime30Input
+                  value={form.setup_start_datetime}
+                  onChange={(val) => updateForm({ setup_start_datetime: val })}
+                />
+              </div>
+              <div className="form-group">
+                <label>Teardown End (≥ last session end)</label>
+                <DateTime30Input
+                  value={form.teardown_end_datetime}
+                  onChange={(val) => updateForm({ teardown_end_datetime: val })}
+                />
+              </div>
+            </div>
+          </div>
+
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-              <strong style={{ fontSize: '0.92rem' }}>Schedules &amp; Setup/Teardown Buffer (Optional for draft)</strong>
+              <strong style={{ fontSize: '0.92rem' }}>Sessions (Optional for draft)</strong>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
@@ -424,13 +449,6 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
                   </div>
                   <div className="form-row">
                     <div className="form-group">
-                      <label>Setup Start (≤ Start)</label>
-                      <DateTime30Input
-                        value={s.setup_start_datetime}
-                        onChange={(val) => updateSession(idx, 'setup_start_datetime', val)}
-                      />
-                    </div>
-                    <div className="form-group">
                       <label>Start Datetime</label>
                       <DateTime30Input
                         value={s.start_datetime}
@@ -442,13 +460,6 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
                       <DateTime30Input
                         value={s.end_datetime}
                         onChange={(val) => updateSession(idx, 'end_datetime', val)}
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label>Teardown End (≥ End)</label>
-                      <DateTime30Input
-                        value={s.teardown_end_datetime}
-                        onChange={(val) => updateSession(idx, 'teardown_end_datetime', val)}
                       />
                     </div>
                   </div>

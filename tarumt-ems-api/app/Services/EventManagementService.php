@@ -92,7 +92,7 @@ class EventManagementService
                 'status'                => $status,
             ]);
 
-            $this->persistSchedules($event, $data['schedules'] ?? []);
+            $this->persistSchedules($event, $data['schedules'] ?? [], $data);
 
             if (!empty($data['banner_images'])) {
                 $this->syncBannerImages($event, $data['banner_images']);
@@ -112,11 +112,11 @@ class EventManagementService
         }
 
         return DB::transaction(function () use ($event, $data) {
-            $event->update(collect($data)->except(['schedules', 'banner_images'])->toArray());
+            $event->update(collect($data)->except(['schedules', 'banner_images', 'setup_start_datetime', 'teardown_end_datetime'])->toArray());
 
             if (array_key_exists('schedules', $data)) {
                 $event->schedules()->delete();
-                $this->persistSchedules($event, $data['schedules'] ?? []);
+                $this->persistSchedules($event, $data['schedules'] ?? [], $data);
             }
 
             if (array_key_exists('banner_images', $data)) {
@@ -129,15 +129,18 @@ class EventManagementService
 
     /**
      * Persist non-empty schedule rows for an event.
+     * Setup start and teardown end are event-wide: the same values are stored on every session row.
+     * Falls back to per-session values when the event-level ones are not sent.
      */
-    protected function persistSchedules(Event $event, array $schedules): void
+    protected function persistSchedules(Event $event, array $schedules, array $shared = []): void
     {
+        $setup    = $shared['setup_start_datetime'] ?? null;
+        $teardown = $shared['teardown_end_datetime'] ?? null;
+
         foreach ($schedules as $session) {
             $hasAny = !empty($session['session_title'])
-                || !empty($session['setup_start_datetime'])
                 || !empty($session['start_datetime'])
                 || !empty($session['end_datetime'])
-                || !empty($session['teardown_end_datetime'])
                 || !empty($session['notes']);
 
             if (!$hasAny) {
@@ -146,10 +149,10 @@ class EventManagementService
 
             $event->schedules()->create([
                 'session_title'         => $session['session_title'] ?? null,
-                'setup_start_datetime'  => empty($session['setup_start_datetime']) ? null : Carbon::parse($session['setup_start_datetime'], 'Asia/Kuala_Lumpur')->utc(),
+                'setup_start_datetime'  => ($setup ?? $session['setup_start_datetime'] ?? null) ? Carbon::parse($setup ?? $session['setup_start_datetime'], 'Asia/Kuala_Lumpur')->utc() : null,
                 'start_datetime'        => empty($session['start_datetime']) ? null : Carbon::parse($session['start_datetime'], 'Asia/Kuala_Lumpur')->utc(),
                 'end_datetime'          => empty($session['end_datetime']) ? null : Carbon::parse($session['end_datetime'], 'Asia/Kuala_Lumpur')->utc(),
-                'teardown_end_datetime' => empty($session['teardown_end_datetime']) ? null : Carbon::parse($session['teardown_end_datetime'], 'Asia/Kuala_Lumpur')->utc(),
+                'teardown_end_datetime' => ($teardown ?? $session['teardown_end_datetime'] ?? null) ? Carbon::parse($teardown ?? $session['teardown_end_datetime'], 'Asia/Kuala_Lumpur')->utc() : null,
                 'notes'                 => $session['notes'] ?? null,
             ]);
         }
