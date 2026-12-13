@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { UiContext } from './useUi'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import '../styles/ui.css'
@@ -24,9 +24,9 @@ function UiProvider({ children }) {
     resolve?.(accepted)
   }
 
-  function notify(message, type = 'success') {
+  const notify = useCallback((message, type = 'success') => {
     setNotice({ message, type })
-  }
+  }, [])
 
   useEffect(() => {
     if (!notice) return
@@ -39,6 +39,9 @@ function UiProvider({ children }) {
       {children}
       {notice && (
         <div className={`ui-toast ${notice.type}`}>
+          <span className="ui-toast-icon" aria-hidden="true">
+            <i className={`bi bi-${notice.type === 'error' ? 'exclamation-circle' : 'check2'}`} />
+          </span>
           <span
             className="ui-toast-message"
             role={notice.type === 'error' ? 'alert' : 'status'}
@@ -51,7 +54,7 @@ function UiProvider({ children }) {
             aria-label="Dismiss notification"
             onClick={() => setNotice(null)}
           >
-            ×
+            <i className="bi bi-x-lg" aria-hidden="true" />
           </button>
         </div>
       )}

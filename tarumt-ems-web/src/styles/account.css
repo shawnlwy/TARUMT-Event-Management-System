@@ -428,14 +428,6 @@
 
 /* Profile Dialog */
 
-.profile-card-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
 .profile-dialog {
   width: min(560px, calc(100% - 32px));
   max-height: calc(100% - 32px);
@@ -843,3 +835,73 @@
     color: CanvasText;
   }
 }
+
+.my-profile-page { max-width: none; color: var(--paper); }
+
+.my-profile-page .account-card {
+  padding: clamp(16px, 3vw, 24px);
+  margin-bottom: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 4px 16px var(--app-header-shadow);
+}
+
+.my-profile-page .profile-overview { gap: 16px; }
+.my-profile-page .profile-avatar {
+  width: 72px;
+  height: 72px;
+  border: 1px solid var(--line-strong);
+  background: var(--app-nav-active);
+  color: var(--brand);
+  font-size: 1.8rem;
+  box-shadow: none;
+}
+
+.my-profile-page :is(.profile-identity h2, .profile-detail dd, .profile-detail p, .account-card-heading h2, .auth-field label) {
+  color: var(--paper);
+}
+
+.my-profile-page :is(.profile-identity p, .profile-detail-label, .account-hint, .account-card-heading p, .profile-dialog-description, .profile-review-row span, .profile-dialog-close) {
+  color: var(--muted);
+}
+.my-profile-page .profile-detail-label { font-size: 0.88rem; }
+.my-profile-page :is(.profile-detail, .profile-review-row) { border-color: var(--line); }
+.my-profile-page .role-badge { background: var(--app-nav-active); color: var(--brand); }
+
+.my-profile-page .status-badge.active { color: var(--teal); background: color-mix(in srgb, var(--teal) 14%, var(--surface)); }
+.my-profile-page .status-badge.inactive { color: var(--muted); background: var(--surface-raised); }
+.my-profile-page .status-badge.suspended { color: var(--clay); background: color-mix(in srgb, var(--clay) 14%, var(--surface)); }
+
+.my-profile-page .auth-field input {
+  border-color: var(--line-strong);
+  color: var(--paper);
+  background: var(--ink);
+  box-shadow: none;
+}
+.my-profile-page .auth-field input::placeholder { color: var(--muted); }
+.my-profile-page .auth-field input:focus { border-color: var(--brand); }
+
+.my-profile-page .account-button {
+  border: 1px solid var(--brand);
+  background: var(--brand);
+  color: var(--brand-ink);
+  box-shadow: none;
+}
+.my-profile-page .account-button.secondary { background: var(--surface); color: var(--paper); border-color: var(--line-strong); }
+.my-profile-page .account-button.danger { background: var(--surface); color: var(--clay); border-color: var(--clay); }
+.my-profile-page .account-button:hover:not(:disabled) { filter: brightness(1.12); }
+.my-profile-page .account-button:is(.secondary, .danger):hover:not(:disabled) { background: var(--surface-raised); }
+.my-profile-page :is(button, input, a):focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+.my-profile-page .profile-dialog {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--paper);
+  background: var(--surface);
+  box-shadow: 0 12px 36px var(--app-header-shadow);
+}
+.my-profile-page :is(.profile-photo-preview, .profile-review-row) { background: var(--surface-raised); }
+.my-profile-page .profile-review-row > div:last-child p { color: var(--brand); }
+.my-profile-page .event-summary-item { color: var(--paper); background: var(--surface-raised); border-color: var(--line); }
+.my-profile-page .event-summary-item :is(span, strong) { color: inherit; }

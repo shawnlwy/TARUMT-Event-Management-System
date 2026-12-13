@@ -136,7 +136,7 @@ function AdminMfaForm({ initialChallenge, email, onCancel, onSuccess }) {
   }
 
   return (
-    <AuthLayout title={title} subtitle={subtitle}>
+    <AuthLayout variant="login" title={title} subtitle={subtitle}>
       {error && <div className="auth-error" role="alert">{error}</div>}
       {notice && <div className="auth-success" role="status">{notice}</div>}
       {stage === 'email' && <div className="otp-email-box"><span>Verification email sent to</span><strong>{email}</strong></div>}

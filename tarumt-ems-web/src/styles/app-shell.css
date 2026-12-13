@@ -271,3 +271,8 @@
 @media print {
   .app-content { padding-block: 0; }
 }
+
+@media (max-width: 1399.98px) {
+  .app-topbar-admin .app-menu { order: 2; padding-bottom: 12px; }
+  .app-topbar-admin .app-nav-links { padding: 4px 0 8px; }
+}

@@ -22,10 +22,13 @@ class AdminUserController extends Controller
     {
         $validated = $request->validate([
             'search' => ['nullable', 'string', 'max:150'],
+            'name' => ['nullable', 'string', 'max:150'],
+            'email' => ['nullable', 'string', 'max:150'],
+            'university_id' => ['nullable', 'string', 'max:150'],
             'role' => ['nullable', 'in:admin,member,organizer'],
             'status' => ['nullable', 'in:active,inactive,suspended,archived'],
             'page' => ['sometimes', 'integer', 'min:1', 'max:2147483647'],
-            'sort' => ['sometimes', 'in:oldest,newest,name_asc,name_desc,university_id_asc,university_id_desc'],
+            'sort' => ['sometimes', 'in:oldest,newest,name_asc,name_desc,university_id_asc,university_id_desc,role_asc,role_desc,status_asc,status_desc'],
         ]);
 
         return response()->json(
@@ -34,7 +37,8 @@ class AdminUserController extends Controller
                 $validated['search'] ?? null,
                 $validated['role'] ?? null,
                 $validated['status'] ?? null,
-                $validated['sort'] ?? 'oldest'
+                $validated['sort'] ?? 'oldest',
+                array_intersect_key($validated, array_flip(['name', 'email', 'university_id']))
             )
         );
     }

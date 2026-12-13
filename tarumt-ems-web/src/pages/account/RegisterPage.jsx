@@ -106,6 +106,7 @@ function RegistrationVerification({ challenge, onRestart, onVerified }) {
 
   return (
     <AuthLayout
+      variant="login"
       title="Verify Your Email"
       subtitle="Enter the verification code to finish creating your account."
     >
@@ -289,8 +290,9 @@ function RegisterPage() {
 
   return (
     <AuthLayout
-      title="Create your account"
-      subtitle="Join the TAR UMT EMS community."
+      variant="register"
+      title="Create Account"
+
     >
       {error && (
         <div className="auth-error" role="alert">
@@ -408,7 +410,7 @@ function RegisterPage() {
           label="Password"
           value={form.password}
           onChange={handleChange}
-          placeholder="e.g. Campus@2026"
+          placeholder="Create a password"
           autoComplete="new-password"
           minLength={8}
           maxLength={20}

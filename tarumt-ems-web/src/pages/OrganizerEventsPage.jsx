@@ -87,7 +87,7 @@ export default function OrganizerEventsPage() {
     <>
       {isAdmin
         ? <PageHeader title="All events" subtitle="Seats, waiting lists and check-ins for every event, read-only." />
-        : <PageHeader title="My events" subtitle="Seats, waiting lists and check-ins for the events you organise." />}
+        : <PageHeader title="My Events" subtitle="Seats, waiting lists and check-ins for the events you organise." />}
 
       {error && <Alert variant="danger">{error}</Alert>}
 

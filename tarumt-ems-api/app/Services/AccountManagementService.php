@@ -29,20 +29,20 @@ class AccountManagementService implements AccountManagementInterface
         ?string $search = null,
         ?string $role = null,
         ?string $status = null,
-        string $sort = 'oldest'
+        string $sort = 'oldest',
+        array $fields = []
     ): LengthAwarePaginator {
         $this->authorizeActor($actor);
         $query = User::with('role');
 
-        $search = trim($search ?? '');
+        $patternFor = fn (string $value): string => '%'.str_replace(
+            ['!', '%', '_'],
+            ['!!', '!%', '!_'],
+            mb_strtolower(trim($value))
+        ).'%';
 
-        if ($search !== '') {
-            $pattern = '%'.str_replace(
-                ['!', '%', '_'],
-                ['!!', '!%', '!_'],
-                mb_strtolower($search)
-            ).'%';
-
+        if (trim($search ?? '') !== '') {
+            $pattern = $patternFor($search);
             $query->where(function ($q) use ($pattern) {
                 $q->whereRaw("LOWER(full_name) LIKE ? ESCAPE '!'", [$pattern])
                     ->orWhereRaw("LOWER(email) LIKE ? ESCAPE '!'", [$pattern])
@@ -50,6 +50,11 @@ class AccountManagementService implements AccountManagementInterface
             });
         }
 
+        foreach (['name' => 'full_name', 'email' => 'email', 'university_id' => 'university_id'] as $field => $column) {
+            if (trim($fields[$field] ?? '') !== '') {
+                $query->whereRaw("LOWER({$column}) LIKE ? ESCAPE '!'", [$patternFor($fields[$field])]);
+            }
+        }
         if ($role !== null && $role !== '') {
             $query->whereHas('role', function ($q) use ($role) {
                 $q->where('name', $role);
@@ -69,6 +74,12 @@ class AccountManagementService implements AccountManagementInterface
             'name_desc' => $query->orderByDesc('full_name')->orderBy('id'),
             'university_id_asc' => $query->orderBy('university_id')->orderBy('id'),
             'university_id_desc' => $query->orderByDesc('university_id')->orderBy('id'),
+            'role_asc', 'role_desc' => $query->orderBy(
+                Role::query()->select('name')->whereColumn('roles.id', 'users.role_id'),
+                $sort === 'role_asc' ? 'asc' : 'desc',
+            )->orderBy('id'),
+            'status_asc' => $query->orderByRaw("CASE WHEN archived_at IS NOT NULL THEN 'archived' ELSE status END ASC")->orderBy('id'),
+            'status_desc' => $query->orderByRaw("CASE WHEN archived_at IS NOT NULL THEN 'archived' ELSE status END DESC")->orderBy('id'),
             default => abort(422, 'Invalid sort order.'),
         };
 

@@ -4,7 +4,7 @@ import { Button, Container, Dropdown, Nav, Navbar } from 'react-bootstrap'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import StatusChangeNotices from './StatusChangeNotices'
-import { canAttend, canManage, homeFor, canHelpRun, roleOf } from '../lib/roles'
+import { canAttend, canHelpRun, roleOf } from '../lib/roles'
 
 export default function Layout() {
   const { user, logout } = useAuth()
@@ -12,7 +12,9 @@ export default function Layout() {
   const [expanded, setExpanded] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const { nextTheme, toggleTheme } = useSiteTheme()
-  const admin = roleOf(user) === 'admin'
+  const role = roleOf(user)
+  const admin = role === 'admin'
+  const organizer = role === 'organizer'
 
   async function handleLogout() {
     setAccountOpen(false)
@@ -22,27 +24,31 @@ export default function Layout() {
   }
 
   const links = [
+    ...(organizer ? [{ to: '/organizer/events', title: 'My Events', icon: 'clipboard-check' }] : []),
+    ...(role === 'member' ? [{ to: '/dashboard', title: 'Dashboard', icon: 'speedometer2' }] : []),
     ...(admin ? [
       { to: '/admin/home', title: 'Home', icon: 'speedometer2' },
-      { to: '/admin/event-planning', title: 'Event Approval', icon: 'calendar-check' },
+      { to: '/admin/users', title: 'User Management', icon: 'people' },
+      { to: '/admin/resources', title: 'Resources', icon: 'boxes' },
       { to: '/venues', title: 'Venues', icon: 'geo-alt' },
       { to: '/venue-bookings', title: 'Venue Booking', icon: 'calendar-check' },
+      { to: '/admin/events', title: 'Event', icon: 'calendar3' },
+      { to: '/admin/event-planning', title: 'Event Approval', icon: 'calendar-check' },
     ] : []),
-    { to: '/events', title: 'Events', icon: 'calendar3' },
-    ...(roleOf(user) === 'organizer' ? [{ to: '/organizer/planning', title: 'Event Planning', icon: 'calendar-plus' },
+    ...(role === 'member' ? [{ to: '/events', title: 'Events', icon: 'calendar3' }] : []),
+    ...(organizer ? [{ to: '/organizer/planning', title: 'Event Planning', icon: 'calendar-plus' },
       { to: '/organizer/venues', title: 'Venue', icon: 'geo-alt' }] : []),
     ...(canAttend(user) ? [{ to: '/my/registrations', title: 'My registrations', icon: 'ticket-perforated' }] : []),
-    ...(canManage(user) ? [{ to: '/organizer/events', title: admin ? 'All events' : 'My events', icon: 'clipboard-check' }] : []),
-    ...(canManage(user) ? [{ to: '/organizer/analytics', title: 'Analytics', icon: 'graph-up' }] : []),
+    ...(admin ? [{ to: '/organizer/events', title: 'All Events', icon: 'clipboard-check' }] : []),
     ...(canHelpRun(user) ? [{ to: '/staff/events', title: 'Staff events', icon: 'people' }] : []),
     ...(user ? [{ to: '/feedback', title: 'Feedback', icon: 'chat-square-text' }] : []),
   ]
 
   return (
     <>
-      <Navbar expand="xl" expanded={expanded} onToggle={setExpanded} className="app-topbar" aria-label="Main navigation">
+      <Navbar expand={admin ? 'xxl' : 'xl'} expanded={expanded} onToggle={setExpanded} className={admin ? 'app-topbar app-topbar-admin' : 'app-topbar'} aria-label="Main navigation">
         <Container fluid className="app-topbar-inner">
-          <Navbar.Brand as={NavLink} to={homeFor(user)} onClick={() => setExpanded(false)} className="app-brand">
+          <Navbar.Brand as={NavLink} to={admin ? '/admin/home' : organizer ? '/organizer/events' : user ? '/dashboard' : '/events'} onClick={() => setExpanded(false)} className="app-brand">
             <span className="app-brand-mark"><img src="/logo-icon.png" alt="" width="27" height="27" /></span>
             <span className="app-brand-wordmark">TARUMT<small>Event Management</small></span>
           </Navbar.Brand>
@@ -76,7 +82,7 @@ export default function Layout() {
                     setAccountOpen(false)
                     setExpanded(false)
                   }}>
-                    <i className="bi bi-person" aria-hidden="true" /> My Account
+                    <i className="bi bi-person" aria-hidden="true" /> My Profile
                   </Dropdown.Item>
                   <Dropdown.Item as="button" type="button" onClick={handleLogout}>
                     <i className="bi bi-box-arrow-right" aria-hidden="true" /> Sign Out
@@ -86,7 +92,7 @@ export default function Layout() {
             ) : (
               <Button as={NavLink} to="/login" className="app-sign-in" onClick={() => setExpanded(false)}>Sign In</Button>
             )}
-            <Navbar.Toggle className="d-xl-none" aria-controls="app-menu" aria-label="Toggle navigation" />
+            <Navbar.Toggle className={admin ? 'd-xxl-none' : 'd-xl-none'} aria-controls="app-menu" aria-label="Toggle navigation" />
           </div>
         </Container>
       </Navbar>

@@ -12,7 +12,8 @@ interface AccountManagementInterface
         ?string $search = null,
         ?string $role = null,
         ?string $status = null,
-        string $sort = 'oldest'
+        string $sort = 'oldest',
+        array $fields = []
     ): LengthAwarePaginator;
 
     public function getUser(

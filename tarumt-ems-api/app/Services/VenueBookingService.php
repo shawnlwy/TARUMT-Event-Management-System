@@ -12,32 +12,34 @@ class VenueBookingService
 {
     public function __construct(private readonly VenueAvailability $availability) {}
 
-    public function period(Event $event): array
+    private function period(Event $event, ?int $scheduleId): array
     {
         $schedules = $event->schedules;
-        $start = $schedules->map->bookingStart()->filter()->min();
-        $end = $schedules->map->bookingEnd()->filter()->max();
+        $schedule = $scheduleId !== null
+            ? $schedules->find($scheduleId)
+            : ($schedules->count() === 1 ? $schedules->first() : null);
+        abort_unless($schedule, 422, 'Select a session from this event before booking a venue.');
+        abort_unless($schedule->bookingStart() && $schedule->bookingEnd(), 422, 'Set the session start and end times before booking a venue.');
 
-        abort_unless($start && $end, 422, 'Set the event schedule before booking a venue.');
-        $start = CarbonImmutable::instance($start)->setTimezone('Asia/Kuala_Lumpur');
-        $end = CarbonImmutable::instance($end)->setTimezone('Asia/Kuala_Lumpur');
+        $start = CarbonImmutable::instance($schedule->bookingStart())->setTimezone('Asia/Kuala_Lumpur');
+        $end = CarbonImmutable::instance($schedule->bookingEnd())->setTimezone('Asia/Kuala_Lumpur');
         $this->availability->validatePeriod($start, $end);
 
         return [$start, $end];
     }
 
-    public function availableFor(Event $event)
+    public function availableFor(Event $event, ?int $scheduleId = null)
     {
-        return $this->availability->availableVenues(...$this->period($event));
+        return $this->availability->availableVenues(...$this->period($event, $scheduleId));
     }
 
-    public function createBooking(Event $event, int $venueId, int $userId, ?string $remarks): VenueBooking
+    public function createBooking(Event $event, int $venueId, int $userId, ?string $remarks, ?int $scheduleId = null): VenueBooking
     {
-        return DB::transaction(function () use ($event, $venueId, $userId, $remarks) {
+        return DB::transaction(function () use ($event, $venueId, $userId, $remarks, $scheduleId) {
             $event = Event::query()->lockForUpdate()->findOrFail($event->id);
             abort_if($event->requires_venue === false, 422, 'This event does not require a venue.');
             abort_unless(in_array($event->status, ['approved', 'published'], true), 422, 'Venues can only be booked after the event is approved.');
-            [$start, $end] = $this->period($event);
+            [$start, $end] = $this->period($event, $scheduleId);
             $venue = $this->availability->requireBookableVenue($venueId, $start, $end);
 
             return $venue->bookings()->create([

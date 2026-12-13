@@ -44,14 +44,19 @@ final class VenueAvailability
 
     public function validatePeriod(CarbonImmutable $start, CarbonImmutable $end): void
     {
-        if ($end <= $start || !$start->isSameDay($end) || $start->format('H:i') < '08:00' || $end->format('H:i') > '21:00'
-            || $start->minute % 30 !== 0 || $end->minute % 30 !== 0) {
+        if ($end <= $start || !$this->isBookingTime($start) || !$this->isBookingTime($end)) {
             throw ValidationException::withMessages([
-                'ends_at' => 'Choose a time between 8:00 AM and 9:00 PM on the same day, in 30-minute increments.',
+                'ends_at' => 'The end must be after the start. Use 30-minute times between 8:00 AM and 9:00 PM.',
             ]);
         }
     }
 
+    private function isBookingTime(CarbonImmutable $time): bool
+    {
+        $clock = $time->format('H:i');
+
+        return $clock >= '08:00' && $clock <= '21:00' && $time->minute % 30 === 0 && $time->second === 0;
+    }
     public function availableVenues(CarbonImmutable $start, CarbonImmutable $end): Collection
     {
         $this->validatePeriod($start, $end);

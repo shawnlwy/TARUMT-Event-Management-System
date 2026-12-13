@@ -12,6 +12,7 @@ import { Link, useParams } from 'react-router-dom'
 import client from '../api/client'
 import Agenda from '../components/Agenda'
 import EventCover from '../components/EventCover'
+import CampusMapButton from '../components/CampusMapButton'
 import PageHeader from '../components/PageHeader'
 import PageLoading from '../components/PageLoading'
 import StatusBadge from '../components/StatusBadge'
@@ -60,7 +61,8 @@ export default function EventDetailPage() {
   if (!event) return <PageLoading />
 
   const venueName = venueDisplayName(event.venue?.venue_name ?? event.venue?.name)
-  const canOpenVenue = ['member', 'organizer'].includes(roleOf(user)) && event.venue?.status === 'active' && event.venue.venue_id
+  const canOpenMap = (!user || roleOf(user) === 'member') && venueName !== '—'
+  const canOpenVenue = roleOf(user) === 'organizer' && event.venue?.status === 'active' && event.venue.venue_id
   const sessions = event.schedules ?? []
   const date = dateParts(event.next_session_at)
   const taken = event.max_capacity - (event.seats_left ?? 0)
@@ -124,8 +126,8 @@ export default function EventDetailPage() {
             </div>
             <div>
               <dt><i className="bi bi-geo-alt" /> Where</dt>
-              <dd>{canOpenVenue
-                ? <Link to={(roleOf(user) === 'member' ? '/venues/details/' : '/organizer/venues/') + event.venue.venue_id}>{venueName}</Link>
+              <dd>{canOpenMap ? <CampusMapButton venueName={venueName} /> : canOpenVenue
+                ? <Link to={'/organizer/venues/' + event.venue.venue_id}>{venueName}</Link>
                 : venueName}</dd>
             </div>
             <div>

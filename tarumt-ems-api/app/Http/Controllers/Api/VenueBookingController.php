@@ -18,8 +18,10 @@ class VenueBookingController extends Controller
         $event = Event::findOrFail($id);
         abort_unless($event->canBeManagedBy($request->user()), 403);
 
+        $data = $request->validate(['schedule_id' => ['nullable', 'integer']]);
+
         return response()->json([
-            'data' => $this->venueService->availableFor($event)->map(fn ($venue) => $venue->only([
+            'data' => $this->venueService->availableFor($event, $data['schedule_id'] ?? null)->map(fn ($venue) => $venue->only([
                 'venue_id', 'venue_name', 'max_capacity', 'floor',
             ])),
         ]);
@@ -33,6 +35,7 @@ class VenueBookingController extends Controller
         }
 
         $validated = $request->validate([
+            'schedule_id'    => 'nullable|integer',
             'venue_id'       => 'required|integer|exists:venues,venue_id',
             'remarks'        => 'nullable|string|max:500',
         ]);
@@ -42,6 +45,7 @@ class VenueBookingController extends Controller
             $validated['venue_id'],
             $request->user()->id,
             $validated['remarks'] ?? null,
+            $validated['schedule_id'] ?? null,
         );
         return response()->json([
             'message' => 'Venue booking submitted for admin approval.',

@@ -40,8 +40,12 @@ function resolve(url) {
  * Decorative here (alt=""): the event's title is always printed beside it.
  */
 export default function EventCover({ event, variant = 'thumb' }) {
-  const [failed, setFailed] = useState(false)
-  const src = failed ? null : resolve(event.banner_url)
+  const [failedSources, setFailedSources] = useState([])
+  const uploaded = (event.banner_images ?? [])
+    .map((image) => image.image_data)
+    .filter((source) => typeof source === 'string' && /^data:image\/(jpeg|png|webp);base64,/i.test(source))
+  const src = [...uploaded, resolve(event.banner_url)]
+    .find((source) => source && !failedSources.includes(source))
   const category = event.category?.name ?? 'Event'
   const icon = CATEGORY_ICONS[category.toLowerCase()] ?? 'bi-ticket-perforated'
   const tone = (event.id ?? 0) % 3
@@ -49,7 +53,7 @@ export default function EventCover({ event, variant = 'thumb' }) {
   return (
     <div className={`event-cover event-cover-${variant}`}>
       {src ? (
-        <img src={src} alt="" loading="lazy" onError={() => setFailed(true)} />
+        <img src={src} alt="" loading="lazy" onError={() => setFailedSources((current) => [...current, src])} />
       ) : (
         <div className={`event-cover-generated tone-${tone}`} aria-hidden="true">
           <i className={`bi ${icon}`} />

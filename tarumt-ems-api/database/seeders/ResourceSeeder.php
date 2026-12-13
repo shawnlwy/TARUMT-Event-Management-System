@@ -64,6 +64,12 @@ class ResourceSeeder extends Seeder
                 'total_quantity' => 15,
                 'status'         => 'maintenance',
             ],
+            [
+                'name'           => 'Legacy Overhead Projector',
+                'category'       => 'Audio Visual',
+                'total_quantity' => 2,
+                'status'         => 'retired',
+            ],
         ];
 
         foreach ($resources as $resource) {

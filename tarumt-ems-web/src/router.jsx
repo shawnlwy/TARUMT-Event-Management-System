@@ -9,7 +9,9 @@ import { createBrowserRouter, Navigate } from 'react-router-dom'
 import Layout from './components/Layout'
 import EventPlanningWorkspace from './components/EventPlanningWorkspace'
 import EventPlanningPage from './pages/EventPlanningPage'
-import AdminPage from './pages/AdminPage'
+import AdminPage, { AdminEventPage } from './pages/AdminPage'
+import AdminResourcesPage from './pages/AdminResourcesPage'
+import AdminEventDetailsPage from './pages/AdminEventDetailsPage'
 import SeriesPage from './pages/SeriesPage'
 import CalendarPage from './pages/CalendarPage'
 import ProtectedRoute from './components/ProtectedRoute'
@@ -130,6 +132,9 @@ export const router = createBrowserRouter([
               { path: 'venues', element: <VenueManagementPage /> },
               { path: 'venues/overview', element: <VenueOverviewPage /> },
               { path: 'venue-bookings', element: <VenueBookingPage /> },
+              { path: 'admin/events', element: <AdminEventPage /> },
+              { path: 'admin/events/:eventId', element: <AdminEventDetailsPage /> },
+              { path: 'admin/resources', element: <AdminResourcesPage /> },
             ],
           },
           // Module 5: Event Feedback & Evaluation (all authenticated roles;

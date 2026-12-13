@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import PageHeader from '../../components/PageHeader'
 import ProfileAvatar from '../../components/account/ProfileAvatar'
 import ProfileDialog from '../../components/account/ProfileDialog'
 import ProfilePhotoDialog from '../../components/account/ProfilePhotoDialog'
@@ -220,12 +221,16 @@ function ProfilePage() {
   ]
 
   return (
-    <div className="account-page">
-      <div className="account-page-heading">
-        <h1>My Profile</h1>
-        <p>Manage your personal information and account settings.</p>
-      </div>
-
+    <div className="account-page my-profile-page">
+      <PageHeader
+        title="My Profile"
+        subtitle="Manage your personal information and account settings."
+        actions={!editing && (
+          <button type="button" className="btn btn-brand btn-sm" disabled={Boolean(busy)} onClick={startEdit}>
+            <i className="bi bi-pencil me-1" aria-hidden="true" /> Edit Profile
+          </button>
+        )}
+      />
       {error && (
         <div className="auth-error" role="alert">
           {error}
@@ -233,7 +238,7 @@ function ProfilePage() {
       )}
 
       <section className="account-card">
-        <div className="profile-card-heading">
+        <div>
           <div className="profile-overview">
             <div className="profile-avatar">
               {photoDraft?.type === 'upload' ? (
@@ -258,16 +263,6 @@ function ProfilePage() {
               </div>
             </div>
           </div>
-          {!editing && (
-            <button
-              type="button"
-              className="account-button secondary"
-              disabled={Boolean(busy)}
-              onClick={startEdit}
-            >
-              Edit Profile
-            </button>
-          )}
         </div>
 
         {editing && (
@@ -320,17 +315,9 @@ function ProfilePage() {
       </section>
 
       <section className="account-card">
-        <div className="account-card-heading profile-card-heading">
-          <div>
-            <h2>Personal Information</h2>
-            <p>
-              {editing
-                ? 'Update your personal details.'
-                : 'View your personal details.'}
-            </p>
-          </div>
+        <div className="account-card-heading">
+          <h2>Personal Information</h2>
         </div>
-
         {editing ? (
           <form className="account-form" onSubmit={handleReview}>
             <div className="account-form-grid">

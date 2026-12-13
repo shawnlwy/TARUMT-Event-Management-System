@@ -172,7 +172,6 @@ export default function VenueManagementPage() {
   const viewedChildren = viewedVenue ? venues.filter((item) => item.parent_venue_id === viewId) : []
   const idTerm = venueIdFilter.trim().toLowerCase()
   const nameTerm = venueNameFilter.trim().toLowerCase()
-  const hasFilters = Boolean(idTerm || nameTerm || type || status || bookable)
   const filteredVenues = venues.filter((item) =>
     (!status || item.status === status) &&
     (!type || item.venue_type === type) &&
@@ -540,7 +539,7 @@ export default function VenueManagementPage() {
             <option value="">All Statuses</option>
             {Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select></label>
-          {hasFilters && <button type="button" className="subtle" onClick={clearFilters}>Clear Filters</button>}
+          <button type="button" className="subtle" onClick={clearFilters}>Clear Filters</button>
         </div>
       </section>
       <section className="directory" aria-label="Venue List">

@@ -15,13 +15,6 @@ export function dashboardSections(role) {
   const registrations = { to: '/my/registrations', label: 'My Registrations' }
   if (role === 'admin') return [
     {
-      title: 'Administration',
-      cards: [
-        { title: 'User Management', description: 'Manage user roles and account status.', links: [{ to: '/admin/users', label: 'Manage Users' }] },
-        { title: 'Audit Log', description: 'Review recorded account changes.', links: [{ to: '/admin/audit-logs', label: 'View Audit Log' }] },
-      ],
-    },
-    {
       title: 'Event Oversight',
       cards: [
         { title: 'Registration & Attendance', description: 'Oversee all events and attendance reports.', links: [{ to: '/organizer/events', label: 'All Events' }] },

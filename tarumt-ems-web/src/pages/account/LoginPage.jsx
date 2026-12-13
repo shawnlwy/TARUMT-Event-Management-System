@@ -68,7 +68,7 @@ function LoginPage() {
         setChallenge(result)
         return
       }
-      notify('Login successful.')
+      notify('Login Successful')
       navigate(signInDestination(location.search), { replace: true })
     } catch (error) {
       setError(getApiError(error))
@@ -85,7 +85,7 @@ function LoginPage() {
         onCancel={() => { setChallenge(null); setError('') }}
         onSuccess={() => {
           setChallenge(null)
-          notify('Login successful.')
+          notify('Login Successful')
           navigate(signInDestination(location.search), { replace: true })
         }}
       />
@@ -93,7 +93,7 @@ function LoginPage() {
   }
 
   return (
-    <AuthLayout title="Welcome back" subtitle="Sign in to your EMS account.">
+    <AuthLayout variant="login" title="Sign In">
       {location.state?.passwordReset && (
         <div className="auth-success" role="status">
           Password reset successfully. Please sign in with your new password.

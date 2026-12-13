@@ -7,7 +7,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Alert, Badge, Button, Form, ProgressBar } from 'react-bootstrap'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import client from '../api/client'
 import AppliedFilters from '../components/AppliedFilters'
 import EmptyState from '../components/EmptyState'
@@ -19,6 +19,7 @@ import StatusBadge from '../components/StatusBadge'
 import { useAuth } from '../context/useAuth'
 import { roleOf } from '../lib/roles'
 import { dateParts, formatDateTime } from '../lib/format'
+import '../styles/events-list.css'
 
 /** What the attendee can do right now, in their words. */
 const STATE_COPY = {
@@ -41,6 +42,11 @@ const SORT = { soonest: 'Soonest first', seats: 'Most seats left', title: 'A–Z
 
 export default function EventsListPage() {
   const { user } = useAuth()
+  if (roleOf(user) === 'organizer') return <Navigate to="/organizer/events" replace />
+  return <PublicEventsList user={user} />
+}
+
+function PublicEventsList({ user }) {
   const [events, setEvents] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -93,7 +99,7 @@ export default function EventsListPage() {
 
   const visible = events
     .filter((e) => !category || String(e.category?.id) === category)
-    .filter((e) => !needle || e.title.toLowerCase().includes(needle) || e.description.toLowerCase().includes(needle) || e.category?.name.toLowerCase().includes(needle))
+    .filter((e) => !needle || e.title.toLowerCase().includes(needle) || e.description?.toLowerCase().includes(needle) || e.category?.name.toLowerCase().includes(needle))
     .filter((e) => {
       if (availability === 'open') return e.registration_state === 'open'
       if (availability === 'waitlist') return e.registration_state === 'waitlist'
@@ -131,8 +137,8 @@ export default function EventsListPage() {
   return (
     <>
       <PageHeader
-        title="Upcoming events"
-        subtitle="Pick an event to see the details and register. If it's full, you can join the waiting list and track your place in line."
+        title={when === 'past' ? 'Past Events' : 'Upcoming Events'}
+        subtitle="Browse campus events and find a session to join."
       />
 
       {error && <Alert variant="danger">{error}</Alert>}
@@ -192,7 +198,7 @@ export default function EventsListPage() {
               </Form.Select>
             </Form.Group>
           </div>
-          <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div className="upcoming-events-toolbar">
             <AppliedFilters chips={chips} onClearAll={clearAll} count={visible.length} total={events.length} noun="event" />
             <ViewToggle view={view} onChange={chooseView} />
           </div>
@@ -230,7 +236,7 @@ const VIEWS = [
 /** Grid, list or calendar — icon buttons, each with a spoken and hover label. */
 function ViewToggle({ view, onChange }) {
   return (
-    <div className="segmented view-toggle mb-3" role="group" aria-label="Layout">
+    <div className="segmented view-toggle" role="group" aria-label="Layout">
       {VIEWS.map((v) => (
         <button key={v.key} type="button" aria-pressed={view === v.key} aria-label={v.label} title={v.label} onClick={() => onChange(v.key)}>
           <i className={`bi ${v.icon}`} aria-hidden="true" />
@@ -303,7 +309,7 @@ function EventAction({ event, user }) {
 function EventBadges({ event }) {
   return (
     <div className="d-flex flex-wrap gap-2 mb-2">
-      {event.category && <Badge bg="secondary">{event.category.name}</Badge>}
+      {event.category && <Badge className="event-category-badge" bg="">{event.category.name}</Badge>}
       {STATE_COPY[event.registration_state] && (
         <Badge bg={event.registration_state === 'waitlist' ? 'warning' : 'dark'} className="border border-secondary-subtle">
           {STATE_COPY[event.registration_state]}
@@ -362,10 +368,12 @@ function EventCard({ event, user }) {
         <h3 className="event-card-title">
           <Link to={`/events/${event.id}`} className="stretched-link link-light link-underline-opacity-0">{event.title}</Link>
         </h3>
-        <p className="text-secondary small mb-3">
+        <p className="event-card-time">
+          <i className="bi bi-calendar3" aria-hidden="true" />
           {event.next_session_at ? formatDateTime(event.next_session_at) : 'Date to be announced'}
           {event.session_count > 1 && ` · ${event.session_count} sessions`}
         </p>
+        {event.description && <p className="event-card-description line-clamp-2">{event.description}</p>}
         <div className="mt-auto">
           <SeatMeter event={event} compact />
         </div>

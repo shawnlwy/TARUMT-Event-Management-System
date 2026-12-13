@@ -145,10 +145,11 @@ export default function VenueBookingPage() {
             <option value="">All Statuses</option>
             {statuses.map((value) => <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>)}
           </select></label>
-          {hasFilters && <button type="button" className="subtle" onClick={() => {
+          <button type="button" className="subtle" onClick={() => {
             setFilters(emptyFilters)
             setVenueFilter('')
-          }}>Clear Filters</button>}
+            setRequestedPage(1)
+          }}>Clear Filters</button>
         </div>
       </section>
       <section className="directory" aria-label="Venue Booking List">

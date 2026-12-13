@@ -22,6 +22,7 @@ import { roleOf } from '../lib/roles'
  */
 export default function EventAnalyticsPage() {
   const { user } = useAuth()
+  const isAdmin = roleOf(user) === 'admin'
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [filters, setFilters] = useState({})
@@ -58,13 +59,14 @@ export default function EventAnalyticsPage() {
   return (
     <>
       <PageHeader
-        title={roleOf(user) === 'admin' ? 'Event analytics — all events' : 'Event analytics — my events'}
+        title={isAdmin ? 'Event Analytics — All Events' : 'Event Analytics — My Events'}
         subtitle="Events that take registrations. Attendance and no-show rates count only events that have ended."
-        actions={(
+        actions={<>
           <Button variant="outline-light" disabled={!data || exporting} onClick={exportCsv}>
             <i className="bi bi-download me-1" aria-hidden="true" />{exporting ? 'Downloading…' : 'Download CSV'}
           </Button>
-        )}
+          <Link className="venue-overview-link" to="/feedback">Back to Feedback</Link>
+        </>}
       />
 
       <Form className="panel d-flex flex-wrap gap-3 align-items-end mb-4" onSubmit={apply}>

@@ -183,7 +183,10 @@ export default function OrganizerParticipantsPage() {
     }
   }
 
-  const back = isHelper ? { to: '/staff/events', label: 'Staff events' } : { to: '/organizer/events', label: isAdmin ? 'All events' : 'My events' }
+  const back = isAdmin && searchParams.get('from') === 'admin-events'
+    ? { to: '/admin/events?tab=events', label: 'All Events' }
+    : isHelper ? { to: '/staff/events', label: 'Staff events' }
+      : { to: '/organizer/events', label: isAdmin ? 'All Events' : 'My events' }
 
   if (loading) return <PageLoading />
   if (error) {

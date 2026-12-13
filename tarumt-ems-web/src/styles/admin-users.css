@@ -486,3 +486,101 @@
 @media (prefers-reduced-motion: reduce) {
   .user-drawer[open] { animation: none; }
 }
+
+.admin-users-page .account-card {
+  padding: clamp(14px, 2.5vw, 22px);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 4px 16px var(--app-header-shadow);
+}
+
+.admin-users-page .admin-users-filters { margin-bottom: 16px; }
+
+.admin-users-page :is(.admin-users-toolbar h2, .users-empty h3, .table-user strong, .users-table td, .table-action) {
+  color: var(--paper);
+}
+.admin-users-page :is(.admin-users-toolbar p, .table-user small, .users-pagination > span, .user-filter label) {
+  color: var(--muted);
+}
+
+.admin-users-page :is(.user-search-form input, .user-filter select),
+.user-drawer :is(.auth-field input, .auth-field select) {
+  border-color: var(--line-strong);
+  background: var(--surface);
+  color: var(--paper);
+}
+.admin-users-page :is(.user-search-form input, .user-filter select):focus,
+.user-drawer :is(.auth-field input, .auth-field select):focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 2px var(--app-nav-active);
+}
+.admin-users-page .user-search-form input::placeholder { color: var(--muted); }
+
+.admin-users-page .users-table-wrapper { border: 1px solid var(--line); background: var(--surface); box-shadow: none; }
+.admin-users-page .users-table th { border-color: var(--line); background: var(--surface-raised); color: var(--paper); }
+.admin-users-page .users-table td { border-color: var(--line); }
+.admin-users-page .users-table tbody tr:is(:hover, :focus-within) { background: var(--app-nav-hover); }
+.admin-users-page .table-avatar { color: var(--brand); background: var(--app-nav-active); }
+.admin-users-page .table-action:is(:hover, :focus-visible) { color: var(--brand); }
+
+:is(.admin-users-page, .user-drawer) .account-button:not(.danger) {
+  border-color: var(--brand);
+  background: var(--brand);
+  box-shadow: none;
+  color: var(--brand-ink);
+}
+:is(.admin-users-page, .user-drawer) .account-button.secondary {
+  border-color: var(--line-strong);
+  background: var(--surface);
+  color: var(--paper);
+}
+:is(.admin-users-page, .user-drawer) .account-button.secondary:hover:not(:disabled) {
+  background: var(--surface-raised);
+}
+:is(.admin-users-page, .user-drawer) .account-button:not(.secondary, .danger):hover:not(:disabled) { filter: brightness(1.12); }
+
+.user-modal.user-drawer { border-color: var(--line); color: var(--paper); background: var(--surface); }
+.user-drawer :is(.user-modal-header, .user-modal-footer) { border-color: var(--line); background: var(--surface); }
+.user-drawer :is(.user-modal-header h2, .user-detail-item strong, .profile-identity h2, .auth-field label) { color: var(--paper); }
+.user-drawer :is(.user-detail-item span, .account-hint) { color: var(--muted); }
+.user-drawer .user-management-section { border-color: var(--line); }
+
+.admin-users-page .admin-users-add {
+  min-height: 35px;
+  padding: 6px 11px;
+  font-size: 0.85rem;
+}
+
+@media (min-width: 1051px) {
+  .venue-module .admin-users-filter-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 701px) and (max-width: 1050px) {
+  .venue-module .admin-users-filter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.venue-module .admin-users-filter-grid button { justify-self: stretch; }
+
+.audit-toolbar-actions { flex-wrap: nowrap; justify-content: flex-end; align-items: center; margin-inline-start: auto; }
+.audit-toolbar-actions .user-filter { flex: none; min-width: 0; width: clamp(115px, 25vw, 170px); }
+.audit-toolbar-actions :is(button, select) { min-height: 38px; }
+@media (max-width: 600px) {
+  .admin-users-toolbar:has(.audit-toolbar-actions) { flex-wrap: wrap; }
+}
+.audit-sort {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 3px 0;
+  border: 0;
+  color: var(--muted);
+  background: transparent;
+  white-space: nowrap;
+  font: inherit;
+}
+.audit-sort:hover,
+.users-table th[aria-sort] .audit-sort { color: var(--brand); }
+.audit-sort i { font-size: 0.7rem; }

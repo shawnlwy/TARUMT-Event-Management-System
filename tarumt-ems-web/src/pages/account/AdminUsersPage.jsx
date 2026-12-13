@@ -1,33 +1,34 @@
 import { useEffect, useRef, useState } from 'react'
-import ProfileAvatar from '../../components/account/ProfileAvatar'
 
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/useAuth'
 
 import { adminUserApi } from '../../api/adminUserApi'
 import { getApiError } from '../../utils/apiError'
 
+import PageHeader from '../../components/PageHeader'
+import ProfileAvatar from '../../components/account/ProfileAvatar'
 import UserDetailsModal from '../../components/account/UserDetailsModal'
 import Skeleton from '../../components/ui/Skeleton'
 
+import '../../styles/venue.css'
 import '../../styles/admin-users.css'
+
+const userColumns = [
+  ['User', 'name_asc', 'name_desc'],
+  ['University ID', 'university_id_asc', 'university_id_desc'],
+  ['Role', 'role_asc', 'role_desc'],
+  ['Status', 'status_asc', 'status_desc'],
+]
+
+const emptyFilters = { name: '', email: '', university_id: '', role: '', status: '' }
 
 function AdminUsersTable() {
   const navigate = useNavigate()
 
-  const [search, setSearch] = useState('')
-  const [roleFilter, setRoleFilter] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
+  const [filters, setFilters] = useState(emptyFilters)
   const [sort, setSort] = useState('oldest')
-
-  const [query, setQuery] = useState({
-    search: '',
-    page: 1,
-    role: '',
-    status: '',
-    sort: 'oldest',
-  })
-
+  const [query, setQuery] = useState({ filters: emptyFilters, page: 1, sort: 'oldest' })
   const [users, setUsers] = useState([])
   const [pagination, setPagination] = useState(null)
   const [selectedUserId, setSelectedUserId] = useState(null)
@@ -50,9 +51,9 @@ function AdminUsersTable() {
 
       try {
         const response = await adminUserApi.getUsers(
-          query.search,
+          '',
           query.page,
-          { role: query.role, status: query.status, sort: query.sort },
+          { ...query.filters, sort: query.sort },
           controller.signal,
         )
 
@@ -109,36 +110,20 @@ function AdminUsersTable() {
     setError('')
   }
 
-  function applyQuery(
-    page,
-    keyword = search,
-    role = roleFilter,
-    status = statusFilter,
-    order = sort,
-  ) {
+  function applyQuery(page, nextFilters = filters, order = sort) {
     prepareRequest()
-    setQuery({ search: keyword.trim(), page, role, status, sort: order })
+    setQuery({ filters: nextFilters, page, sort: order })
   }
 
-  function handleSearchChange(value) {
-    setSearch(value)
-    prepareRequest()
-
-    const keyword = value.trim()
-    const nextQuery = {
-      search: keyword,
-      page: 1,
-      role: roleFilter,
-      status: statusFilter,
-      sort,
+  function changeFilter(field, value, debounce = false) {
+    const nextFilters = { ...filters, [field]: value }
+    setFilters(nextFilters)
+    if (debounce) {
+      prepareRequest()
+      timerRef.current = window.setTimeout(() => applyQuery(1, nextFilters), 150)
+    } else {
+      applyQuery(1, nextFilters)
     }
-
-    if (!keyword) {
-      setQuery(nextQuery)
-      return
-    }
-
-    timerRef.current = window.setTimeout(() => setQuery(nextQuery), 150)
   }
 
   function handleSearch(event) {
@@ -147,239 +132,187 @@ function AdminUsersTable() {
   }
 
   function handleClearSearch() {
-    setSearch('')
-    setRoleFilter('')
-    setStatusFilter('')
-    setSort('oldest')
-    applyQuery(1, '', '', '', 'oldest')
+    setFilters(emptyFilters)
+    applyQuery(1, emptyFilters)
   }
-
   function refreshUsers() {
     applyQuery(query.page)
   }
 
   return (
     <div className="account-page admin-users-page">
-      <div className="account-page-heading">
-        <h1>User Management</h1>
-
-        <p>Manage user accounts, roles and account status.</p>
-      </div>
-
-      <section className="account-card">
-        <div className="admin-users-toolbar">
-          <div>
-            <h2>All Users</h2>
-
-            <p role="status">
-              {loading
-                ? 'Updating results...'
-                : pagination
-                  ? `${pagination.total} user(s) found`
-                  : 'Manage registered accounts'}
-            </p>
-          </div>
-
-          <div className="admin-toolbar-actions">
-          <button type="button" className="account-button" onClick={() => setAddingUser(true)}>Add User</button>
-          <button
-            type="button"
-            className="account-button secondary"
-            onClick={refreshUsers}
-            disabled={loading}
-          >
-            Refresh
+      <PageHeader
+        title="User Management"
+        subtitle="Manage user accounts, roles and account status."
+        actions={<>
+          <button type="button" className="btn btn-brand btn-sm admin-users-add" onClick={() => setAddingUser(true)}>
+            <i className="bi bi-plus-lg me-1" aria-hidden="true" /> Add User
           </button>
-          </div>
-        </div>
+          <Link className="venue-overview-link" to="/admin/audit-logs">
+            <i className="bi bi-clock-history me-1" aria-hidden="true" /> Audit Log
+          </Link>
+        </>}
+      />
 
-        <form className="user-search-form" onSubmit={handleSearch}>
-          <input
-            type="search"
-            aria-label="Search users"
-            placeholder="Search name, email or university ID..."
-            value={search}
-            onChange={(event) => handleSearchChange(event.target.value)}
-            maxLength={150}
-          />
-
-          <button type="submit" className="account-button">
-            Search
-          </button>
-
-          <button
-            type="button"
-            className="account-button secondary"
-            onClick={handleClearSearch}
-          >
-            Clear
-          </button>
-        </form>
-
-        <div className="user-filters">
-          <div className="user-filter">
-            <label htmlFor="user-role-filter">Role</label>
-            <select
-              id="user-role-filter"
-              value={roleFilter}
-              onChange={(event) => {
-                const value = event.target.value
-                setRoleFilter(value)
-                applyQuery(1, search, value, statusFilter)
-              }}
-            >
-              <option value="">All roles</option>
-              <option value="admin">Admin</option>
-              <option value="member">Member</option>
-              <option value="organizer">Organizer</option>
-            </select>
-          </div>
-          <div className="user-filter">
-            <label htmlFor="user-status-filter">Status</label>
-            <select
-              id="user-status-filter"
-              value={statusFilter}
-              onChange={(event) => {
-                const value = event.target.value
-                setStatusFilter(value)
-                applyQuery(1, search, roleFilter, value)
-              }}
-            >
-              <option value="">All statuses</option>
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-              <option value="suspended">Suspended</option>
-              <option value="archived">Archived</option>
-            </select>
-          </div>
-          <div className="user-filter">
-            <label htmlFor="user-sort">Sort by</label>
-            <select
-              id="user-sort"
-              value={sort}
-              onChange={(event) => {
-                const value = event.target.value
-                setSort(value)
-                applyQuery(1, search, roleFilter, statusFilter, value)
-              }}
-            >
-              <option value="oldest">Oldest first</option>
-              <option value="newest">Newest first</option>
-              <option value="name_asc">Name (A–Z)</option>
-              <option value="name_desc">Name (Z–A)</option>
-              <option value="university_id_asc">University ID (ascending)</option>
-              <option value="university_id_desc">University ID (descending)</option>
-            </select>
-          </div>
-        </div>
-
-        {error && (
-          <div className="auth-error" role="alert">
-            {error}
-          </div>
-        )}
-
-        {loading && !pagination ? (
-          <Skeleton label="Loading users..." rows={5} />
-        ) : error ? null : users.length === 0 ? (
-          <div className="users-empty">
-            <h3>{loading ? 'Updating results...' : 'No users found'}</h3>
-
-            <p>
-              {loading ? 'Searching users.' : 'Try another keyword or clear the filters.'}
-            </p>
-          </div>
-        ) : (
-          <div className="users-table-wrapper" aria-busy={loading}>
-            <table className="users-table">
-              <thead>
-                <tr>
-                  <th>User</th>
-                  <th>University ID</th>
-                  <th>Role</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {users.map((user) => (
-                  <tr key={user.id}>
-                    <td>
-                      <div className="table-user">
-                        <div className="table-avatar">
-                          <ProfileAvatar user={user} admin />
-                        </div>
-
-                        <div>
-                          <strong>{user.full_name}</strong>
-                          <small>{user.email}</small>
-                        </div>
-                      </div>
-                    </td>
-
-                    <td>{user.university_id}</td>
-
-                    <td>
-                      <span className="role-badge">{user.role?.name}</span>
-                    </td>
-
-                    <td>
-                      <span className={`status-badge ${user.archived_at ? 'archived' : user.status}`}>
-                        {user.archived_at ? 'archived' : user.status}
-                      </span>
-                    </td>
-
-                    <td>
-                      <button
-                        type="button"
-                        className="table-action"
-                        disabled={loading}
-                        onClick={() => setSelectedUserId(user.id)}
-                      >
-                        View Details
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {pagination && !error && (
-          <div className="users-pagination">
-            <span>
-              Showing {pagination.from ?? 0}–{pagination.to ?? 0} of{' '}
-              {pagination.total} users
-            </span>
-
-            <div className="pagination-buttons">
-              <button
-                type="button"
-                className="account-button secondary"
-                disabled={loading || pagination.current_page <= 1}
-                onClick={() => applyQuery(pagination.current_page - 1)}
+      <div className="venue-module">
+        <section className="directory venue-filter-panel" aria-label="User Filters">
+          <form className="fields filters admin-users-filter-grid" onSubmit={handleSearch}>
+            {[
+              ['name', 'Name'],
+              ['email', 'Email'],
+              ['university_id', 'University ID'],
+            ].map(([field, label]) => (
+              <label key={field}>{label}
+                <input type="search" value={filters[field]} maxLength={150}
+                  onChange={(event) => changeFilter(field, event.target.value, true)} />
+              </label>
+            ))}
+                        <label>Role
+              <select
+                id="user-role-filter"
+                value={filters.role}
+                onChange={(event) => changeFilter('role', event.target.value)}
               >
-                Previous
-              </button>
-
-              <span className="pagination-current">
-                {pagination.current_page} / {pagination.last_page}
-              </span>
-
-              <button
-                type="button"
-                className="account-button secondary"
-                disabled={loading || pagination.current_page >= pagination.last_page}
-                onClick={() => applyQuery(pagination.current_page + 1)}
+                <option value="">All Roles</option>
+                <option value="admin">Admin</option>
+                <option value="member">Member</option>
+                <option value="organizer">Organizer</option>
+              </select>
+            </label>
+            <label>Status
+              <select
+                id="user-status-filter"
+                value={filters.status}
+                onChange={(event) => changeFilter('status', event.target.value)}
               >
-                Next
-              </button>
+                <option value="">All Statuses</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+                <option value="suspended">Suspended</option>
+                <option value="archived">Archived</option>
+              </select>
+            </label>
+            <button type="button" className="subtle" onClick={handleClearSearch}>Clear Filters</button>
+          </form>
+        </section>
+
+        <section className="directory" aria-label="User List">
+          {error && (
+            <div className="auth-error" role="alert">
+              {error}
             </div>
-          </div>
-        )}
-      </section>
+          )}
+
+          {loading && !pagination ? (
+            <Skeleton label="Loading users..." rows={5} />
+          ) : error ? null : users.length === 0 ? (
+            <div className="empty">
+              <h3>{loading ? 'Updating results...' : 'No users found'}</h3>
+
+              <p>
+                {loading ? 'Searching users.' : 'Try another keyword or clear the filters.'}
+              </p>
+            </div>
+          ) : (
+            <div className="table-wrap" aria-busy={loading}>
+              <table className="venue-table">
+                <thead>
+                  <tr>
+                    {userColumns.map(([label, ascending, descending]) => {
+                      const direction = sort === ascending ? 'ascending' : sort === descending ? 'descending' : undefined
+                      const icon = direction === 'ascending' ? 'arrow-up' : direction === 'descending' ? 'arrow-down' : 'arrow-down-up'
+                      return <th key={label} scope="col" aria-sort={direction}>
+                        <button className="venue-sort" type="button" aria-label={`Sort by ${label}`} onClick={() => {
+                          const next = direction === 'ascending' ? descending : ascending
+                          setSort(next)
+                          applyQuery(1, filters, next)
+                        }}>
+                          {label}<i className={`bi bi-${icon}`} aria-hidden="true" />
+                        </button>
+                      </th>
+                    })}
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {users.map((user) => (
+                    <tr key={user.id}>
+                      <td>
+                        <div className="table-user">
+                          <div className="table-avatar">
+                            <ProfileAvatar user={user} admin />
+                          </div>
+
+                          <div>
+                            <strong>{user.full_name}</strong>
+                            <small>{user.email}</small>
+                          </div>
+                        </div>
+                      </td>
+
+                      <td>{user.university_id}</td>
+
+                      <td>
+                        <span className="role-badge">{user.role?.name}</span>
+                      </td>
+
+                      <td>
+                        <span className={`status-badge ${user.archived_at ? 'archived' : user.status}`}>
+                          {user.archived_at ? 'archived' : user.status}
+                        </span>
+                      </td>
+
+                      <td><div className="venue-row-actions">
+                        <button
+                          type="button"
+                          title="View Details"
+                          aria-label={"View details for " + user.full_name}
+                          disabled={loading}
+                          onClick={() => setSelectedUserId(user.id)}
+                        >
+                          <i className="bi bi-eye" aria-hidden="true" />
+                        </button>
+                      </div></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {pagination && !error && (
+            <div className="venue-pagination">
+              <p>
+                Showing {pagination.from ?? 0}–{pagination.to ?? 0} of{' '}
+                {pagination.total} users
+              </p>
+
+              <div className="pagination-buttons">
+                <button
+                  type="button"
+                  disabled={loading || pagination.current_page <= 1}
+                  onClick={() => applyQuery(pagination.current_page - 1)}
+                >
+                  Previous
+                </button>
+
+                <span className="pagination-current">
+                  {pagination.current_page} / {pagination.last_page}
+                </span>
+
+                <button
+                  type="button"
+                  disabled={loading || pagination.current_page >= pagination.last_page}
+                  onClick={() => applyQuery(pagination.current_page + 1)}
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
 
       {addingUser && (
         <UserDetailsModal key="create" userId={null} onClose={() => setAddingUser(false)} onUpdated={refreshUsers} />

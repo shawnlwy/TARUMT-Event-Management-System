@@ -5,6 +5,9 @@ export const adminUserApi = {
     return api.get('/admin/users', {
       params: {
         search,
+        name: filters.name || undefined,
+        email: filters.email || undefined,
+        university_id: filters.university_id || undefined,
         page,
         role: filters.role || undefined,
         status: filters.status || undefined,
@@ -14,9 +17,9 @@ export const adminUserApi = {
     })
   },
 
-  getAuditLogs(page = 1, action = '', signal) {
+  getAuditLogs(page = 1, action = '', signal, sort = {}) {
     return api.get('/admin/audit-logs', {
-      params: { page, action: action || undefined },
+      params: { page, action: action || undefined, sort: sort.field, direction: sort.direction },
       signal,
     })
   },

@@ -1,26 +1,75 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { AdminEventCategories, AdminEventProposals, AdminEventVenueBookings, ReviewDialog } from '../components/AdminEventSections'
 import api, { formatDateTime, getErrorMessage } from '../api/client'
 import EventDetailModal from '../components/EventDetailModal'
 import StatusBadge from '../components/StatusBadge'
+import AdminEventDirectory from '../components/AdminEventDirectory'
+import PageHeader from '../components/PageHeader'
+import { useUi } from '../context/useUi'
+import '../styles/venue.css'
+import '../styles/admin-directory.css'
+import '../styles/event-planning.css'
 
-export default function AdminPage({ notify }) {
-  const [tab, setTab] = useState('pending')
+const eventSections = [
+  ['categories', 'Categories'],
+  ['events', 'All Events'],
+  ['pending', 'Pending Proposals'],
+  ['venues', 'Venue Bookings'],
+]
+
+async function loadEvents(unified, signal) {
+  if (!unified) {
+    const { data } = await api.get('/admin/events', { params: { per_page: 50 }, signal })
+    return data.data || []
+  }
+  const events = []
+  for (let page = 1; ; page++) {
+    const { data } = await api.get('/admin/events', { params: { summary: 1, per_page: 50, page }, signal })
+    events.push(...data.data)
+    if (page >= data.last_page) return events
+  }
+}
+
+function loadAdminData(unified, signal) {
+  return Promise.all([
+    api.get('/admin/events/pending', { signal }),
+    loadEvents(unified, signal),
+    api.get('/categories', { signal }),
+    api.get('/admin/venue-bookings', { signal }),
+  ])
+}
+
+export function AdminEventPage() {
+  const { notify } = useUi()
+  return <AdminPage notify={notify} unified />
+}
+
+export default function AdminPage({ notify, unified = false }) {
+  const [legacyTab, setLegacyTab] = useState('pending')
+  const [params, setParams] = useSearchParams()
+  const requestedTab = params.get('tab')
+  const tab = unified ? (eventSections.some(([value]) => value === requestedTab) ? requestedTab : 'events') : legacyTab
+  const setTab = (value) => {
+    if (unified) setParams({ tab: value }, { replace: true })
+    else setLegacyTab(value)
+  }
+  const reviewEventId = unified ? Number(params.get('resourceReview')) : 0
+  const [suspendingEvent, setSuspendingEvent] = useState(null)
+  const eventActions = useRef(null)
+  const [initialLoading, setInitialLoading] = useState(true)
   const [pendingEvents, setPendingEvents] = useState([])
   const [allEvents, setAllEvents] = useState([])
   const [venueBookings, setVenueBookings] = useState([])
-  const [resources, setResources] = useState([])
   const [categories, setCategories] = useState([])
   const [detailEvent, setDetailEvent] = useState(null)
 
   const [allocInputs, setAllocInputs] = useState({})
-  const [resForm, setResForm] = useState({ id: null, name: '', category: '', total_quantity: 1, status: 'available' })
   const [catForm, setCatForm] = useState({ id: null, name: '', description: '' })
 
-  const applyAdminData = (pRes, aRes, rRes, cRes, vbRes) => {
+  const applyAdminData = (pRes, evs, cRes, vbRes) => {
     setPendingEvents(pRes.data.data || [])
-    const evs = aRes.data.data || []
     setAllEvents(evs)
-    setResources(rRes.data.data || [])
     setCategories(cRes.data.data || [])
     setVenueBookings(vbRes.data.data || [])
 
@@ -39,38 +88,32 @@ export default function AdminPage({ notify }) {
 
   const loadAll = useCallback(async () => {
     try {
-      const [pRes, aRes, rRes, cRes, vbRes] = await Promise.all([
-        api.get('/admin/events/pending'),
-        api.get('/admin/events', { params: { per_page: 50 } }),
-        api.get('/resources'),
-        api.get('/categories'),
-        api.get('/admin/venue-bookings'),
-      ])
-      applyAdminData(pRes, aRes, rRes, cRes, vbRes)
+      applyAdminData(...await loadAdminData(unified))
     } catch (err) {
       notify(getErrorMessage(err, 'Failed to load admin data.'), 'error')
     }
-  }, [notify])
+  }, [notify, unified])
 
   useEffect(() => {
-    let active = true
-    Promise.all([
-      api.get('/admin/events/pending'),
-      api.get('/admin/events', { params: { per_page: 50 } }),
-      api.get('/resources'),
-      api.get('/categories'),
-      api.get('/admin/venue-bookings'),
-    ])
-      .then(([pRes, aRes, rRes, cRes, vbRes]) => {
-        if (active) applyAdminData(pRes, aRes, rRes, cRes, vbRes)
+    const controller = new AbortController()
+    loadAdminData(unified, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) applyAdminData(...data)
       })
       .catch((err) => {
-        if (active) notify(getErrorMessage(err, 'Failed to load admin data.'), 'error')
+        if (!controller.signal.aborted) notify(getErrorMessage(err, 'Failed to load admin data.'), 'error')
       })
-    return () => {
-      active = false
+      .finally(() => {
+        if (!controller.signal.aborted) setInitialLoading(false)
+      })
+    return () => controller.abort()
+  }, [notify, unified])
+
+  useEffect(() => {
+    if (tab === 'events' && reviewEventId > 0 && !initialLoading) {
+      eventActions.current?.scrollIntoView({ block: 'nearest' })
     }
-  }, [notify])
+  }, [tab, reviewEventId, initialLoading])
 
   const reviewEvent = async (eventId, decision) => {
     let remarks = null
@@ -142,40 +185,6 @@ export default function AdminPage({ notify }) {
     }
   }
 
-  const saveResource = async (e) => {
-    e.preventDefault()
-    try {
-      const payload = {
-        name: resForm.name,
-        category: resForm.category || null,
-        total_quantity: Number(resForm.total_quantity),
-        status: resForm.status,
-      }
-      if (resForm.id) {
-        await api.put(`/admin/resources/${resForm.id}`, payload)
-        notify('Resource updated.')
-      } else {
-        await api.post('/admin/resources', payload)
-        notify('Resource created.')
-      }
-      setResForm({ id: null, name: '', category: '', total_quantity: 1, status: 'available' })
-      loadAll()
-    } catch (err) {
-      notify(getErrorMessage(err, 'Failed to save resource.'), 'error')
-    }
-  }
-
-  const deleteResource = async (id) => {
-    if (!window.confirm('Delete this resource?')) return
-    try {
-      await api.delete(`/admin/resources/${id}`)
-      notify('Resource deleted.')
-      loadAll()
-    } catch (err) {
-      notify(getErrorMessage(err, 'Failed to delete resource.'), 'error')
-    }
-  }
-
   const saveCategory = async (e) => {
     e.preventDefault()
     try {
@@ -206,11 +215,31 @@ export default function AdminPage({ notify }) {
   }
 
   return (
-    <div>
+    <div className={unified ? 'venue-module admin-event-page' : undefined}>
+      {unified ? <>
+        <PageHeader title="Event" subtitle="Manage event categories, review proposals, and oversee event bookings and attendance." />
+        <nav className="venue-tabs admin-event-tabs" aria-label="Event Sections">
+          {eventSections.map(([value, label]) => (
+            <button key={value} type="button" aria-pressed={tab === value} onClick={() => setTab(value)}>{label}</button>
+          ))}
+        </nav>
+        {initialLoading && <p className="list-message" role="status">Loading event data…</p>}
+        {tab === 'events' && !initialLoading && <AdminEventDirectory events={allEvents}
+          onSuspend={setSuspendingEvent} />}
+        {suspendingEvent && <ReviewDialog title="Suspend Event" name={suspendingEvent.title || 'Untitled Event'}
+          remarksRequired minRemarksLength={5} onClose={() => setSuspendingEvent(null)} submit={async (reason) => {
+            await api.patch(`/admin/events/${suspendingEvent.id}/suspend`, { suspension_reason: reason })
+            notify('Event suspended and booked venues released.')
+            await loadAll()
+          }} />}
+        {tab === 'categories' && !initialLoading && <AdminEventCategories categories={categories} onChanged={loadAll} />}
+        {tab === 'pending' && !initialLoading && <AdminEventProposals proposals={pendingEvents} onChanged={loadAll} />}
+        {tab === 'venues' && !initialLoading && <AdminEventVenueBookings bookings={venueBookings} onChanged={loadAll} />}
+      </> : <>
       <div className="page-header">
         <div>
           <h1 className="page-title">Admin Console</h1>
-          <p className="page-subtitle">Approve event proposals, review resource allocations, and manage inventory.</p>
+          <p className="page-subtitle">Approve event proposals, review resource allocations, and review venue bookings.</p>
         </div>
       </div>
 
@@ -224,15 +253,15 @@ export default function AdminPage({ notify }) {
         <button className={`tab-btn ${tab === 'venues' ? 'active' : ''}`} onClick={() => setTab('venues')}>
           Venue Bookings ({venueBookings.length})
         </button>
-        <button className={`tab-btn ${tab === 'resources' ? 'active' : ''}`} onClick={() => setTab('resources')}>
-          Resources ({resources.length})
-        </button>
         <button className={`tab-btn ${tab === 'categories' ? 'active' : ''}`} onClick={() => setTab('categories')}>
           Categories ({categories.length})
         </button>
       </div>
 
-      {tab === 'pending' && (
+      </>}
+
+      <div className={unified ? 'event-planning admin-event-content' : undefined}>
+      {!unified && tab === 'pending' && !initialLoading && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
           {pendingEvents.length === 0 ? (
             <div className="card empty-state">No pending event proposals.</div>
@@ -269,9 +298,9 @@ export default function AdminPage({ notify }) {
         </div>
       )}
 
-      {tab === 'events' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          {allEvents.map((ev) => {
+      {tab === 'events' && (!unified || reviewEventId > 0) && (
+        <div ref={eventActions} aria-label="Event Resource Review" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          {allEvents.filter((event) => !unified || event.id === reviewEventId).map((ev) => {
             const allocs = ev.resource_allocations || []
             const hasPendingAllocs = allocs.some((a) => a.status === 'pending')
 
@@ -286,10 +315,10 @@ export default function AdminPage({ notify }) {
                     <div className="muted">Organizer: {ev.organizer?.full_name}</div>
                   </div>
                   <div className="actions-row">
-                    <button className="btn btn-secondary btn-sm" onClick={() => setDetailEvent(ev)}>
-                      Details
-                    </button>
-                    {['approved', 'published'].includes(ev.status) && (
+                    {unified ? <Link className="venue-overview-link" to={`/admin/events/${ev.id}`}>View Details</Link> : (
+                      <button className="btn btn-secondary btn-sm" onClick={() => setDetailEvent(ev)}>Details</button>
+                    )}
+                    {!unified && ['approved', 'published'].includes(ev.status) && (
                       <button className="btn btn-danger btn-sm" onClick={() => suspendEvent(ev.id)}>
                         Suspend
                       </button>
@@ -440,7 +469,7 @@ export default function AdminPage({ notify }) {
         </div>
       )}
 
-      {tab === 'venues' && (
+      {!unified && tab === 'venues' && !initialLoading && (
         <div className="card table-wrap">
           {venueBookings.length === 0 ? (
             <div className="empty-state">No venue bookings found.</div>
@@ -489,103 +518,7 @@ export default function AdminPage({ notify }) {
         </div>
       )}
 
-      {tab === 'resources' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <form className="card form-row" style={{ alignItems: 'flex-end' }} onSubmit={saveResource}>
-            <div className="form-group">
-              <label>Resource Name *</label>
-              <input value={resForm.name} onChange={(e) => setResForm({ ...resForm, name: e.target.value })} required />
-            </div>
-            <div className="form-group">
-              <label>Category</label>
-              <input value={resForm.category} onChange={(e) => setResForm({ ...resForm, category: e.target.value })} />
-            </div>
-            <div className="form-group">
-              <label>Total Quantity *</label>
-              <input
-                type="number"
-                min={resForm.id ? 0 : 1}
-                value={resForm.total_quantity}
-                onChange={(e) => setResForm({ ...resForm, total_quantity: e.target.value })}
-                required
-              />
-            </div>
-            <div className="form-group">
-              <label>Status</label>
-              <select value={resForm.status} onChange={(e) => setResForm({ ...resForm, status: e.target.value })}>
-                <option value="available">Available</option>
-                <option value="maintenance">Maintenance</option>
-                <option value="retired">Retired</option>
-              </select>
-            </div>
-            <div className="actions-row">
-              <button type="submit" className="btn btn-primary">
-                {resForm.id ? 'Update' : 'Add Resource'}
-              </button>
-              {resForm.id && (
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setResForm({ id: null, name: '', category: '', total_quantity: 1, status: 'available' })}
-                >
-                  Cancel
-                </button>
-              )}
-            </div>
-          </form>
-
-          <div className="card table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Category</th>
-                  <th>Total Qty</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {resources.map((r) => (
-                  <tr key={r.id}>
-                    <td>
-                      <strong>{r.name}</strong>
-                    </td>
-                    <td>{r.category || '—'}</td>
-                    <td>{r.total_quantity}</td>
-                    <td>
-                      <StatusBadge status={r.status} />
-                    </td>
-                    <td>
-                      <div className="actions-row">
-                        <button
-                          className="btn btn-secondary btn-sm"
-                          onClick={() =>
-                            setResForm({
-                              id: r.id,
-                              name: r.name,
-                              category: r.category || '',
-                              total_quantity: r.total_quantity,
-                              status: r.status,
-                            })
-                          }
-                        >
-                          Edit
-                        </button>
-                        <button className="btn btn-danger btn-sm" onClick={() => deleteResource(r.id)}>
-                          Delete
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {tab === 'categories' && (
+      {!unified && tab === 'categories' && !initialLoading && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <form className="card form-row" style={{ alignItems: 'flex-end' }} onSubmit={saveCategory}>
             <div className="form-group">
@@ -652,6 +585,7 @@ export default function AdminPage({ notify }) {
       )}
 
       {detailEvent && <EventDetailModal event={detailEvent} onClose={() => setDetailEvent(null)} />}
+      </div>
     </div>
   )
 }

@@ -167,18 +167,25 @@ class EventController extends Controller
      */
     public function adminIndex(Request $request)
     {
-        $query = Event::with([
-            'category',
-            'organizer:id,full_name,university_id,email,faculty',
-            'schedules',
-            'bannerImages',
-            'galleryImages',
-            'resourceAllocations.resource',
-            'venueBookings.venue:venue_id,venue_name,max_capacity,floor',
-            'staff',
-            'approvals.admin:id,full_name',
-            'series:id,name,status,owner_id'
-        ]);
+        $query = $request->boolean('summary')
+            ? Event::with(['category:id,name', 'organizer:id,full_name', 'resourceAllocations.resource'])
+                ->withCount([
+                    'registrations as registered_count' => fn ($q) => $q->where('status', 'registered'),
+                    'registrations as waitlisted_count' => fn ($q) => $q->where('status', 'waitlisted'),
+                    'registrations as checked_in_count' => fn ($q) => $q->where('status', 'registered')->whereHas('attendanceLogs'),
+                ])
+            : Event::with([
+                'category',
+                'organizer:id,full_name,university_id,email,faculty',
+                'schedules',
+                'bannerImages',
+                'galleryImages',
+                'resourceAllocations.resource',
+                'venueBookings.venue:venue_id,venue_name,max_capacity,floor',
+                'staff',
+                'approvals.admin:id,full_name',
+                'series:id,name,status,owner_id'
+            ]);
 
         if ($request->filled('status')) {
             $query->where('status', $request->status);
@@ -191,7 +198,7 @@ class EventController extends Controller
         $this->applyFilters($query, $request);
 
         return response()->json(
-            $query->latest()->paginate($request->integer('per_page', 15))
+            $query->latest()->orderByDesc('id')->paginate($request->integer('per_page', 15))
         );
     }
 
