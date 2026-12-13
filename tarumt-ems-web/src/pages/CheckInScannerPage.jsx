@@ -1,3 +1,10 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.6 QR Code Check-in
+ * Purpose:  Camera QR scanner and ticket-code entry at the door.
+ */
+
 import { Html5Qrcode } from 'html5-qrcode'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, Badge, Button, Form, ListGroup, ProgressBar } from 'react-bootstrap'

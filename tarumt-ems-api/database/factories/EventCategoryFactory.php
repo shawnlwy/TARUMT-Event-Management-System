@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: Shared by all Module 4 functions
+ * Purpose:  Test data factory for event categories.
+ */
+
 namespace Database\Factories;
 
 use Illuminate\Database\Eloquent\Factories\Factory;

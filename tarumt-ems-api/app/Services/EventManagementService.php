@@ -1,0 +1,279 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Event;
+use App\Models\EventResourceAllocation;
+use App\Models\EventSeries;
+use App\Models\Resource;
+use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class EventManagementService
+{
+    public function __construct(protected ImageValidationService $imageValidator) {}
+
+    public function createEvent(array $data, User $user): Event
+    {
+        return DB::transaction(function () use ($data, $user) {
+            $status      = !empty($data['submit_now']) ? 'pending_approval' : 'draft';
+            $requiresReg = $data['requires_registration'] ?? true;
+            $seriesId    = $data['series_id'] ?? null;
+
+            if (!empty($data['previous_event_id'])) {
+                if (!$seriesId) {
+                    abort(422, 'You must select or create a series to link a previous event.');
+                }
+
+                $series = $series ?? EventSeries::findOrFail($seriesId);
+
+                if ($series->owner_id !== $user->id) {
+                    abort(403, 'Only the Series Owner can attach past events to this series.');
+                }
+
+                $pastEvent = Event::findOrFail($data['previous_event_id']);
+
+                if ($pastEvent->organizer_id !== $user->id) {
+                    abort(403, 'You can only attach past events that you organized.');
+                }
+
+                if ($pastEvent->series_id !== null) {
+                    abort(422, 'That event already belongs to a series.');
+                }
+
+                $pastEvent->update([
+                    'series_id'     => $seriesId,
+                    'edition_label' => $data['previous_edition_label'] ?? $pastEvent->edition_label,
+                ]);
+            }
+
+            // Case A: First-time creation — create new Series (pending) + first Event together
+            if (!empty($data['new_series_name'])) {
+                $series = EventSeries::create([
+                    'owner_id'    => $user->id,
+                    'name'        => $data['new_series_name'],
+                    'description' => $data['new_series_description'] ?? null,
+                    'status'      => 'pending',
+                ]);
+                $seriesId = $series->id;
+            }
+            // Case B: Subsequent edition — verify user is Series Owner or authorized Co-Organizer
+            elseif ($seriesId) {
+                $series = EventSeries::findOrFail($seriesId);
+
+                if (!$series->canCreateEditionBy($user)) {
+                    abort(403, 'You do not have permission to create an edition under this series.');
+                }
+
+                if (!$series->isApproved()) {
+                    abort(422, 'This series is still pending Admin approval.');
+                }
+
+                // Consume the single-event pass if created by a Co-Organizer (not the Series Owner)
+                if ($user->id !== $series->owner_id) {
+                    $series->coOrganizers()->detach($user->id);
+                }
+            }
+
+            $event = Event::create([
+                'organizer_id'          => $user->id,
+                'series_id'             => $seriesId,
+                'category_id'           => $data['category_id'] ?? null,
+                'title'                 => $data['title'] ?? null,
+                'edition_label'         => $data['edition_label'] ?? null,
+                'description'           => $data['description'] ?? null,
+                'banner_url'            => $data['banner_url'] ?? null,
+                'requires_registration' => $requiresReg,
+                'requires_venue'        => $data['requires_venue'] ?? true,
+                'max_capacity'          => $requiresReg ? ($data['max_capacity'] ?? null) : null,
+                'registration_deadline' => $requiresReg ? ($data['registration_deadline'] ?? null) : null,
+                'status'                => $status,
+            ]);
+
+            $this->persistSchedules($event, $data['schedules'] ?? []);
+
+            if (!empty($data['banner_images'])) {
+                $this->syncBannerImages($event, $data['banner_images']);
+            }
+
+            return $event->fresh(['category', 'series', 'schedules', 'bannerImages']);
+        });
+    }
+
+    /**
+     * Update an existing draft/revision_requested event and replace its schedules if provided.
+     */
+    public function updateEvent(Event $event, array $data): Event
+    {
+        if (!in_array($event->status, ['draft', 'revision_requested'])) {
+            abort(422, "Only 'draft' or 'revision_requested' events can be edited.");
+        }
+
+        return DB::transaction(function () use ($event, $data) {
+            $event->update(collect($data)->except(['schedules', 'banner_images'])->toArray());
+
+            if (array_key_exists('schedules', $data)) {
+                $event->schedules()->delete();
+                $this->persistSchedules($event, $data['schedules'] ?? []);
+            }
+
+            if (array_key_exists('banner_images', $data)) {
+                $this->syncBannerImages($event, $data['banner_images'] ?? []);
+            }
+
+            return $event->fresh(['category', 'series', 'schedules', 'bannerImages']);
+        });
+    }
+
+    /**
+     * Persist non-empty schedule rows for an event.
+     */
+    protected function persistSchedules(Event $event, array $schedules): void
+    {
+        foreach ($schedules as $session) {
+            $hasAny = !empty($session['session_title'])
+                || !empty($session['setup_start_datetime'])
+                || !empty($session['start_datetime'])
+                || !empty($session['end_datetime'])
+                || !empty($session['teardown_end_datetime'])
+                || !empty($session['notes']);
+
+            if (!$hasAny) {
+                continue;
+            }
+
+            $event->schedules()->create([
+                'session_title'         => $session['session_title'] ?? null,
+                'setup_start_datetime'  => empty($session['setup_start_datetime']) ? null : Carbon::parse($session['setup_start_datetime'], 'Asia/Kuala_Lumpur')->utc(),
+                'start_datetime'        => empty($session['start_datetime']) ? null : Carbon::parse($session['start_datetime'], 'Asia/Kuala_Lumpur')->utc(),
+                'end_datetime'          => empty($session['end_datetime']) ? null : Carbon::parse($session['end_datetime'], 'Asia/Kuala_Lumpur')->utc(),
+                'teardown_end_datetime' => empty($session['teardown_end_datetime']) ? null : Carbon::parse($session['teardown_end_datetime'], 'Asia/Kuala_Lumpur')->utc(),
+                'notes'                 => $session['notes'] ?? null,
+            ]);
+        }
+    }
+
+    /**
+     * Validate and replace banner images for an event.
+     */
+    public function syncBannerImages(Event $event, array $images): void
+    {
+        $event->bannerImages()->delete();
+
+        foreach (array_values($images) as $index => $item) {
+            $validated = $this->imageValidator->validateBase64($item['data'], "banner_images.{$index}.data");
+
+            $event->images()->create([
+                'type'       => 'banner',
+                'image_data' => $validated['image_data'],
+                'mime_type'  => $validated['mime_type'],
+                'file_size'  => $validated['file_size'],
+                'caption'    => $item['caption'] ?? null,
+                'sort_order' => $index,
+            ]);
+        }
+    }
+
+    /**
+     * Sync an approved/published event's pending resource allocations inside a transaction with row-level stock locking.
+     */
+    public function syncEventResources(Event $event, array $items): void
+    {
+        if (!in_array($event->status, ['approved', 'published'])) {
+            abort(422, 'Resources can only be booked after the event has been approved.');
+        }
+
+        DB::transaction(function () use ($event, $items) {
+            $event->resourceAllocations()->where('status', 'pending')->delete();
+
+            if (empty($items)) {
+                return;
+            }
+
+            $schedules = $event->schedules()->get();
+            if ($schedules->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'schedules' => ['Event must have at least one schedule before allocating resources.'],
+                ]);
+            }
+
+            $defaultStart = $schedules->map(fn ($s) => $s->bookingStart())->min();
+            $defaultEnd   = $schedules->map(fn ($s) => $s->bookingEnd())->max();
+
+            foreach ($items as $index => $item) {
+                $resource = Resource::whereKey($item['resource_id'])->lockForUpdate()->firstOrFail();
+
+                if ($resource->status !== 'available') {
+                    throw ValidationException::withMessages([
+                        "resources.{$index}.resource_id" => [
+                            "Resource '{$resource->name}' is currently {$resource->status} and unavailable for allocation.",
+                        ],
+                    ]);
+                }
+
+                $start = !empty($item['start_datetime']) ? Carbon::parse($item['start_datetime']) : Carbon::parse($defaultStart);
+                $end   = !empty($item['end_datetime']) ? Carbon::parse($item['end_datetime']) : Carbon::parse($defaultEnd);
+
+                if ($end->lte($start)) {
+                    throw ValidationException::withMessages([
+                        "resources.{$index}.end_datetime" => [
+                            "Allocation end time for '{$resource->name}' must be after its start time.",
+                        ],
+                    ]);
+                }
+
+                $qtyRequested = (int) $item['quantity_requested'];
+                $available    = $this->getAvailableQuantity($resource, $start, $end);
+
+                if ($qtyRequested > $available) {
+                    throw ValidationException::withMessages([
+                        "resources.{$index}.quantity_requested" => [
+                            "Insufficient stock for '{$resource->name}': requested {$qtyRequested}, only {$available} remaining for this time window.",
+                        ],
+                    ]);
+                }
+
+                $event->resourceAllocations()->create([
+                    'resource_id'        => $resource->id,
+                    'quantity_requested' => $qtyRequested,
+                    'quantity_approved'  => null,
+                    'start_datetime'     => $start,
+                    'end_datetime'       => $end,
+                    'status'             => 'pending',
+                ]);
+            }
+        });
+    }
+
+    /**
+     * Calculate remaining available stock for a resource during a given time window.
+     */
+    public function getAvailableQuantity(Resource $resource, $start, $end, ?int $excludeEventId = null): int
+    {
+        if ($resource->status !== 'available') {
+            return 0;
+        }
+
+        $startDt = Carbon::parse($start);
+        $endDt   = Carbon::parse($end);
+
+        $usedInWindow = EventResourceAllocation::where('resource_id', $resource->id)
+            ->whereIn('status', ['pending', 'approved', 'collected', 'returned_pending', 'missing_pending'])
+            ->whereHas('event', fn ($q) => $q->where('status', '!=', 'cancelled'))
+            ->when($excludeEventId !== null, fn ($q) => $q->where('event_id', '!=', $excludeEventId))
+            ->where('start_datetime', '<', $endDt)
+            ->where('end_datetime', '>', $startDt)
+            ->selectRaw('COALESCE(SUM(COALESCE(quantity_approved, quantity_requested)), 0) as total_used')
+            ->value('total_used');
+
+        $missingCount = EventResourceAllocation::where('resource_id', $resource->id)
+            ->where('status', 'missing')
+            ->whereHas('event', fn ($q) => $q->where('status', '!=', 'cancelled'))
+            ->selectRaw('COALESCE(SUM(quantity_missing), 0) as total_missing')
+            ->value('total_missing');
+
+        return max(0, (int) $resource->total_quantity - (int) $usedInWindow - (int) $missingCount);
+    }
+}

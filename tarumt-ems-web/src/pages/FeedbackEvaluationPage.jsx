@@ -8,7 +8,7 @@
 
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { feedbackApi } from '../services/feedbackApi';
 import FormBuilderPanel from '../components/FormBuilderPanel';
 import FeedbackSubmissionPanel from '../components/FeedbackSubmissionPanel';
@@ -193,9 +193,15 @@ export default function FeedbackEvaluationPage() {
               : 'Only events you are involved in as a registered participant (after QR check-in) or approved event staff (after event ends) appear here.'}
           </p>
         </div>
-        <Link to="/events" className="btn btn-outline-secondary btn-sm">
-          ← Back to Events
-        </Link>
+        {isManager ? (
+          <Link to="/organizer/analytics" className="venue-overview-link ms-auto">
+            <i className="bi bi-graph-up me-1" aria-hidden="true" /> Event Analytics
+          </Link>
+        ) : (
+          <Link to="/events" className="btn btn-outline-secondary btn-sm">
+            ← Back to Events
+          </Link>
+        )}
       </div>
 
       {loadError && <div className="m5-alert m5-alert-error mb-3">{loadError}</div>}
@@ -243,8 +249,8 @@ export default function FeedbackEvaluationPage() {
               : 'You are not currently registered as a participant or approved as event staff for any event.'}
           </p>
           <div className="mt-sm">
-            <Link to="/events" className="btn btn-primary">
-              Browse Events
+            <Link to={roleName === 'organizer' ? '/organizer/events' : '/events'} className="btn btn-primary">
+              {roleName === 'organizer' ? 'My Events' : 'Browse Events'}
             </Link>
           </div>
         </div>

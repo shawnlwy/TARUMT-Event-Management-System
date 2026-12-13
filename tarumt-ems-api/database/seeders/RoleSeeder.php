@@ -9,19 +9,19 @@ class RoleSeeder extends Seeder
 {
     public function run(): void
     {
-        Role::firstOrCreate(
+        Role::updateOrCreate(
             ['name' => 'admin'],
-            ['description' => 'System Administrator']
+            ['description' => 'System administrator who manages users, venues, bookings and event approvals.']
         );
 
-        Role::firstOrCreate(
+        Role::updateOrCreate(
             ['name' => 'member'],
-            ['description' => 'Registered Member']
+            ['description' => 'Registered member who can browse and register for events, and submit feedback.']
         );
 
-        Role::firstOrCreate(
+        Role::updateOrCreate(
             ['name' => 'organizer'],
-            ['description' => 'Event Organizer']
+            ['description' => 'Event organizer who can plan events, request venues, and manage registration and attendance.']
         );
     }
 }

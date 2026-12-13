@@ -1,0 +1,24 @@
+/* Theme */
+
+:root {
+  --color-white: #ffffff;
+  --color-primary: #00688d;
+  --color-secondary: #df1021;
+  --color-text: #233d49;
+  --color-background: #dbe9f3;
+  --color-border: #b6cfdf;
+  --ems-muted: #455d70;
+  --ems-glass: rgba(255, 255, 255, 0.66);
+  --ems-glass-strong: rgba(255, 255, 255, 0.84);
+  --ems-border: rgba(255, 255, 255, 0.92);
+  --ems-shadow:
+    0 14px 40px rgba(19, 66, 96, 0.13), 0 2px 7px rgba(19, 66, 96, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --ems-focus: 0 0 0 4px rgba(0, 104, 141, 0.2);
+  --ems-action: linear-gradient(120deg, #087ba1 0%, #005b7c 55%, #034561 100%);
+  --ems-background:
+    radial-gradient(ellipse at 97% 5%, #7cbcd9 0%, transparent 44%),
+    radial-gradient(ellipse at 12% 88%, #a2bdeb 0%, transparent 46%),
+    radial-gradient(ellipse at 62% 70%, #f4fbff 0%, transparent 50%),
+    linear-gradient(135deg, #eaf4fa, #b9d6e7 62%, #dce8f4);
+}

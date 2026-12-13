@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: Web Services between modules
+ * Purpose:  Exposed service: attendance, attendees, event summary and user history for Modules 1, 2 and 5.
+ */
+
 namespace App\Http\Controllers\Api\Integration;
 
 use App\Http\Controllers\Controller;

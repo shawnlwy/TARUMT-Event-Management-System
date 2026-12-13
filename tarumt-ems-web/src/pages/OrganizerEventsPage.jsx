@@ -1,3 +1,10 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.7 Attendance Tracking & Event Staff
+ * Purpose:  Organizer's events with seat, queue and check-in counts.
+ */
+
 import { useEffect, useState } from 'react'
 import { Alert, Badge, Button, Form, ProgressBar } from 'react-bootstrap'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -6,8 +13,10 @@ import AppliedFilters from '../components/AppliedFilters'
 import EmptyState from '../components/EmptyState'
 import EventCover from '../components/EventCover'
 import PageHeader from '../components/PageHeader'
+import EventPlanningWorkspace from '../components/EventPlanningWorkspace'
+import EventPlanningPage from './EventPlanningPage'
 import PageLoading from '../components/PageLoading'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import { dateParts, formatDateTime } from '../lib/format'
 import { roleOf } from '../lib/roles'
 
@@ -33,6 +42,11 @@ function phaseOf(e, now) {
  * most (seats filled, queue, check-ins) and one click to each tool.
  */
 export default function OrganizerEventsPage() {
+  const { user } = useAuth()
+  return roleOf(user) === 'admin' ? <AttendanceEventsPage /> : <EventPlanningWorkspace Page={EventPlanningPage} />
+}
+
+function AttendanceEventsPage() {
   const { user } = useAuth()
   const isAdmin = roleOf(user) === 'admin'
   const [events, setEvents] = useState([])
@@ -80,7 +94,7 @@ export default function OrganizerEventsPage() {
     <>
       {isAdmin
         ? <PageHeader title="All events" subtitle="Seats, waiting lists and check-ins for every event, read-only." />
-        : <PageHeader title="My events" subtitle="Seats, waiting lists and check-ins for the events you organise." />}
+        : <PageHeader title="My Events" subtitle="Seats, waiting lists and check-ins for the events you organise." />}
 
       {error && <Alert variant="danger">{error}</Alert>}
 

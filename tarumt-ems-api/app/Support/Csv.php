@@ -1,5 +1,14 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.5 Participant & Capacity Management
+ *           2.8 Attendance Report Generation
+ *           2.9 Reminders & Event Analytics
+ * Purpose:  CSV export helper, including protection against spreadsheet formula injection.
+ */
+
 namespace App\Support;
 
 /**

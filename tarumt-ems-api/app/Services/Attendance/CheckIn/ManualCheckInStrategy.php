@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.6 QR Code Check-in
+ * Purpose:  Strategy pattern - finds the registration picked by hand from the roster.
+ */
+
 namespace App\Services\Attendance\CheckIn;
 
 use App\Exceptions\CheckInFailedException;

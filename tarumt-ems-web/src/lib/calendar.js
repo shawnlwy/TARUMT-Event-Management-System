@@ -1,4 +1,11 @@
 /**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.4 QR Code Ticket Generation
+ * Purpose:  "Add to calendar" links for Google and Outlook.
+ */
+
+/**
  * "Add to calendar" links that open the calendar already filled in — the
  * person only presses Save. Google and Outlook links hold one entry each, so
  * a multi-session event gets one link per session; the .ics file (Apple

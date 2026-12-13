@@ -1,5 +1,13 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.6 QR Code Check-in
+ *           2.7 Attendance Tracking & Event Staff
+ * Purpose:  Check-in (chooses the QR or manual strategy), live check-in count, check-in log and undo.
+ */
+
 namespace App\Http\Controllers\Api;
 
 use App\Exceptions\CheckInFailedException;
@@ -63,6 +71,11 @@ class AttendanceController extends Controller
 
         $scheduleId = $request->integer('schedule_id') ?: null;
         abort_if($scheduleId && ! $event->schedules()->whereKey($scheduleId)->exists(), 404);
+        // Same rule as check-in itself: with only one session there's
+        // nothing to choose, so its check-ins are the ones counted.
+        if ($scheduleId === null && $event->schedules()->count() === 1) {
+            $scheduleId = $event->schedules()->value('id');
+        }
 
         $registered = $event->registrations()->where('status', 'registered')->pluck('id');
 
@@ -100,7 +113,7 @@ class AttendanceController extends Controller
 
         return AttendanceLog::query()
             ->whereHas('registration', fn ($q) => $q->where('event_id', $event->id))
-            ->with(['registration.user:id,full_name,university_id', 'scanner:id,full_name', 'schedule:id,session_title,start_datetime'])
+            ->with(['registration.user:id,full_name,university_id', 'scanner:id,full_name', 'schedule:id,session_title,start_datetime,end_datetime'])
             ->orderByDesc('checked_in_at')
             ->get()
             ->each(fn (AttendanceLog $log) => $log->setAttribute('minutes_late', $log->minutesLate()));

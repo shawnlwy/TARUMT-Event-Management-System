@@ -1,5 +1,14 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.6 QR Code Check-in
+ *           2.7 Attendance Tracking & Event Staff
+ *           2.8 Attendance Report Generation
+ * Purpose:  Who may check people in, undo a check-in, view attendance and view the report.
+ */
+
 namespace App\Policies;
 
 use App\Models\Event;

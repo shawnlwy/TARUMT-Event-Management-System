@@ -1,8 +1,17 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.2 Registration Management & Cancellation
+ *           2.3 Waiting List Management
+ *           2.7 Attendance Tracking & Event Staff
+ * Purpose:  Under-navbar notices of changes since the user last looked.
+ */
+
 import { useEffect, useRef, useState } from 'react'
 import { Alert, Button } from 'react-bootstrap'
 import { Link, useLocation } from 'react-router-dom'
 import client from '../api/client'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import { canAttend, canHelpRun } from '../lib/roles'
 import { acknowledge, diffStatuses } from '../lib/statusChanges'
 

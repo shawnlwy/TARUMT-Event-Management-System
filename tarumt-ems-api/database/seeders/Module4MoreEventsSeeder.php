@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: Shared by all Module 4 functions
+ * Purpose:  Extra demo events (full with queue, ended, cancelled, draft, multi-week).
+ */
+
 namespace Database\Seeders;
 
 use App\Models\Event;

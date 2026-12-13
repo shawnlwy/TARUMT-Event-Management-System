@@ -711,3 +711,20 @@ input:focus, select:focus, textarea:focus {
     margin-bottom: 1rem;
   }
 }
+
+/* Keep native select keyboard and mobile behavior with a consistent arrow inset. */
+select:not([multiple]):not([size]), select[size="1"]:not([multiple]) {
+  appearance: none;
+  padding-inline-end: 2.35rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23748194' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: right 0.8rem center;
+  background-repeat: no-repeat;
+  background-size: 1rem;
+}
+
+@media (forced-colors: active) {
+  select:not([multiple]):not([size]), select[size="1"]:not([multiple]) {
+    appearance: auto;
+    background-image: none;
+  }
+}

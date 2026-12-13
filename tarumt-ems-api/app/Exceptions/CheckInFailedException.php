@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.6 QR Code Check-in
+ * Purpose:  Thrown when a check-in is refused; the message is shown at the door.
+ */
+
 namespace App\Exceptions;
 
 use Exception;

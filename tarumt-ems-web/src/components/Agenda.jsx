@@ -1,3 +1,11 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.1 Event Browsing & Registration
+ *           2.4 QR Code Ticket Generation
+ * Purpose:  Session schedule of an event, grouped by day.
+ */
+
 import { useEffect, useState } from 'react'
 import { formatTime } from '../lib/format'
 

@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: Web Services between modules
+ * Purpose:  Tests: exposed services and the Module 3 venue client.
+ */
+
 namespace Tests\Feature;
 
 use App\Models\Event;

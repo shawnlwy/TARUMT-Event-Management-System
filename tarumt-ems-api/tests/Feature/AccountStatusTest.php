@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: Shared by all Module 4 functions
+ * Purpose:  Tests: suspended/inactive accounts are blocked.
+ */
+
 namespace Tests\Feature;
 
 use App\Models\Event;
@@ -27,7 +34,7 @@ class AccountStatusTest extends TestCase
             'password' => 'password',
         ]);
 
-        $response->assertStatus(422);
+        $response->assertForbidden();
         $this->assertGuest();
     }
 

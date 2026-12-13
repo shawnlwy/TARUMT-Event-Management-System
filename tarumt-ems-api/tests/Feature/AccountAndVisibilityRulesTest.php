@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: Shared by all Module 4 functions
+ * Purpose:  Tests: account and event visibility rules.
+ */
+
 namespace Tests\Feature;
 
 use App\Models\Event;
@@ -87,7 +94,7 @@ class AccountAndVisibilityRulesTest extends TestCase
             'method' => 'manual', 'registration_id' => $ticket['id'], 'schedule_id' => $session->id,
         ])->assertCreated();
         $log = $this->actingAs($organizer)->getJson("/api/events/{$event->id}/attendance")->assertOk();
-        $admin = $this->actingAs(User::factory()->role('admin')->create())->getJson("/api/registrations/{$ticket['id']}")->assertOk();
+        $admin = $this->actingAsMfaAdmin(User::factory()->role('admin')->create())->getJson("/api/registrations/{$ticket['id']}")->assertOk();
 
         foreach ([$checkIn, $log, $admin] as $response) {
             $this->assertStringNotContainsString($ticket['qr_token'], $response->getContent());

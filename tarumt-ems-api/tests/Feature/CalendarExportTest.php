@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.4 QR Code Ticket Generation
+ * Purpose:  Tests: calendar (.ics) export.
+ */
+
 namespace Tests\Feature;
 
 use App\Models\Event;

@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: Shared by all Module 4 functions
+ * Purpose:  Tests: series owners can run every edition.
+ */
+
 namespace Tests\Feature;
 
 use App\Models\Event;
@@ -89,7 +96,7 @@ class EventSeriesAccessTest extends TestCase
         [$edition] = $this->editionInSeries();
         $admin = User::factory()->role('admin')->create();
 
-        $this->actingAs($admin)->getJson("/api/events/{$edition->id}/attendance-report")->assertOk();
-        $this->actingAs($admin)->patchJson("/api/events/{$edition->id}/capacity", ['max_capacity' => 20])->assertForbidden();
+        $this->actingAsMfaAdmin($admin)->getJson("/api/events/{$edition->id}/attendance-report")->assertOk();
+        $this->actingAsMfaAdmin($admin)->patchJson("/api/events/{$edition->id}/capacity", ['max_capacity' => 20])->assertForbidden();
     }
 }

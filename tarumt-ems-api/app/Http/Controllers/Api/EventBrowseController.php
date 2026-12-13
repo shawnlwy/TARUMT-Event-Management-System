@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.1 Event Browsing & Registration
+ * Purpose:  Lists published events (with seat/queue figures and calendar sessions) and shows one event.
+ */
+
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
@@ -27,7 +34,10 @@ class EventBrowseController extends Controller
 
     public function index(Request $request)
     {
-        $userId = $request->user()?->id;
+        // These routes are public, so no auth middleware resolves the user:
+        // ask the Sanctum guard, which accepts the SPA session and a Bearer
+        // token (Module 1's login) alike.
+        $userId = $request->user('sanctum')?->id;
 
         $events = Event::query()
             ->where('status', 'published')
@@ -40,6 +50,11 @@ class EventBrowseController extends Controller
 
         $events->each(function (Event $event) {
             $this->decorate($event);
+            // Every session's time, for the calendar view — a multi-session
+            // event shows on each day it runs, not only its first.
+            $event->calendar_sessions = $event->schedules
+                ->map(fn ($s) => $s->only(['id', 'session_title', 'start_datetime', 'end_datetime']))
+                ->values();
             unset($event->schedules); // only the derived summary is needed in the list
         });
 
@@ -65,7 +80,7 @@ class EventBrowseController extends Controller
 
     public function show(Request $request, Event $event)
     {
-        $user = $request->user();
+        $user = $request->user('sanctum'); // public route: session or Bearer token
 
         $myRegistration = $user
             ? EventRegistration::where('event_id', $event->id)->where('user_id', $user->id)->first()
@@ -87,7 +102,10 @@ class EventBrowseController extends Controller
             'category',
             'organizer:id,full_name,email,faculty',
             'schedules' => fn ($q) => $q->orderBy('start_datetime'),
-            'venueBookings' => fn ($q) => $q->where('status', 'approved')->with('venue:id,name,block_location'),
+            'venueBookings' => fn ($q) => $q->whereIn('status', ['approved', 'completed'])
+                ->with('venue:venue_id,venue_name,status')
+                ->orderBy('start_datetime')
+                ->orderBy('id'),
         ]);
 
         $this->decorate($event);

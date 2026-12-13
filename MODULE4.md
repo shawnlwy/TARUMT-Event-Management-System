@@ -1,5 +1,7 @@
 # Module 4 — Event Registration & Attendance Management
 
+Author: Wee Jun Ze
+
 How to run, demo and test Module 4 of the TAR UMT Event Management System.
 Backend: `tarumt-ems-api` (Laravel 12). Frontend: `tarumt-ems-web` (React + Vite).
 
@@ -37,6 +39,13 @@ Prerequisites: XAMPP with **MySQL started**, PHP 8.2+, Composer, Node.js.
 cd tarumt-ems-api
 composer install
 php artisan serve
+```
+
+```powershell
+# Upcoming event reminders (optional, a second terminal) — runs the
+# scheduler, which checks every minute who is due a reminder
+cd tarumt-ems-api
+php artisan schedule:work
 ```
 
 ```powershell
@@ -212,6 +221,21 @@ pending / approved ──(staff withdraws)──> withdrawn ──(apply again)�
   a new one; the old code stops working immediately.
 - **Notifications:** confirmed, joined the waiting list, moved off the
   waiting list into a seat, cancelled (own), removed by the organizer.
+- **Upcoming event reminder:** everyone holding a seat (not the waiting
+  list, not suspended accounts) is emailed 24 h before each session and
+  again in its last hour. Each reminder is recorded in `event_reminder_logs`
+  first, so it is never sent twice; a failed send is retried up to 3 times,
+  5 min apart. If the organiser moves a session, fresh reminders go out for
+  the new time. Needs `php artisan schedule:work` running (section 1); to
+  try it at once: `php artisan events:send-reminders` (add `--dry-run` to
+  only count who is due).
+- **Calendar view:** the third layout button on *Events* shows a month
+  calendar; a multi-session event appears on each day it runs, and your
+  own sessions that overlap are marked *Time clash*.
+- **Analytics** (organizer: own events; admin: all): registrations,
+  waiting lists, attendance and no-show rates across events, by month and
+  by category, with a date filter and CSV download. Rates count only
+  events that have ended.
 
 ---
 
@@ -229,6 +253,7 @@ pending / approved ──(staff withdraws)──> withdrawn ──(apply again)�
 | `GET /api/organizer/events` | organizer (own), admin (all) |
 | `GET /api/events/{event}/participants`, `…/attendance`, `…/check-in-stats` | event organizer, approved event staff, admin (read) |
 | `GET /api/events/{event}/attendance-report`, `…/export` | event organizer, admin (read) |
+| `GET /api/registration/analytics`, `…/export` (`?from=&to=` YYYY-MM-DD) | organizer (own events), admin (all) |
 | `GET /api/events/{event}/participants/export` | event organizer, admin (read) |
 | `PATCH /api/events/{event}/capacity` | event organizer |
 | `GET /api/events/{event}/walk-ins/lookup`, `POST /api/events/{event}/walk-ins` | event organizer |
@@ -276,6 +301,39 @@ $res = Http::withHeaders(['X-Service-Key' => config('services.module4.key')])
 
 $mayGiveFeedback = $res->ok() && $res->json('attended') === true;
 ```
+
+### Registration summary for Module 1 (called with the user's own login)
+
+Module 1's `EventRegistrationSummaryService` (already on its branch) asks
+Module 4 for the signed-in person's figures, to show on their account page.
+This one is authenticated by **that user's Sanctum token**, which Module 1
+forwards — not a service key — so the answer is always about the person
+asking; there is no user id in the URL to swap.
+
+```
+GET /api/integration/v1/me/registration-summary
+Authorization: Bearer <the user's token from Module 1's login>
+X-Request-ID: <uuid>              echoed back as request_id
+X-Request-Timestamp: <ISO 8601>   refused (400) if more than 5 minutes off — no replays
+
+200 {"request_id": "…", "status": "success", "status_code": 200,
+     "response_timestamp": "2026-12-12T11:00:00+08:00",
+     "data": {"total_registered": 2, "total_attended": 1,
+              "upcoming_events": 1, "cancelled_registrations": 1}}
+```
+
+- `total_registered` — seats held (`registered`), not counting events Module 2 cancelled or the waiting list
+- `total_attended` — of those, checked in to at least one session
+- `upcoming_events` — of those, published events with a session still to come
+- `cancelled_registrations` — registrations the person (or the organiser) cancelled
+
+`401` without a valid token, `403` for a suspended account, throttled at
+60/min, `Cache-Control: no-store`. Only the four counts are returned.
+To connect it, set Module 1's `EVENT_REGISTRATION_SUMMARY_URL` (in `.env`)
+to this URL. Code: `app/Http/Controllers/Api/Integration/RegistrationSummaryController.php`;
+tests: `tests/Feature/RegistrationSummaryServiceTest.php`, which check every
+condition Module 1's client checks. It was also run end to end with Module
+1's client file unchanged, calling the endpoint over HTTP.
 
 ### Hand-off to Module 5 (Feedback) in the app
 
@@ -331,8 +389,9 @@ checked — one module being unavailable never blocks another.
 | Security threat 2 — overbooking under concurrent registrations | `RegistrationService` — DB transaction + `lockForUpdate()` on the event row for register / cancel / capacity changes |
 | Access control | `EnsureUserHasRole`, `RegistrationPolicy`, `AttendancePolicy` |
 | Input validation | `RegisterForEventRequest`, `CheckInRequest` (client can't set status, queue position or user) |
-| Web service — between modules | Expose: `app/Http/Controllers/Api/Integration/AttendanceServiceController.php`, `AuthenticateService` (per-module keys, constant-time compare). Consume: `app/Services/Integration/VenueServiceClient.php` (Module 3). Tests: `tests/Feature/ModuleIntegrationTest.php` |
+| Web service — between modules | Expose: `app/Http/Controllers/Api/Integration/AttendanceServiceController.php`, `AuthenticateService` (per-module keys, constant-time compare); `RegistrationSummaryController` — consumed by Module 1's `EventRegistrationSummaryService` (user's Bearer token, echoed request id, 5-minute timestamp window). Consume: `app/Services/Integration/VenueServiceClient.php` (Module 3). Tests: `tests/Feature/ModuleIntegrationTest.php` |
 | Attendance report | `AttendanceReportController` (figures, per-session and per-faculty breakdown, late arrivals worked out by `AttendanceLog::minutesLate()` from stored times, CSV with a Minutes Late column). Page: `tarumt-ems-web/src/pages/AttendanceReportPage.jsx` (CSS bar charts, "Print or save as PDF" uses the `@media print` layout in `module4.css`) |
+| Calendar, reminders, analytics | Calendar: `tarumt-ems-web/src/components/EventCalendar.jsx` (sessions from `EventBrowseController` → `calendar_sessions`). Reminders: `app/Console/Commands/SendEventReminders.php`, `EventReminderLog`, `Notifications/EventReminder.php`, scheduled in `Module4ServiceProvider`. Analytics: `EventAnalyticsController`, page `EventAnalyticsPage.jsx`. Tests: `tests/Feature/CalendarReminderAnalyticsTest.php` |
 | Web service — app API | `routes/api.php` + controllers, consumed by `tarumt-ems-web/src/api/client.js` |
 
 ---

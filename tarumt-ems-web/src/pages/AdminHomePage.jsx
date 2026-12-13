@@ -5,7 +5,16 @@
  */
 
 import AdminAnalyticsDashboard from '../components/AdminAnalyticsDashboard';
+import PageHeader from '../components/PageHeader';
+import { useAuth } from '../context/useAuth';
 
 export default function AdminHomePage() {
-  return <AdminAnalyticsDashboard />;
+  const { user } = useAuth();
+
+  return (
+    <>
+      <PageHeader title={`Welcome Back, ${user.full_name}`} />
+      <AdminAnalyticsDashboard />
+    </>
+  );
 }

@@ -1,5 +1,14 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.1 Event Browsing & Registration
+ *           2.2 Registration Management & Cancellation
+ *           2.5 Participant & Capacity Management
+ * Purpose:  Tests: deadlines, clashes, cancellation policy and capacity rules.
+ */
+
 namespace Tests\Feature;
 
 use App\Models\Event;

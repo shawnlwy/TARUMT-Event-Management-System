@@ -1,16 +1,26 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.1 Event Browsing & Registration
+ *           2.7 Attendance Tracking & Event Staff
+ * Purpose:  Event details, register button and "help run this event" application.
+ */
+
 import { useEffect, useState } from 'react'
 import { Alert, Badge, Button, Col, Form, ProgressBar, Row, Spinner } from 'react-bootstrap'
 import { Link, useParams } from 'react-router-dom'
 import client from '../api/client'
 import Agenda from '../components/Agenda'
 import EventCover from '../components/EventCover'
+import CampusMapButton from '../components/CampusMapButton'
 import PageHeader from '../components/PageHeader'
 import PageLoading from '../components/PageLoading'
 import StatusBadge from '../components/StatusBadge'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import { markSeen } from '../lib/statusChanges'
 import ConfirmDialog from '../components/ConfirmDialog'
 import StaffStatusBadge from '../components/StaffStatusBadge'
+import { venueDisplayName } from '../lib/venueDisplayName'
 import { canHelpRun, roleOf } from '../lib/roles'
 import { dateParts, formatDate, formatDateTime, formatTime } from '../lib/format'
 
@@ -50,6 +60,9 @@ export default function EventDetailPage() {
   }
   if (!event) return <PageLoading />
 
+  const venueName = venueDisplayName(event.venue?.venue_name ?? event.venue?.name)
+  const canOpenMap = (!user || roleOf(user) === 'member') && venueName !== '—'
+  const canOpenVenue = roleOf(user) === 'organizer' && event.venue?.status === 'active' && event.venue.venue_id
   const sessions = event.schedules ?? []
   const date = dateParts(event.next_session_at)
   const taken = event.max_capacity - (event.seats_left ?? 0)
@@ -113,7 +126,9 @@ export default function EventDetailPage() {
             </div>
             <div>
               <dt><i className="bi bi-geo-alt" /> Where</dt>
-              <dd>{event.venue ? `${event.venue.name}, ${event.venue.block_location}` : 'Venue to be confirmed'}</dd>
+              <dd>{canOpenMap ? <CampusMapButton venueName={venueName} /> : canOpenVenue
+                ? <Link to={'/organizer/venues/' + event.venue.venue_id}>{venueName}</Link>
+                : venueName}</dd>
             </div>
             <div>
               <dt><i className="bi bi-person" /> Organiser</dt>

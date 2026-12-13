@@ -1,5 +1,14 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.2 Registration Management & Cancellation
+ *           2.4 QR Code Ticket Generation
+ *           2.5 Participant & Capacity Management
+ * Purpose:  Who may view/cancel a registration, see a ticket, see participants or manage an event.
+ */
+
 namespace App\Policies;
 
 use App\Models\Event;

@@ -1,3 +1,12 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.2 Registration Management & Cancellation
+ *           2.5 Participant & Capacity Management
+ *           2.7 Attendance Tracking & Event Staff
+ * Purpose:  Confirmation dialog for cancel/remove/undo actions.
+ */
+
 import { Alert, Button, Modal, Spinner } from 'react-bootstrap'
 
 /**

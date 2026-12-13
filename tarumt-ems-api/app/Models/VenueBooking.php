@@ -1,6 +1,10 @@
 <?php
 
 namespace App\Models;
+
+use App\States\VenueBooking\ApprovedVenueBookingState;
+use App\States\VenueBooking\PendingVenueBookingState;
+use App\States\VenueBooking\VenueBookingState;
 use Illuminate\Database\Eloquent\Model;
 
 class VenueBooking extends Model
@@ -12,7 +16,16 @@ class VenueBooking extends Model
     protected $casts = ['start_datetime' => 'datetime', 'end_datetime' => 'datetime'];
 
     public function event() { return $this->belongsTo(Event::class); }
-    public function venue() { return $this->belongsTo(Venue::class); }
+    public function venue() { return $this->belongsTo(Venue::class, 'venue_id', 'venue_id'); }
     public function requester() { return $this->belongsTo(User::class, 'requested_by'); }
     public function approver() { return $this->belongsTo(User::class, 'approved_by'); }
+
+    public function state(): VenueBookingState
+    {
+        return match ($this->status) {
+            'pending'  => new PendingVenueBookingState($this),
+            'approved' => new ApprovedVenueBookingState($this),
+            default    => new class($this) extends VenueBookingState {},
+        };
+    }
 }

@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.4 QR Code Ticket Generation
+ * Purpose:  Generates the random 64-character ticket token and renders it as a QR code (SVG).
+ */
+
 namespace App\Services\QrCode;
 
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;

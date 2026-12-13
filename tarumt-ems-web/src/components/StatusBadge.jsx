@@ -1,3 +1,10 @@
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.2 Registration Management & Cancellation
+ * Purpose:  Badge for a registration status (confirmed, waiting, cancelled).
+ */
+
 import { Badge } from 'react-bootstrap'
 
 const VARIANTS = {
@@ -7,7 +14,7 @@ const VARIANTS = {
 }
 
 export default function StatusBadge({ status, position }) {
-  const v = VARIANTS[status] ?? { bg: 'secondary', label: status, icon: 'bi-question-circle' }
+  const v = VARIANTS[status] ?? { bg: 'secondary', label: status?.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()), icon: 'bi-question-circle' }
 
   return (
     <Badge bg={v.bg} pill>

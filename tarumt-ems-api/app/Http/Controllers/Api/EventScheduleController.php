@@ -1,5 +1,13 @@
 <?php
 
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: 2.1 Event Browsing & Registration
+ *           2.6 QR Code Check-in
+ * Purpose:  Read-only list of an event's sessions.
+ */
+
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
@@ -25,7 +33,7 @@ class EventScheduleController extends Controller
     /** GET /api/events/{event}/schedules */
     public function index(Request $request, Event $event)
     {
-        $user = $request->user();
+        $user = $request->user('sanctum'); // public route: session or Bearer token
         $canView = $event->status === 'published'
             || ($user && ($event->canBeManagedBy($user)
                 || EventRegistration::where('event_id', $event->id)->where('user_id', $user->id)->exists()));
