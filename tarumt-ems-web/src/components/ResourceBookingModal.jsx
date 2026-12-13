@@ -256,175 +256,177 @@ export default function ResourceBookingModal({ event, onClose, onUpdated, notify
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal modal-lg" role="dialog" aria-modal="true" aria-label="Resource bookings" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <div>
-            <h3>Resource Bookings — {event.title}</h3>
-            <div className="muted">Stock is checked across the event&apos;s setup-to-teardown window.</div>
+    <div className="event-planning">
+      <div className="modal-backdrop" onClick={onClose}>
+        <div className="modal modal-lg" role="dialog" aria-modal="true" aria-label="Resource bookings" onClick={(e) => e.stopPropagation()}>
+          <div className="modal-header">
+            <div>
+              <h3>Resource Bookings — {event.title}</h3>
+              <div className="muted">Stock is checked across the event&apos;s setup-to-teardown window.</div>
+            </div>
+            <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close">✕</button>
           </div>
-          <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close">✕</button>
-        </div>
 
-        <div className="modal-body">
-          {error && <div className="alert alert-error" role="alert">{error}</div>}
-          {loading ? (
-            <div className="empty-state">Loading resource bookings…</div>
-          ) : (
-            <>
-              <div className="resource-summary" aria-label="Booking summary">
-                <span className="resource-summary-chip">Awaiting approval<strong>{counts.pending}</strong></span>
-                <span className="resource-summary-chip">Ready to collect<strong>{counts.ready}</strong></span>
-                <span className="resource-summary-chip">With you<strong>{counts.withOrganizer}</strong></span>
-                <span className="resource-summary-chip">Waiting for admin<strong>{counts.awaitingAdmin}</strong></span>
-              </div>
-
-              <section className="resource-section" aria-label="New request">
-                <div className="resource-inline-row" style={{ justifyContent: 'space-between', marginBottom: '0.5rem' }}>
-                  <h4 className="resource-section-title">New request</h4>
-                  {canRequest && (
-                    <button className="btn btn-secondary btn-sm" onClick={addDraftRow}
-                      disabled={sending || !addableCatalog.length || draft.length >= addableCatalog.length}>
-                      + Add resource
-                    </button>
-                  )}
+          <div className="modal-body">
+            {error && <div className="alert alert-error" role="alert">{error}</div>}
+            {loading ? (
+              <div className="empty-state">Loading resource bookings…</div>
+            ) : (
+              <>
+                <div className="resource-summary" aria-label="Booking summary">
+                  <span className="resource-summary-chip">Awaiting approval<strong>{counts.pending}</strong></span>
+                  <span className="resource-summary-chip">Ready to collect<strong>{counts.ready}</strong></span>
+                  <span className="resource-summary-chip">With you<strong>{counts.withOrganizer}</strong></span>
+                  <span className="resource-summary-chip">Waiting for admin<strong>{counts.awaitingAdmin}</strong></span>
                 </div>
 
-                {!canRequest ? (
-                  <p className="muted resource-empty">Resources can be requested once the event is approved and published.</p>
-                ) : draft.length === 0 ? (
-                  <p className="muted resource-empty">
-                    {addableCatalog.length ? 'Add the resources you need, then send the request to the admin.' : 'Every available resource is already requested.'}
-                  </p>
-                ) : (
-                  <>
-                    {draft.map((item, index) => {
-                      const others = new Set(draftIds.filter((_, i) => i !== index))
-                      const options = catalog.filter((resource) => !taken.has(String(resource.id)) && (!others.has(String(resource.id))))
-                      const selected = catalog.find((resource) => String(resource.id) === item.resource_id)
-                      const available = selected?.available_quantity ?? selected?.total_quantity
-                      const overAvailable = available !== undefined && Number(item.quantity_requested) > available
-                      return (
-                        <div key={index} className="form-row resource-request-row">
-                          <div className="form-group">
-                            <label htmlFor={`draft-resource-${index}`}>Resource</label>
-                            <select id={`draft-resource-${index}`} value={item.resource_id} disabled={sending}
-                              onChange={(e) => updateDraft(index, { resource_id: e.target.value })}>
-                              {options.map((resource) => (
-                                <option key={resource.id} value={String(resource.id)}>
-                                  {resource.name} ({resource.available_quantity ?? resource.total_quantity} available)
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                          <div className="form-group qty">
-                            <label htmlFor={`draft-qty-${index}`}>Quantity</label>
-                            <input id={`draft-qty-${index}`} type="number" min="1" step="1" value={item.quantity_requested} disabled={sending}
-                              onChange={(e) => updateDraft(index, { quantity_requested: e.target.value })} />
-                            {overAvailable && <span className="resource-hint warn">Only {available} available in this window.</span>}
-                          </div>
-                          <div>
-                            <button className="btn btn-ghost btn-sm" disabled={sending}
-                              onClick={() => setDraft((items) => items.filter((_, i) => i !== index))}>Remove</button>
-                          </div>
-                        </div>
-                      )
-                    })}
-                    <div className="resource-inline-row" style={{ justifyContent: 'flex-end', marginTop: '0.5rem' }}>
-                      <button className="btn btn-ghost btn-sm" disabled={sending} onClick={() => setDraft([])}>Clear</button>
-                      <button className="btn btn-primary btn-sm" onClick={sendRequest} disabled={sending}>
-                        {sending ? 'Sending…' : `Send request (${draft.length})`}
+                <section className="resource-section" aria-label="New request">
+                  <div className="resource-inline-row" style={{ justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                    <h4 className="resource-section-title">New request</h4>
+                    {canRequest && (
+                      <button className="btn btn-secondary btn-sm" onClick={addDraftRow}
+                        disabled={sending || !addableCatalog.length || draft.length >= addableCatalog.length}>
+                        + Add resource
                       </button>
+                    )}
+                  </div>
+
+                  {!canRequest ? (
+                    <p className="muted resource-empty">Resources can be requested once the event is approved and published.</p>
+                  ) : draft.length === 0 ? (
+                    <p className="muted resource-empty">
+                      {addableCatalog.length ? 'Add the resources you need, then send the request to the admin.' : 'Every available resource is already requested.'}
+                    </p>
+                  ) : (
+                    <>
+                      {draft.map((item, index) => {
+                        const others = new Set(draftIds.filter((_, i) => i !== index))
+                        const options = catalog.filter((resource) => !taken.has(String(resource.id)) && (!others.has(String(resource.id))))
+                        const selected = catalog.find((resource) => String(resource.id) === item.resource_id)
+                        const available = selected?.available_quantity ?? selected?.total_quantity
+                        const overAvailable = available !== undefined && Number(item.quantity_requested) > available
+                        return (
+                          <div key={index} className="form-row resource-request-row">
+                            <div className="form-group">
+                              <label htmlFor={`draft-resource-${index}`}>Resource</label>
+                              <select id={`draft-resource-${index}`} value={item.resource_id} disabled={sending}
+                                onChange={(e) => updateDraft(index, { resource_id: e.target.value })}>
+                                {options.map((resource) => (
+                                  <option key={resource.id} value={String(resource.id)}>
+                                    {resource.name} ({resource.available_quantity ?? resource.total_quantity} available)
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div className="form-group qty">
+                              <label htmlFor={`draft-qty-${index}`}>Quantity</label>
+                              <input id={`draft-qty-${index}`} type="number" min="1" step="1" value={item.quantity_requested} disabled={sending}
+                                onChange={(e) => updateDraft(index, { quantity_requested: e.target.value })} />
+                              {overAvailable && <span className="resource-hint warn">Only {available} available in this window.</span>}
+                            </div>
+                            <div>
+                              <button className="btn btn-ghost btn-sm" disabled={sending}
+                                onClick={() => setDraft((items) => items.filter((_, i) => i !== index))}>Remove</button>
+                            </div>
+                          </div>
+                        )
+                      })}
+                      <div className="resource-inline-row" style={{ justifyContent: 'flex-end', marginTop: '0.5rem' }}>
+                        <button className="btn btn-ghost btn-sm" disabled={sending} onClick={() => setDraft([])}>Clear</button>
+                        <button className="btn btn-primary btn-sm" onClick={sendRequest} disabled={sending}>
+                          {sending ? 'Sending…' : `Send request (${draft.length})`}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </section>
+
+                <section className="resource-section" aria-label="Awaiting approval">
+                  <h4 className="resource-section-title">Awaiting approval</h4>
+                  {pending.length === 0 ? (
+                    <p className="muted resource-empty">No requests waiting for approval.</p>
+                  ) : (
+                    <div className="table-wrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th scope="col">Resource</th>
+                            <th scope="col">Window</th>
+                            <th scope="col">Requested</th>
+                            <th scope="col">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {pending.map((allocation) => (
+                            <tr key={allocation.id}>
+                              <td><strong>{allocation.resource?.name ?? `Resource #${allocation.resource_id}`}</strong></td>
+                              <td className="muted">{formatDateTime(allocation.start_datetime)} → {formatDateTime(allocation.end_datetime)}</td>
+                              <td>{allocation.quantity_requested}</td>
+                              <td>
+                                {withdrawForm.id === allocation.id ? renderWithdrawForm(allocation) : (
+                                  <button className="btn btn-ghost btn-sm" disabled={busyId === allocation.id}
+                                    onClick={() => setWithdrawForm({ id: allocation.id, reason: '' })}>
+                                    Withdraw
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
-                  </>
-                )}
-              </section>
+                  )}
+                </section>
 
-              <section className="resource-section" aria-label="Awaiting approval">
-                <h4 className="resource-section-title">Awaiting approval</h4>
-                {pending.length === 0 ? (
-                  <p className="muted resource-empty">No requests waiting for approval.</p>
-                ) : (
-                  <div className="table-wrap">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th scope="col">Resource</th>
-                          <th scope="col">Window</th>
-                          <th scope="col">Requested</th>
-                          <th scope="col">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {pending.map((allocation) => (
-                          <tr key={allocation.id}>
-                            <td><strong>{allocation.resource?.name ?? `Resource #${allocation.resource_id}`}</strong></td>
-                            <td className="muted">{formatDateTime(allocation.start_datetime)} → {formatDateTime(allocation.end_datetime)}</td>
-                            <td>{allocation.quantity_requested}</td>
-                            <td>
-                              {withdrawForm.id === allocation.id ? renderWithdrawForm(allocation) : (
-                                <button className="btn btn-ghost btn-sm" disabled={busyId === allocation.id}
-                                  onClick={() => setWithdrawForm({ id: allocation.id, reason: '' })}>
-                                  Withdraw
-                                </button>
-                              )}
-                            </td>
+                <section className="resource-section" aria-label="Booked resources">
+                  <h4 className="resource-section-title">Booked resources &amp; returns</h4>
+                  {committed.length === 0 ? (
+                    <p className="muted resource-empty">No approved or reviewed resources yet.</p>
+                  ) : (
+                    <div className="table-wrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th scope="col">Resource</th>
+                            <th scope="col">Window</th>
+                            <th scope="col">Approved</th>
+                            <th scope="col">Status &amp; next step</th>
+                            <th scope="col">Returns</th>
+                            <th scope="col">Actions</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </section>
+                        </thead>
+                        <tbody>
+                          {committed.map((allocation) => (
+                            <tr key={allocation.id}>
+                              <td><strong>{allocation.resource?.name ?? `Resource #${allocation.resource_id}`}</strong></td>
+                              <td className="muted">{formatDateTime(allocation.start_datetime)} → {formatDateTime(allocation.end_datetime)}</td>
+                              <td>
+                                {approvedQuantity(allocation)}
+                                <span className="muted resource-hint"> of {allocation.quantity_requested} requested</span>
+                              </td>
+                              <td>
+                                <ResourceStatusBadge status={allocation.status} />
+                                <span className="muted resource-next-step">{ALLOCATION_STATUSES[allocation.status]?.organizerNext}</span>
+                                {allocation.status === 'withdrawn' && allocation.withdraw_reason && (
+                                  <span className="muted resource-hint">Reason: {allocation.withdraw_reason}</span>
+                                )}
+                              </td>
+                              <td>{renderReturnCell(allocation)}</td>
+                              <td>{renderBookedActions(allocation)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </section>
+              </>
+            )}
+          </div>
 
-              <section className="resource-section" aria-label="Booked resources">
-                <h4 className="resource-section-title">Booked resources &amp; returns</h4>
-                {committed.length === 0 ? (
-                  <p className="muted resource-empty">No approved or reviewed resources yet.</p>
-                ) : (
-                  <div className="table-wrap">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th scope="col">Resource</th>
-                          <th scope="col">Window</th>
-                          <th scope="col">Approved</th>
-                          <th scope="col">Status &amp; next step</th>
-                          <th scope="col">Returns</th>
-                          <th scope="col">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {committed.map((allocation) => (
-                          <tr key={allocation.id}>
-                            <td><strong>{allocation.resource?.name ?? `Resource #${allocation.resource_id}`}</strong></td>
-                            <td className="muted">{formatDateTime(allocation.start_datetime)} → {formatDateTime(allocation.end_datetime)}</td>
-                            <td>
-                              {approvedQuantity(allocation)}
-                              <span className="muted resource-hint"> of {allocation.quantity_requested} requested</span>
-                            </td>
-                            <td>
-                              <ResourceStatusBadge status={allocation.status} />
-                              <span className="muted resource-next-step">{ALLOCATION_STATUSES[allocation.status]?.organizerNext}</span>
-                              {allocation.status === 'withdrawn' && allocation.withdraw_reason && (
-                                <span className="muted resource-hint">Reason: {allocation.withdraw_reason}</span>
-                              )}
-                            </td>
-                            <td>{renderReturnCell(allocation)}</td>
-                            <td>{renderBookedActions(allocation)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </section>
-            </>
-          )}
-        </div>
-
-        <div className="modal-footer">
-          <button className="btn btn-secondary" onClick={onClose}>Close</button>
+          <div className="modal-footer">
+            <button className="btn btn-secondary" onClick={onClose}>Close</button>
+          </div>
         </div>
       </div>
     </div>
