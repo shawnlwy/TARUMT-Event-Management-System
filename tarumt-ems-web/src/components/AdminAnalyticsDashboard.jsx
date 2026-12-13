@@ -1,8 +1,8 @@
 /**
- * Author: [Your Full Name]
+ * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
- * Description: System-wide Admin Home Chart Analytics Dashboard comparing Top 3 Events & Organizers
- *              (with Show More toggles) and separated Low Ratings (<= 2 stars) for Events vs. Organizers.
+ * Description: Admin Home analytics dashboard showing top organizers, top events, low-rated items,
+ *              category averages, event status breakdown, and 1-5 star rating distributions.
  */
 
 import { useEffect, useState } from 'react';
@@ -454,7 +454,7 @@ export default function AdminAnalyticsDashboard({ compactHeader = false }) {
         </div>
       </div>
 
-      {/* Row 3: Feature #7 Category Performance Chart */}
+      {/* Row 3: Category Performance Chart */}
       {category_performance.length > 0 && (
         <div className="card mb-3">
           <div className="card-header">

@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Author: [Your Full Name]
+ * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
  * Description: Adds is_anonymous & updated_at to feedback_submissions (for anonymous feedback & edit-own-feedback)
  *              and reflection_notes to feedback_forms (for official evaluation summary / organizer action plans).

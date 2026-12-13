@@ -1,3 +1,8 @@
+/**
+ * Author: TAN LI JUN
+ * Module: Module 1 - Account Management
+ */
+
 const LEGACY_TOKEN = 'tarumt_ems_token'
 const NOTICE_KEY = 'tarumt_ems_session_notice'
 const MARKER = 'ems_browser_session'

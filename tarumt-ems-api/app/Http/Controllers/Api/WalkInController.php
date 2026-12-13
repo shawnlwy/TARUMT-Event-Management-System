@@ -4,7 +4,8 @@
  * Module 4 - Event Registration & Attendance Management
  * Author:   Wee Jun Ze
  * Function: 2.5 Participant & Capacity Management
- * Purpose:  Looks up a walk-in by university ID and gives them a free seat at the door.
+ *           Web Services between modules
+ * Purpose:  Looks up a walk-in by university ID (through Module 1) and gives them a free seat at the door.
  */
 
 namespace App\Http\Controllers\Api;
@@ -18,6 +19,8 @@ use App\Models\User;
 use App\Policies\RegistrationPolicy;
 use App\Services\Attendance\AttendanceService;
 use App\Services\Attendance\CheckIn\ManualCheckInStrategy;
+use App\Services\Integration\MemberDirectoryClient;
+use App\Services\Integration\MemberDirectoryUnavailable;
 use App\Services\Registration\RegistrationService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -27,6 +30,11 @@ use Illuminate\Validation\Rule;
  * registering. The event's organiser types the person's university ID,
  * sees who it is, and adds them to a free seat — optionally checking them
  * in at the same time.
+ *
+ * Who the ID belongs to is asked of Module 1 (Account Management), which
+ * owns the accounts, through its member search web service. If Module 1
+ * isn't configured or can't answer, the ID is looked up here instead, so the
+ * desk never stops working. Each answer says which one was used.
  */
 class WalkInController extends Controller
 {
@@ -35,7 +43,40 @@ class WalkInController extends Controller
         private AttendanceService $attendance,
         private ManualCheckInStrategy $manualStrategy,
         private RegistrationPolicy $policy,
+        private MemberDirectoryClient $members,
     ) {
+    }
+
+    /**
+     * The account behind a university ID: Module 1's answer, or this
+     * module's own lookup when Module 1 is unavailable.
+     *
+     * @return array{0: ?User, 1: string} the person, and 'module1' or 'local'
+     */
+    private function findPerson(Request $request, string $universityId): array
+    {
+        try {
+            $userId = $this->members->findForWalkIn($universityId, $request->bearerToken());
+
+            return [$userId ? User::with('role:id,name')->find($userId) : null, 'module1'];
+        } catch (MemberDirectoryUnavailable $e) {
+            // Logged only when Module 1 was meant to answer (URL set) but didn't.
+            if (config('integration.member_service.search_url')) {
+                report($e);
+            }
+
+            return [User::with('role:id,name')->where('university_id', $universityId)->first(), 'local'];
+        }
+    }
+
+    private function notFound(string $directory)
+    {
+        // Module 1 answers only for active member and organiser accounts.
+        $message = $directory === 'module1'
+            ? 'No active TAR UMT member or organiser account has that ID.'
+            : 'No TAR UMT account has that ID.';
+
+        return response()->json(['message' => $message, 'errors' => ['university_id' => [$message]], 'directory' => $directory], 422);
     }
 
     /**
@@ -47,12 +88,9 @@ class WalkInController extends Controller
         abort_unless($this->policy->manageEvent($request->user(), $event), 403);
         $data = $request->validate(['university_id' => ['required', 'string', 'max:30']]);
 
-        $person = User::with('role:id,name')->where('university_id', trim($data['university_id']))->first();
+        [$person, $directory] = $this->findPerson($request, trim($data['university_id']));
         if (! $person) {
-            return response()->json([
-                'message' => 'No TAR UMT account has that ID.',
-                'errors' => ['university_id' => ['No TAR UMT account has that ID.']],
-            ], 422);
+            return $this->notFound($directory);
         }
 
         $existing = EventRegistration::where('event_id', $event->id)->where('user_id', $person->id)->first();
@@ -68,6 +106,7 @@ class WalkInController extends Controller
             // Frozen waiting list: free seats are handed out at the door,
             // including to people from the list who turned up.
             'queue_frozen' => $this->registrations->queueFrozen($event),
+            'directory' => $directory, // 'module1' = answered by Module 1's web service
         ];
     }
 
@@ -81,12 +120,9 @@ class WalkInController extends Controller
             'schedule_id' => ['nullable', 'integer', Rule::exists('event_schedules', 'id')->where('event_id', $event->id)],
         ]);
 
-        $person = User::where('university_id', trim($data['university_id']))->first();
+        [$person, $directory] = $this->findPerson($request, trim($data['university_id']));
         if (! $person) {
-            return response()->json([
-                'message' => 'No TAR UMT account has that ID.',
-                'errors' => ['university_id' => ['No TAR UMT account has that ID.']],
-            ], 422);
+            return $this->notFound($directory);
         }
 
         try {
@@ -117,6 +153,7 @@ class WalkInController extends Controller
             'registration' => $registration->makeHidden('qr_token')->load('user:id,full_name,university_id'),
             'checked_in' => $request->boolean('check_in') && $checkInError === null,
             'check_in_error' => $checkInError,
+            'directory' => $directory,
         ], 201);
     }
 }

@@ -1,5 +1,5 @@
 /**
- * Author: [Your Full Name]
+ * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
  * Description: Module 5 API client reusing the shared Account Management API client (../api/client).
  */
@@ -24,6 +24,9 @@ export const feedbackApi = {
     return client.patch(`/api/feedback/forms/${formId}/reflection`, {
       reflection_notes: reflectionNotes,
     });
+  },
+  sendPendingReminders: async (formId) => {
+    return client.post(`/api/feedback/forms/${formId}/send-reminders`);
   },
   deleteForm: async (formId) => {
     return client.delete(`/api/feedback/forms/${formId}`);

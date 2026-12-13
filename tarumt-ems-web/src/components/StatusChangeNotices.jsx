@@ -12,6 +12,7 @@ import { Alert, Button } from 'react-bootstrap'
 import { Link, useLocation } from 'react-router-dom'
 import client from '../api/client'
 import { useAuth } from '../context/useAuth'
+import { isExternal } from '../lib/feedback'
 import { canAttend, canHelpRun } from '../lib/roles'
 import { acknowledge, diffStatuses } from '../lib/statusChanges'
 
@@ -57,7 +58,9 @@ export default function StatusChangeNotices() {
         <Alert key={n.key} variant={n.variant} className="d-flex flex-wrap align-items-center gap-2 mb-0 py-2" dismissible onClose={() => dismiss([n])}>
           <i className={`bi ${n.icon}`} aria-hidden="true" />
           <span className="me-auto">{n.text}</span>
-          <Link to={n.link} className="small fw-semibold text-reset text-nowrap" onClick={() => dismiss([n])}>{n.linkLabel}</Link>
+          {isExternal(n.link)
+            ? <a href={n.link} className="small fw-semibold text-reset text-nowrap" onClick={() => dismiss([n])}>{n.linkLabel}</a>
+            : <Link to={n.link} className="small fw-semibold text-reset text-nowrap" onClick={() => dismiss([n])}>{n.linkLabel}</Link>}
         </Alert>
       ))}
       {notices.length > 1 && (

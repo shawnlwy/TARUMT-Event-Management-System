@@ -1,10 +1,10 @@
 <?php
 
 /**
- * Author: [Your Full Name]
+ * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
- * Function: 1. Feedback Form Management
- * Description: Handles listing events with feedback forms and CRUD / open-close controls for forms.
+ * Description: Manages event feedback forms (list, create, update, open/close, QR link,
+ *              post-event reflection notes, and reminders for pending attendees).
  */
 
 namespace App\Http\Controllers\Feedback;
@@ -17,8 +17,10 @@ use App\Models\EventRegistration;
 use App\Models\FeedbackForm;
 use App\Models\FeedbackQuestion;
 use App\Models\FeedbackSubmission;
+use App\Models\User;
 use App\Services\Feedback\DefaultOrganizerQuestionsService;
 use App\Services\Feedback\FeedbackAuthorizationService;
+use App\Services\Integration\Module4AttendanceClient;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
@@ -26,14 +28,18 @@ use BaconQrCode\Writer;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 
 class FeedbackFormController extends Controller
 {
     public function __construct(
         private readonly FeedbackAuthorizationService $authService,
-        private readonly DefaultOrganizerQuestionsService $defaultOrganizerQuestions
+        private readonly DefaultOrganizerQuestionsService $defaultOrganizerQuestions,
+        private readonly Module4AttendanceClient $module4Client
     ) {
     }
 
@@ -479,6 +485,172 @@ class FeedbackFormController extends Controller
                 'form_id' => $form->id,
                 'reflection_notes' => $form->reflection_notes,
             ],
+        ]);
+    }
+
+    /**
+     * Send reminder emails to checked-in attendees who have not submitted feedback yet.
+     * Gets the attendee list from Module 4's API first, or falls back to local database records
+     * if Module 4 is offline. Only the event organizer or admin can run this, with a 1-minute cooldown.
+     */
+    public function sendReminders(Request $request, int $formId): JsonResponse
+    {
+        $form = FeedbackForm::with('event.organizer')->find($formId);
+        if (!$form) {
+            return response()->json(['status' => 'error', 'message' => 'Feedback form not found.'], 404);
+        }
+
+        $user = $request->user()->loadMissing('role');
+        if (!$this->authService->canManageEventFeedback($user, $form->event)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Forbidden: Only the event organizer or an admin can send feedback reminders.',
+            ], 403);
+        }
+
+        $isExpired = $form->closes_at !== null && now()->greaterThanOrEqualTo($form->closes_at);
+        if (!$form->is_open || $isExpired) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Cannot send reminders because this feedback form is closed or past its deadline.',
+            ], 422);
+        }
+
+        // Wait 1 minute between reminder sends on the same form so attendees aren't spammed
+        $cooldownKey = "feedback_reminder_cooldown_{$form->id}";
+        if (Cache::has($cooldownKey)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Reminders were just sent for this event. Please wait 1 minute before sending again.',
+            ], 429);
+        }
+
+        // Get checked-in attendee IDs from Module 4's API (or fall back to local records)
+        $remoteAttendees = $this->module4Client->getEventAttendees((int) $form->event_id);
+        if ($remoteAttendees !== null) {
+            $attendeeIds = $remoteAttendees['attendee_user_ids'];
+            $attendeesSource = 'module4_rest_api';
+        } else {
+            $attendeeIds = EventRegistration::query()
+                ->where('event_id', $form->event_id)
+                ->where('status', 'registered')
+                ->whereHas('attendanceLogs')
+                ->pluck('user_id')
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+            $attendeesSource = 'local_fallback';
+        }
+
+        // Remove attendees who already submitted feedback for this event
+        $submittedIds = FeedbackSubmission::query()
+            ->where('form_id', $form->id)
+            ->where('evaluation_type', 'event')
+            ->pluck('user_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->all();
+
+        $pendingIds = array_values(array_diff($attendeeIds, $submittedIds));
+
+        if (empty($pendingIds)) {
+            return response()->json([
+                'status' => 'success',
+                'message' => 'All QR-checked-in attendees have already submitted feedback — no reminders needed.',
+                'data' => [
+                    'form_id' => $form->id,
+                    'pending_count' => 0,
+                    'emails_sent' => 0,
+                    'logged_fallback' => 0,
+                    'attendees_source' => $attendeesSource,
+                    'reminded_names' => [],
+                ],
+            ]);
+        }
+
+        // Look up names and emails of active pending attendees
+        $recipients = User::query()
+            ->whereIn('id', $pendingIds)
+            ->where('status', 'active')
+            ->whereNotNull('email')
+            ->get(['id', 'full_name', 'email']);
+
+        $frontendBase = rtrim((string) env('FRONTEND_URL', 'http://localhost:5173'), '/');
+        $feedbackUrl = "{$frontendBase}/events/{$form->event_id}/feedback";
+        $eventTitle = $form->event?->title ?? "Event #{$form->event_id}";
+        $organizerName = $form->event?->organizer?->full_name ?? 'Event Organizer';
+        $deadlineLine = $form->closes_at
+            ? 'Please submit your feedback before ' . $form->closes_at->timezone('Asia/Kuala_Lumpur')->format('d M Y, h:i A') . ' (MYT).'
+            : 'The feedback form is currently open.';
+
+        $emailsSent = 0;
+        $loggedFallback = 0;
+        $remindedNames = [];
+
+        foreach ($recipients as $recipient) {
+            $remindedNames[] = $recipient->full_name;
+            $subject = "[TAR UMT EMS] Reminder: Share Your Feedback for {$eventTitle}";
+
+            $safeRecipient = e($recipient->full_name);
+            $safeEventTitle = e($eventTitle);
+            $safeFeedbackUrl = e($feedbackUrl);
+            $safeDeadline = e($deadlineLine);
+            $safeOrganizer = e($organizerName);
+
+            $htmlBody = "<div style=\"font-family: Arial, sans-serif; font-size: 14px; line-height: 1.6; color: #222;\">"
+                . "<p>Hi {$safeRecipient},</p>"
+                . "<p>Thank you for attending <strong>&ldquo;{$safeEventTitle}&rdquo;</strong>!<br>"
+                . "Your QR attendance is verified.<br>"
+                . "We would appreciate 2 minutes of your time to share your event feedback and rating:</p>"
+                . "<p>Direct Feedback Link: <a href=\"{$safeFeedbackUrl}\">{$safeFeedbackUrl}</a></p>"
+                . "<p>{$safeDeadline}</p>"
+                . "<p>You can also choose to submit your feedback anonymously.</p>"
+                . "<p>&mdash; TAR UMT Event Management System<br>{$safeOrganizer}</p>"
+                . "</div>";
+
+            try {
+                Mail::html($htmlBody, function ($message) use ($recipient, $subject) {
+                    $message->to($recipient->email)->subject($subject);
+                });
+                $emailsSent++;
+            } catch (\Throwable $e) {
+                $loggedFallback++;
+                Log::warning('Module 5 feedback reminder email failed; logged fallback', [
+                    'form_id' => $form->id,
+                    'event_id' => $form->event_id,
+                    'recipient_id' => $recipient->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        $summaryRecord = [
+            'sent_at' => now()->toIso8601String(),
+            'sent_by' => $user->full_name,
+            'pending_count' => $recipients->count(),
+            'emails_sent' => $emailsSent,
+            'logged_fallback' => $loggedFallback,
+            'attendees_source' => $attendeesSource,
+        ];
+
+        Cache::put($cooldownKey, true, now()->addSeconds(60));
+        Cache::put("feedback_last_reminder_{$form->id}", $summaryRecord, now()->addDays(14));
+
+        Log::info('Module 5 feedback reminders dispatched', array_merge(['form_id' => $form->id, 'event_id' => $form->event_id], $summaryRecord));
+
+        $sourceLabel = $attendeesSource === 'module4_rest_api' ? 'via Module 4 REST API' : 'via local attendance records';
+        $messageText = $emailsSent > 0
+            ? "Feedback reminder sent to {$emailsSent} pending attendee(s) ({$sourceLabel})."
+            : "Reminder queued/logged for {$loggedFallback} pending attendee(s) ({$sourceLabel}).";
+
+        return response()->json([
+            'status' => 'success',
+            'message' => $messageText,
+            'data' => array_merge($summaryRecord, [
+                'form_id' => $form->id,
+                'reminded_names' => $remindedNames,
+            ]),
         ]);
     }
 }

@@ -1,12 +1,8 @@
 /**
- * Author: [Your Full Name]
+ * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
- * Functions: 5. Response Management, 6. Feedback Analysis, 7. Statistics & Visualization, 8. Evaluation Report
- * Enhancements:
- *   - Sentiment Breakdown (Positive / Neutral / Negative) & Top Keywords Cloud
- *   - Official Printable TAR UMT Evaluation Summary Header & Post-Event Reflection Notes / Action Plan
- *   - Anonymous response privacy badges (identity masked server-side for Organizers)
- *   - 4-Observer live telemetry panel
+ * Description: Shows event feedback analytics, rating charts, observer activity, post-event
+ *              reflection notes, pending-attendee reminders, printable summary, and CSV export.
  */
 
 import { useEffect, useState } from 'react';
@@ -28,14 +24,18 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  // Feature #8: Organizer / Admin Reflection Notes & Action Plan
+  // Post-event reflection notes and action plan
   const [reflectionNotes, setReflectionNotes] = useState('');
   const [savingNotes, setSavingNotes] = useState(false);
   const [notesNotice, setNotesNotice] = useState(null);
 
-  // Observer telemetry show-more toggles (default: show 5)
+  // Show 5 alerts/audit rows by default, with Show More toggles
   const [showAllAlerts, setShowAllAlerts] = useState(false);
   const [showAllAudit, setShowAllAudit] = useState(false);
+
+  // Send reminder emails to checked-in attendees who haven't submitted feedback yet
+  const [sendingReminders, setSendingReminders] = useState(false);
+  const [reminderNotice, setReminderNotice] = useState(null);
 
   const loadData = async () => {
     if (!form || !canManage) return;
@@ -65,6 +65,7 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
     setAnalytics(null);
     setResponses([]);
     setNotesNotice(null);
+    setReminderNotice(null);
     setShowAllAlerts(false);
     setShowAllAudit(false);
     loadData();
@@ -119,6 +120,41 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
       await loadData();
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to delete response.');
+    }
+  };
+
+  const handleSendReminders = async () => {
+    if (!form || !analytics) return;
+    const pendingCount = analytics.summary?.pending_feedback_count ?? 0;
+    if (
+      pendingCount > 0 &&
+      !window.confirm(
+        `Send a feedback reminder email (with the direct form link) to ${pendingCount} QR-checked-in attendee(s) who have not submitted feedback yet?`
+      )
+    ) {
+      return;
+    }
+
+    setSendingReminders(true);
+    setReminderNotice(null);
+    try {
+      const res = await feedbackApi.sendPendingReminders(form.id);
+      const data = res.data.data || {};
+      const names = Array.isArray(data.reminded_names) && data.reminded_names.length > 0
+        ? ` Recipients: ${data.reminded_names.join(', ')}.`
+        : '';
+      setReminderNotice({
+        type: 'success',
+        text: `${res.data.message}${names}`,
+      });
+      await loadData();
+    } catch (err) {
+      setReminderNotice({
+        type: 'error',
+        text: err.response?.data?.message || 'Failed to send feedback reminders.',
+      });
+    } finally {
+      setSendingReminders(false);
     }
   };
 
@@ -259,6 +295,10 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
       ) : (
         analytics && (
           <>
+            {reminderNotice && (
+              <div className={`alert alert-${reminderNotice.type} no-print`}>{reminderNotice.text}</div>
+            )}
+
             {/* KPI Summary Cards */}
             <div className="kpi-grid">
               <div className="kpi-card">
@@ -301,6 +341,44 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
                     : ''}
                   )
                 </small>
+
+                {(() => {
+                  const pendingCount = analytics.summary?.pending_feedback_count ?? 0;
+                  const formExpired = Boolean(
+                    analytics.form?.closes_at && new Date(analytics.form.closes_at).getTime() <= Date.now()
+                  );
+                  const formOpen = Boolean(analytics.form?.is_open) && !formExpired;
+                  const lastReminder = analytics.integration?.last_reminder;
+
+                  return (
+                    <div className="mt-xs no-print">
+                      {pendingCount > 0 && formOpen && (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          disabled={sendingReminders}
+                          onClick={handleSendReminders}
+                        >
+                          {sendingReminders
+                            ? 'Sending Reminders...'
+                            : `✉ Remind Pending Attendees (${pendingCount})`}
+                        </button>
+                      )}
+                      {pendingCount > 0 && !formOpen && (
+                        <small className="muted">Reopen form to remind {pendingCount} pending attendee(s).</small>
+                      )}
+                      {pendingCount === 0 && analytics.summary.attended_participants > 0 && (
+                        <small style={{ color: '#67d4c2' }}>✓ All checked-in attendees have responded</small>
+                      )}
+                      {lastReminder?.sent_at && (
+                        <small className="muted" style={{ display: 'block', marginTop: '0.25rem' }}>
+                          Last reminder: {new Date(lastReminder.sent_at).toLocaleString()} ({lastReminder.pending_count}{' '}
+                          sent)
+                        </small>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className="kpi-card">
@@ -372,7 +450,7 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
               </div>
             )}
 
-            {/* Feature #8: Official Evaluation Summary / Organizer Reflection Notes & Action Plan */}
+            {/* Post-Event Reflection Notes & Action Plan */}
             <div className="card">
               <div className="card-header">
                 <div>

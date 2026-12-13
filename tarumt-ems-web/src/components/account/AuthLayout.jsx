@@ -1,3 +1,8 @@
+/**
+ * Author: TAN LI JUN
+ * Module: Module 1 - Account Management
+ */
+
 import '../../styles/auth.css'
 
 const logos = import.meta.glob(

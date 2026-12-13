@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Author: [Your Full Name]
+ * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
  * Description: Manages the fixed default Organizer Evaluation questions (Admin-editable) and
  *              ensures every completed event / feedback form has the standard organizer questions attached.

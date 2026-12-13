@@ -1,5 +1,10 @@
 <?php
 
+/**
+ * Author: TAN LI JUN
+ * Module: Module 1 - Account Management
+ */
+
 namespace App\Services;
 
 use App\Models\User;

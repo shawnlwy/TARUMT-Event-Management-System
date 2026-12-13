@@ -1,12 +1,8 @@
 /**
- * Author: [Your Full Name]
+ * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
- * Functions: 3. Feedback Submission, 4. Event Rating Management
- * Enhancements:
- *   - Fixed mandatory 5-star rating on both Event Feedback and Organizer Evaluation
- *   - Anonymous Feedback toggle (is_anonymous) preserving QR/duplicate checks
- *   - Edit Own Submitted Feedback (PUT /api/feedback/submissions/{id}) firing all 4 Observers
- *   - Live display of all 4 Observers (RatingStatistics, LowRatingAlert, EvaluationAudit, EmailAlert)
+ * Description: Lets participants submit event feedback and approved staff evaluate organizers,
+ *              with optional anonymous mode, edit-own-feedback support, and live observer status.
  */
 
 import { useEffect, useState } from 'react';
@@ -394,7 +390,7 @@ export default function FeedbackSubmissionPanel({
               />
             </label>
 
-            {/* Feature #5: Anonymous Feedback Option */}
+            {/* Anonymous feedback option */}
             <label className="m5-anon-box">
               <input
                 type="checkbox"

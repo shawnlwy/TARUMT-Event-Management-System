@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Author: [Your Full Name]
+ * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
  * Pattern: Observer Pattern (Concrete Observer 4 - Email Alert Notification)
  * Description: Automatically sends an email alert via Laravel Mail when a low rating (<= 2) is submitted
@@ -77,20 +77,28 @@ class EmailAlertObserver implements FeedbackObserverInterface
             : ($payload['user']?->full_name ?? "User #{$submission->user_id}");
 
         $mailSubject = "[TAR UMT EMS] Low Rating Alert ({$submission->overall_rating}/5) - {$event->title}";
-        $body = implode("\n", [
-            "TAR UMT Event Management System — Automated Low-Rating Alert",
-            "------------------------------------------------------------",
-            "Alert Type : {$label} ({$action})",
-            "Event      : {$event->title}",
-            "Rating     : {$submission->overall_rating} / 5",
-            "Reviewer   : {$reviewer}",
-            "Comments   : " . ($submission->comments ?: '(No written comments)'),
-            "",
-            "Please review the evaluation details inside the TAR UMT EMS Feedback & Evaluation dashboard.",
-        ]);
+
+        $safeLabel = e("{$label} ({$action})");
+        $safeEvent = e($event->title);
+        $safeRating = e("{$submission->overall_rating} / 5");
+        $safeReviewer = e($reviewer);
+        $safeComments = nl2br(e($submission->comments ?: '(No written comments)'));
+
+        $htmlBody = '<div style="font-family: Arial, sans-serif; font-size: 14px; line-height: 1.6; color: #222;">'
+            . '<div><strong>TAR UMT Event Management System &mdash; Automated Low-Rating Alert</strong></div>'
+            . '<div style="margin-bottom: 10px;"><strong>-----------------------------------------------------------------------------</strong></div>'
+            . '<table cellpadding="2" cellspacing="0" border="0" style="font-family: Arial, sans-serif; font-size: 14px; color: #222; border-collapse: collapse;">'
+            . '<tr><td style="padding: 2px 10px 2px 0; vertical-align: top; white-space: nowrap;"><strong>Alert Type</strong></td><td style="padding: 2px 8px 2px 0; vertical-align: top;"><strong>:</strong></td><td style="padding: 2px 0; vertical-align: top;">' . $safeLabel . '</td></tr>'
+            . '<tr><td style="padding: 2px 10px 2px 0; vertical-align: top; white-space: nowrap;"><strong>Event</strong></td><td style="padding: 2px 8px 2px 0; vertical-align: top;"><strong>:</strong></td><td style="padding: 2px 0; vertical-align: top;">' . $safeEvent . '</td></tr>'
+            . '<tr><td style="padding: 2px 10px 2px 0; vertical-align: top; white-space: nowrap;"><strong>Rating</strong></td><td style="padding: 2px 8px 2px 0; vertical-align: top;"><strong>:</strong></td><td style="padding: 2px 0; vertical-align: top;">' . $safeRating . '</td></tr>'
+            . '<tr><td style="padding: 2px 10px 2px 0; vertical-align: top; white-space: nowrap;"><strong>Reviewer</strong></td><td style="padding: 2px 8px 2px 0; vertical-align: top;"><strong>:</strong></td><td style="padding: 2px 0; vertical-align: top;">' . $safeReviewer . '</td></tr>'
+            . '<tr><td style="padding: 2px 10px 2px 0; vertical-align: top; white-space: nowrap;"><strong>Comments</strong></td><td style="padding: 2px 8px 2px 0; vertical-align: top;"><strong>:</strong></td><td style="padding: 2px 0; vertical-align: top;">' . $safeComments . '</td></tr>'
+            . '</table>'
+            . '<p style="margin-top: 14px;">Please review the evaluation details inside the TAR UMT EMS Feedback &amp; Evaluation dashboard.</p>'
+            . '</div>';
 
         try {
-            Mail::raw($body, function ($message) use ($recipientEmail, $mailSubject) {
+            Mail::html($htmlBody, function ($message) use ($recipientEmail, $mailSubject) {
                 $message->to($recipientEmail)->subject($mailSubject);
             });
 

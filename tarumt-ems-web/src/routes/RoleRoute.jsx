@@ -1,3 +1,8 @@
+/**
+ * Author: TAN LI JUN
+ * Module: Module 1 - Account Management
+ */
+
 import { Navigate, Outlet } from 'react-router-dom'
 
 import { useAuth } from '../context/useAuth'

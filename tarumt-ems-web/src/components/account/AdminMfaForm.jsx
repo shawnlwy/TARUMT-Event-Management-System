@@ -1,3 +1,8 @@
+/**
+ * Author: TAN LI JUN
+ * Module: Module 1 - Account Management
+ */
+
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import AuthLayout from './AuthLayout'

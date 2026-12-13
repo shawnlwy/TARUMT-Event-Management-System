@@ -1,3 +1,8 @@
+/**
+ * Author: TAN LI JUN
+ * Module: Module 1 - Account Management
+ */
+
 import { useState } from 'react'
 import { getApiError } from '../utils/apiError'
 import { Navigate, Outlet } from 'react-router-dom'

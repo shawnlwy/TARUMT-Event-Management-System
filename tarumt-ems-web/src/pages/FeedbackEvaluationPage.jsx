@@ -1,5 +1,5 @@
 /**
- * Author: [Your Full Name]
+ * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
  * Description: Integrated Module 5 page mounted inside Module 4's Layout, Router, and Sanctum AuthContext.
  *              - Members only see events they are registered for (Participant) or approved as staff for (Event Staff).

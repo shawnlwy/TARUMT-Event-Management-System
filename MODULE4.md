@@ -350,7 +350,41 @@ Laravel backend's `.env` to the base URL of the running backend that serves
 that route (for example, `http://127.0.0.1:8001`). The client appends the API path.
 The service must use the same event and form IDs as Module 4, which checks the
 student's submission in the shared database. If the service is unavailable,
-the ticket still loads with the feedback section hidden.
+the ticket still loads with the feedback section hidden. The reminder under
+the navigation bar links straight to the feedback form, like the ticket's
+button.
+
+The **Analytics** page uses the same service for each ended event's
+`average_rating` and `total_responses`: a Rating column per event, an
+overall average weighted by the number of ratings, and two more CSV columns.
+Events still to come are never asked about; if Module 5 doesn't answer, the
+ratings show as "—" and the rest of the page is unaffected. Code:
+`EventAnalyticsController::ratingOf`.
+
+### Consumed by Module 4 (Module 1 provides this): member search at the walk-in desk
+
+When an organizer types a walk-in's university ID, Module 4 asks Module 1,
+which owns the accounts, who it belongs to — through Module 1's member
+search web service, with the organizer's own login:
+
+```
+GET {MEMBER_SEARCH_URL}?match=university_id&search=24WMR12345
+Authorization: Bearer <the organizer's token>
+X-Request-ID: <uuid>              Module 1 echoes it back as request_id
+X-Request-Timestamp: <ISO 8601>   echoed back as request_timestamp
+
+200 {"request_id": "…", "request_timestamp": "…", "status": "success",
+     "data": [{"id": 7, "university_id": "24WMR12345", "full_name": "…", "faculty": "FOCS"}]}
+```
+
+Module 1 answers only for active member and organizer accounts. Module 4
+accepts the answer only if both values are echoed and the university ID
+matches exactly, then carries on with its own rules (free seat, queue,
+already registered). The lookup and add responses say which was used:
+`"directory": "module1"`, or `"local"` when `MEMBER_SEARCH_URL` isn't set or
+Module 1 is down or answers badly — Module 4 then looks the ID up itself, so
+the desk never stops working. Code: `app/Services/Integration/MemberDirectoryClient.php`,
+`WalkInController`. Tests: `tests/Feature/ModuleConsumptionTest.php`.
 
 The feedback form page address is set separately in the web app's `.env`:
 

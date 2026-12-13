@@ -1,3 +1,8 @@
+/**
+ * Author: TAN LI JUN
+ * Module: Module 1 - Account Management
+ */
+
 import { useEffect, useRef, useState } from 'react'
 import ProfileAvatar from './ProfileAvatar'
 import { useNavigate } from 'react-router-dom'

@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Author: [Your Full Name]
+ * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
  * Pattern: Observer Pattern (Concrete Observer 2 - Low-Rating Alert Notification)
  * Description: Monitors submitted overall ratings and raises organizer alerts for low ratings (<= 2).

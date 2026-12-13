@@ -4,13 +4,16 @@
  * Module 4 - Event Registration & Attendance Management
  * Author:   Wee Jun Ze
  * Function: 2.9 Reminders & Event Analytics
- * Purpose:  Analytics across events: registrations, waiting lists, attendance and no-show rates, CSV export.
+ *           Web Services between modules
+ * Purpose:  Analytics across events: registrations, waiting lists, attendance and no-show rates,
+ *           ratings from Module 5, CSV export.
  */
 
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Event;
+use App\Services\Integration\FeedbackServiceClient;
 use App\Support\Csv;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -27,10 +30,19 @@ use Illuminate\Support\Collection;
  * (Malaysia time). Only published / completed events that take
  * registrations count. Attendance and no-show rates use events that have
  * already ended, so an event still to come never shows as all no-shows.
+ *
+ * Each ended event's average rating comes from Module 5 (Feedback) through
+ * its rating-summary web service (FeedbackServiceClient), so attendance and
+ * how the event was rated sit side by side. If Module 5 isn't configured or
+ * doesn't answer, the rating is simply left blank.
  */
 class EventAnalyticsController extends Controller
 {
     private const TZ = 'Asia/Kuala_Lumpur';
+
+    public function __construct(private FeedbackServiceClient $feedback)
+    {
+    }
 
     public function index(Request $request)
     {
@@ -38,14 +50,17 @@ class EventAnalyticsController extends Controller
         $ended = $rows->where('finished', true);
         $endedRegistered = $ended->sum('registered');
         $endedAttended = $ended->sum('attended');
+        $rated = $rows->whereNotNull('rating');
+        $responses = $rated->sum('rating_responses');
 
-        // Per month / category: seats in ended events and how many of those
-        // came (so an event still to come never reads as all no-shows), plus
-        // the seats in events still to come, shown separately.
+        // Per month / category: total seats, attended, no-show, and seats left
+        // in ended events, plus upcoming seats shown separately.
         $group = fn (Collection $events) => [
             'registered' => $events->sum('registered'),
+            'ended_capacity' => $events->where('finished', true)->sum('max_capacity'),
             'ended_registered' => $events->where('finished', true)->sum('registered'),
             'attended' => $events->where('finished', true)->sum('attended'),
+            'ended_no_show' => max(0, $events->where('finished', true)->sum('registered') - $events->where('finished', true)->sum('attended')),
             'upcoming_registered' => $events->where('finished', false)->sum('registered'),
             'waitlisted' => $events->sum('waitlisted'),
         ];
@@ -59,6 +74,9 @@ class EventAnalyticsController extends Controller
             'no_show' => $endedRegistered - $endedAttended,
             'attendance_rate' => $endedRegistered ? round($endedAttended * 100 / $endedRegistered, 1) : null,
             'no_show_rate' => $endedRegistered ? round(($endedRegistered - $endedAttended) * 100 / $endedRegistered, 1) : null,
+            // Across rated events, weighted by how many people rated each one.
+            'average_rating' => $responses ? round($rated->sum(fn ($r) => $r['rating'] * $r['rating_responses']) / $responses, 2) : null,
+            'rating_responses' => $responses,
             'monthly' => $rows->groupBy('month')->sortKeys()->map($group),
             'categories' => $rows->groupBy('category')->map($group),
             'events' => $rows,
@@ -71,11 +89,12 @@ class EventAnalyticsController extends Controller
 
         return response()->streamDownload(function () use ($rows) {
             $out = fopen('php://output', 'w');
-            fputcsv($out, ['Event', 'Category', 'Month (MYT)', 'Ended', 'Confirmed', 'Waitlisted', 'Cancelled', 'Attended', 'No-show']);
+            fputcsv($out, ['Event', 'Category', 'Month (MYT)', 'Ended', 'Confirmed', 'Waitlisted', 'Cancelled', 'Attended', 'No-show', 'Average rating', 'Ratings']);
             foreach ($rows as $row) {
                 fputcsv($out, array_map(Csv::safe(...), [
                     $row['title'], $row['category'], $row['month'], $row['finished'] ? 'Yes' : 'No',
                     $row['registered'], $row['waitlisted'], $row['cancelled'], $row['attended'], $row['no_show'] ?? 'N/A',
+                    $row['rating'] ?? 'N/A', $row['rating_responses'],
                 ]));
             }
             fclose($out);
@@ -124,6 +143,7 @@ class EventAnalyticsController extends Controller
                     'start' => $start,
                     'month' => $start?->copy()->timezone(self::TZ)->format('Y-m') ?? 'Unscheduled',
                     'finished' => $finished,
+                    'max_capacity' => (int) ($event->max_capacity ?? 0),
                     'registered' => (int) $event->registered,
                     'waitlisted' => (int) $event->waitlisted,
                     'cancelled' => (int) $event->cancelled,
@@ -134,6 +154,24 @@ class EventAnalyticsController extends Controller
             ->filter(fn (array $row) => (! $from || ($row['start'] && $row['start']->gte($from)))
                 && (! $to || ($row['start'] && $row['start']->lte($to))))
             ->sortBy(fn (array $row) => $row['start']?->timestamp ?? PHP_INT_MAX)
-            ->values();
+            ->values()
+            ->map(fn (array $row) => $row + $this->ratingOf($row));
+    }
+
+    /**
+     * Module 5's average rating for an ended event; nothing is asked about
+     * events still to come, which can't have been rated yet.
+     *
+     * @return array{rating: ?float, rating_responses: int}
+     */
+    private function ratingOf(array $row): array
+    {
+        $summary = $row['finished'] ? $this->feedback->forEvent($row['id']) : null;
+        $responses = (int) ($summary['total_responses'] ?? 0);
+
+        return [
+            'rating' => $responses > 0 && is_numeric($summary['average_rating'] ?? null) ? round((float) $summary['average_rating'], 2) : null,
+            'rating_responses' => $responses,
+        ];
     }
 }

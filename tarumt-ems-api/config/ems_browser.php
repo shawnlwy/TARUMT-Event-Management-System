@@ -1,5 +1,10 @@
 <?php
 
+/**
+ * Author: TAN LI JUN
+ * Module: Module 1 - Account Management
+ */
+
 return [
     'skip_admin_mfa' => env('EMS_LOCAL_SKIP_ADMIN_MFA', false),
     'origins' => array_values(array_filter(array_map('trim', explode(',', env(

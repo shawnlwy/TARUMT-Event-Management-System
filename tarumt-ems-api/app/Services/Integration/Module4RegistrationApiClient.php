@@ -1,5 +1,10 @@
 <?php
 
+/**
+ * Author: TAN LI JUN
+ * Module: Module 1 - Account Management
+ */
+
 namespace App\Services\Integration;
 
 use Illuminate\Support\Facades\Http;

@@ -1,3 +1,8 @@
+/**
+ * Author: TAN LI JUN
+ * Module: Module 1 - Account Management
+ */
+
 import { useState } from 'react'
 import AuthLayout from './AuthLayout'
 import '../../styles/mfa.css'

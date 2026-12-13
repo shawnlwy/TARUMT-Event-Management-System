@@ -1,5 +1,10 @@
 <?php
-
+/**
+ * Module 4 - Event Registration & Attendance Management
+ * Author:   Wee Jun Ze
+ * Function: Web Services between modules
+ * Purpose:  Calls Module 5's rating-summary web service to see whether an event's feedback form is open.
+ */
 namespace App\Services\Integration;
 
 use Illuminate\Http\Client\ConnectionException;

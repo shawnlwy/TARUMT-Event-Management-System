@@ -1,3 +1,8 @@
+/**
+ * Author: TAN LI JUN
+ * Module: Module 1 - Account Management
+ */
+
 import { passwordRules } from '../../utils/passwordPolicy'
 
 function PasswordStrength({ password, required = false }) {

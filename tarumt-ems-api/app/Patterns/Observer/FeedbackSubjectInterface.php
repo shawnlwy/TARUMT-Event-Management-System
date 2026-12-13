@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Author: [Your Full Name]
+ * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
  * Pattern: Observer Pattern (Subject Interface)
  * Description: Defines the contract for attaching, detaching, and notifying feedback observers.

@@ -39,4 +39,9 @@ return [
         'summary_url' => env('EVENT_REGISTRATION_SUMMARY_URL'),
     ],
 
+    'attendance' => [
+        'base_url' => env('ATTENDANCE_SERVICE_URL'),
+        'key' => env('ATTENDANCE_SERVICE_KEY'),
+    ],
+
 ];

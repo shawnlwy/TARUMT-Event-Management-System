@@ -1,5 +1,10 @@
 <?php
 
+/**
+ * Author: TAN LI JUN
+ * Module: Module 1 - Account Management
+ */
+
 use App\Http\Controllers\AccountAuditLogController;
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AuthController;
@@ -10,6 +15,7 @@ use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureAdminMfaVerified;
 use App\Http\Controllers\ProfileRegistrationSummaryController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\ProfileAttendanceHistoryController;
 
 Route::post('/register', [AuthController::class, 'register'])
     ->middleware('throttle:10,1,registration-start');
@@ -97,6 +103,9 @@ Route::middleware('auth:sanctum')->group(function () {
         ])->middleware('throttle:15,1,password-change-verify');
 
         Route::get('/profile/registration-summary', [ProfileRegistrationSummaryController::class, 'show'])
+            ->middleware(['role:member,organizer', 'throttle:60,1']);
+
+        Route::get('/profile/attendance-history', [ProfileAttendanceHistoryController::class, 'show'])
             ->middleware(['role:member,organizer', 'throttle:60,1']);
 
         Route::get('/members/search', [

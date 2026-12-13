@@ -1,3 +1,8 @@
+/**
+ * Author: TAN LI JUN
+ * Module: Module 1 - Account Management
+ */
+
 import { useEffect, useRef } from 'react'
 
 function ProfileDialog({ title, children, onClose, busy = false }) {

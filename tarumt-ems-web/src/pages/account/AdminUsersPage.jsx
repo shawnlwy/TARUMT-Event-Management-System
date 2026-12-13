@@ -1,3 +1,8 @@
+/**
+ * Author: TAN LI JUN
+ * Module: Module 1 - Account Management
+ */
+
 import { useEffect, useRef, useState } from 'react'
 
 import { Link, Navigate, useNavigate } from 'react-router-dom'
