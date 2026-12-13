@@ -20,6 +20,14 @@ class EventSchedule extends Model
         'end_datetime'          => 'datetime',
         'teardown_end_datetime' => 'datetime',
     ];
+    protected static function booted(): void
+    {
+        static::creating(function (EventSchedule $schedule): void {
+            $schedule->setup_start_datetime ??= $schedule->start_datetime;
+            $schedule->teardown_end_datetime ??= $schedule->end_datetime;
+        });
+    }
+
     public function event() { return $this->belongsTo(Event::class); }
     public function attendanceLogs() { return $this->hasMany(AttendanceLog::class, 'schedule_id'); }
 

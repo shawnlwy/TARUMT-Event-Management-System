@@ -3,11 +3,14 @@
 namespace App\Http\Requests;
 
 use Carbon\Carbon;
+use App\Http\Requests\Concerns\ValidatesEventSchedule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
 class StoreEventRequest extends FormRequest
 {
+    use ValidatesEventSchedule;
+
     public function authorize(): bool
     {
         return true;
@@ -33,10 +36,10 @@ class StoreEventRequest extends FormRequest
             'submit_now'              => 'sometimes|boolean',
             'schedules'               => $submitNow ? 'required|array|min:1' : 'nullable|array',
             'schedules.*.session_title'         => ($submitNow ? 'required' : 'nullable') . '|string|max:150',
-            'schedules.*.setup_start_datetime'  => 'nullable|date',
             'schedules.*.start_datetime'        => $submitNow ? 'required|date|after:now' : 'nullable|date',
             'schedules.*.end_datetime'          => $submitNow ? 'required|date|after:schedules.*.start_datetime' : 'nullable|date',
-            'schedules.*.teardown_end_datetime' => 'nullable|date',
+            'setup_start_datetime'    => 'nullable|date',
+            'teardown_end_datetime'   => 'nullable|date',
             'schedules.*.notes'                 => 'nullable|string|max:500',
             'previous_event_id'       => 'nullable|exists:events,id',
             'previous_edition_label'  => 'nullable|string|max:50',
@@ -57,16 +60,12 @@ class StoreEventRequest extends FormRequest
             }
 
             foreach ($this->input('schedules', []) as $i => $s) {
-                $setup    = $s['setup_start_datetime'] ?? null;
                 $start    = $s['start_datetime'] ?? null;
                 $end      = $s['end_datetime'] ?? null;
-                $teardown = $s['teardown_end_datetime'] ?? null;
 
                 foreach ([
-                    'setup_start_datetime'  => $setup,
-                    'start_datetime'        => $start,
-                    'end_datetime'          => $end,
-                    'teardown_end_datetime' => $teardown,
+                    'start_datetime' => $start,
+                    'end_datetime'   => $end,
                 ] as $field => $val) {
                     if ($val) {
                         $dt = Carbon::parse($val);
@@ -76,16 +75,12 @@ class StoreEventRequest extends FormRequest
                     }
                 }
 
-                if ($setup && $start && strtotime($setup) > strtotime($start)) {
-                    $validator->errors()->add("schedules.{$i}.setup_start_datetime", 'Setup start must be before or equal to session start.');
-                }
                 if ($start && $end && strtotime($end) <= strtotime($start)) {
                     $validator->errors()->add("schedules.{$i}.end_datetime", 'Each session end time must be after its start time.');
                 }
-                if ($teardown && $end && strtotime($teardown) < strtotime($end)) {
-                    $validator->errors()->add("schedules.{$i}.teardown_end_datetime", 'Teardown end must be after or equal to session end.');
-                }
             }
+
+            $this->validateEventSchedule($validator);
 
             if (!$this->boolean('submit_now') && !$this->hasAnyMeaningfulInput()) {
                 $validator->errors()->add('title', 'Please fill in at least one field before saving as draft.');
@@ -95,7 +90,7 @@ class StoreEventRequest extends FormRequest
 
     protected function hasAnyMeaningfulInput(): bool
     {
-        foreach (['title', 'description', 'category_id', 'banner_url', 'edition_label', 'new_series_name', 'series_id'] as $field) {
+        foreach (['title', 'description', 'category_id', 'banner_url', 'edition_label', 'new_series_name', 'series_id', 'setup_start_datetime', 'teardown_end_datetime'] as $field) {
             $val = $this->input($field);
             if ($val !== null && $val !== '') {
                 return true;
@@ -107,7 +102,7 @@ class StoreEventRequest extends FormRequest
         }
 
         foreach ($this->input('schedules', []) as $s) {
-            foreach (['session_title', 'setup_start_datetime', 'start_datetime', 'end_datetime', 'teardown_end_datetime', 'notes'] as $k) {
+            foreach (['session_title', 'start_datetime', 'end_datetime', 'notes'] as $k) {
                 if (!empty($s[$k])) {
                     return true;
                 }

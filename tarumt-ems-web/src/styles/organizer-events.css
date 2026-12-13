@@ -437,3 +437,110 @@
   margin: 0;
   border-radius: 0;
 }
+
+/* Venue request modal: one venue for the whole event. */
+.organizer-planning .venue-window {
+  background: var(--surface-muted);
+}
+
+.organizer-planning .venue-option-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.organizer-planning .venue-option {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.organizer-planning .venue-option-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.organizer-planning .venue-option-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+/* Organizer event details page */
+.organizer-planning .organizer-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.organizer-planning .organizer-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.organizer-planning .organizer-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.organizer-planning .organizer-summary-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.organizer-planning .organizer-summary-value {
+  font-size: 0.92rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.organizer-planning .organizer-section {
+  margin-bottom: 1rem;
+}
+
+.organizer-planning .organizer-section-title {
+  margin: 0 0 0.5rem;
+}
+
+.organizer-planning .event-detail-window {
+  margin: 0 0 0.5rem;
+}
+
+/* Series grouping on My Events */
+.organizer-series-group { border: 1px solid var(--line, #dde3ea); border-radius: 10px; padding: 0.6rem 0.8rem; margin-bottom: 0.75rem; }
+.organizer-series-group-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; }
+.organizer-series-toggle { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0; background: none; border: 0; }
+.organizer-series-group-body { margin-top: 0.6rem; display: grid; gap: 0.6rem; }
+
+/* Inline "save changes?" bar replacing the form footer when closing with unsaved edits */
+.organizer-planning .unsaved-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.organizer-planning .unsaved-bar-text { font-weight: 600; }
+.organizer-planning .unsaved-bar-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+/* Searchable pickers in series management */
+.search-picker-results { border: 1px solid var(--line, #dde3ea); border-radius: 8px; max-height: 14rem; overflow-y: auto; }
+.search-picker-option { display: block; width: 100%; text-align: left; padding: 0.5rem 0.75rem; background: none; border: 0; border-bottom: 1px solid var(--line, #dde3ea); }
+.search-picker-option:last-child { border-bottom: 0; }
+.search-picker-option:hover, .search-picker-option:focus-visible { background: var(--surface-muted, rgba(0,0,0,0.04)); }

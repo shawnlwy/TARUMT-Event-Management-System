@@ -109,7 +109,10 @@ class FeedbackFormController extends Controller
             ]);
 
         if ($roleName === 'organizer') {
-            $query->where('organizer_id', $user->id);
+            // Own events, plus every edition of a series this organizer owns.
+            $query->where(fn ($q) => $q
+                ->where('organizer_id', $user->id)
+                ->orWhereHas('series', fn ($s) => $s->where('owner_id', $user->id)));
         } elseif ($roleName !== 'admin') {
             $registeredEventIds = EventRegistration::query()
                 ->where('user_id', $user->id)

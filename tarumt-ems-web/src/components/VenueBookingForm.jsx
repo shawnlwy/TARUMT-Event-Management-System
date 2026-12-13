@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import axios from '../api/client'
-import { bookingTimes, bookingTimeValue, clockLabel } from '../lib/venueBookingTimes'
+import { bookingDateTime, bookingTimes, clockLabel } from '../lib/venueBookingTimes'
 import FeedbackDialog from './FeedbackDialog'
 
 export default function VenueBookingForm({ initialVenueId, onCancel, onCreated }) {
@@ -41,8 +41,8 @@ export default function VenueBookingForm({ initialVenueId, onCancel, onCreated }
       const { data } = await axios.post('/api/venue-bookings', {
         venue_id: selected.venue_id,
         event_id: fields.get('event_id') || null,
-        starts_at: startDate + 'T' + bookingTimeValue(start),
-        ends_at: endDate + 'T' + bookingTimeValue(endTime),
+        starts_at: bookingDateTime(startDate, start),
+        ends_at: bookingDateTime(endDate, endTime),
         remarks: fields.get('remarks') || null,
       })
       onCreated(data)

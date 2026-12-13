@@ -26,6 +26,35 @@ class EventSeriesController extends Controller
     }
 
     /**
+     * Search active organizers by name, university ID or e-mail, for picking a
+     * co-organizer or a new owner. Excludes the signed-in user.
+     */
+    public function searchOrganizers(Request $request)
+    {
+        $validated = $request->validate([
+            'q' => 'required|string|min:2|max:100',
+        ]);
+
+        $keyword = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $validated['q']);
+        $pattern = '%'.$keyword.'%';
+
+        $people = User::query()
+            ->where('status', 'active')
+            ->whereHas('role', fn ($q) => $q->where('name', 'organizer'))
+            ->where('id', '!=', $request->user()->id)
+            ->where(function ($q) use ($pattern) {
+                $q->whereRaw("full_name LIKE ? ESCAPE '!'", [$pattern])
+                  ->orWhereRaw("university_id LIKE ? ESCAPE '!'", [$pattern])
+                  ->orWhereRaw("email LIKE ? ESCAPE '!'", [$pattern]);
+            })
+            ->orderBy('full_name')
+            ->limit(10)
+            ->get(['id', 'full_name', 'university_id', 'email', 'faculty']);
+
+        return response()->json(['data' => $people]);
+    }
+
+    /**
      * Grant another verified Organizer permission to create editions under this series.
      */
     public function grantCoOrganizer(Request $request, EventSeries $series)

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import api, { getErrorMessage } from '../api/client'
 import PageHeader from '../components/PageHeader'
 import StatusBadge from '../components/StatusBadge'
+import EventPartialDetail from '../components/EventPartialDetail'
 import { formatDate, formatTime } from '../lib/format'
 
 function currentMonth() {
@@ -21,6 +22,7 @@ export default function CalendarPage({ notify }) {
   const [filters, setFilters] = useState(range)
   const [dates, setDates] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [selected, setSelected] = useState(null) // { event, sessions } for the partial detail view
 
   useEffect(() => {
     const controller = new AbortController()
@@ -75,13 +77,19 @@ export default function CalendarPage({ notify }) {
                 .sort((a, b) => a.session.start_datetime.localeCompare(b.session.start_datetime))
                 .map(({ event, session }) => <tr key={session.id}>
                   <td>{formatTime(session.start_datetime)} – {formatTime(session.end_datetime)}</td>
-                  <td><strong>{event.title}</strong><br /><small>{session.session_title || event.category?.name}</small></td>
+                  <td>
+                    <button type="button" className="subtle p-0 text-start fw-semibold" onClick={() => setSelected({ event, sessions: dates[day].find((item) => item.event.id === event.id)?.sessions ?? [session] })}>
+                      {event.title}
+                    </button>
+                    <br /><small>{session.session_title || event.category?.name}</small>
+                  </td>
                   <td>{event.organizer?.full_name ?? '—'}</td>
                   <td><StatusBadge status={event.status} /></td>
                 </tr>)}</tbody>
             </table></div>
           </section>
         ))}
+      {selected && <EventPartialDetail event={selected.event} sessions={selected.sessions} onClose={() => setSelected(null)} />}
     </main>
   )
 }
