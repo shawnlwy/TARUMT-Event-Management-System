@@ -2,6 +2,25 @@ import { useEffect, useRef, useState } from 'react'
 import api, { getErrorMessage, toInputDateTime } from '../api/client'
 import { readImageFilesAsBase64 } from '../api/imageUtils'
 import DateTime30Input from './DateTime30Input'
+import { nowKey, scheduleBounds, validateSchedule } from '../lib/eventScheduleRules'
+
+// Server error keys that map to a field in this form. Anything else is shown as a general message.
+const KNOWN_FIELD = /^(title|category_id|description|registration_deadline|setup_start_datetime|teardown_end_datetime|schedules(\.\d+\.(session_title|start_datetime|end_datetime|notes))?)$/
+
+function splitServerErrors(data) {
+  const fields = {}
+  const general = []
+  Object.entries(data?.errors || {}).forEach(([key, messages]) => {
+    const message = Array.isArray(messages) ? messages[0] : String(messages)
+    if (KNOWN_FIELD.test(key)) fields[key] = message
+    else general.push(message)
+  })
+  return { fields, general }
+}
+
+function FieldError({ message }) {
+  return message ? <div className="field-error" aria-live="polite">{message}</div> : null
+}
 
 const emptySession = () => ({
   session_title: '',
@@ -140,6 +159,17 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [autoSaveNote, setAutoSaveNote] = useState('')
+  const [serverErrors, setServerErrors] = useState({})
+  const [submitAttempted, setSubmitAttempted] = useState(false)
+  const bodyRef = useRef(null)
+
+  // Recomputed on every render so the pickers and messages always reflect the current values.
+  const now = nowKey()
+  const bounds = scheduleBounds(form, schedules, now)
+  const clientErrors = validateSchedule(form, schedules, { submit: submitAttempted, now })
+  const fieldErrors = { ...serverErrors, ...clientErrors }
+  const fieldError = (key) => fieldErrors[key]
+  const fieldClass = (key) => 'form-group' + (fieldErrors[key] ? ' has-error' : '')
 
   const dirtyRef = useRef(false)
   const autoSavedRef = useRef(false)
@@ -154,11 +184,13 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
 
   const updateForm = (patch) => {
     markDirty()
+    setServerErrors({})
     setForm((prev) => ({ ...prev, ...patch }))
   }
 
   const updateSession = (idx, field, value) => {
     markDirty()
+    setServerErrors({})
     setSchedules((prev) => prev.map((s, i) => (i === idx ? { ...s, [field]: value } : s)))
   }
 
@@ -178,6 +210,7 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
   useEffect(() => {
     if (!canAutoSave || !dirtyRef.current || saving) return
     if (!hasMeaningfulInput(form, schedules, bannerImages)) return
+    if (Object.keys(validateSchedule(form, schedules, { submit: false, now: nowKey() })).length) return
 
     const timer = setTimeout(() => {
       const currentId = draftIdRef.current
@@ -210,8 +243,22 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
     }
   }
 
+  const focusFirstError = () => {
+    setTimeout(() => {
+      bodyRef.current?.querySelector('.has-error')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }, 0)
+  }
+
   const handleSubmit = async (submitNow) => {
     setError('')
+    setServerErrors({})
+    if (submitNow) setSubmitAttempted(true)
+
+    if (Object.keys(validateSchedule(form, schedules, { submit: submitNow, now: nowKey() })).length) {
+      focusFirstError()
+      return
+    }
+
     setSaving(true)
     try {
       const currentId = draftIdRef.current
@@ -231,7 +278,11 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
       }
       onSaved()
     } catch (err) {
-      setError(getErrorMessage(err, 'Failed to save event.'))
+      const { fields, general } = splitServerErrors(err?.response?.data)
+      setServerErrors(fields)
+      if (general.length) setError(general.join(' '))
+      else if (!Object.keys(fields).length) setError(getErrorMessage(err, 'Failed to save event.'))
+      if (Object.keys(fields).length) focusFirstError()
     } finally {
       setSaving(false)
     }
@@ -250,15 +301,16 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
           </button>
         </div>
 
-        <div className="modal-body">
+        <div className="modal-body" ref={bodyRef}>
           {error && <div className="alert alert-error">{error}</div>}
 
           <div className="form-row">
-            <div className="form-group">
+            <div className={fieldClass('title')}>
               <label>Title (Required to submit)</label>
               <input value={form.title} onChange={(e) => updateForm({ title: e.target.value })} placeholder="e.g. AI Innovation Day" />
+              <FieldError message={fieldError('title')} />
             </div>
-            <div className="form-group">
+            <div className={fieldClass('category_id')}>
               <label>Category (Required to submit)</label>
               <select value={form.category_id} onChange={(e) => updateForm({ category_id: e.target.value })}>
                 <option value="">Select category (optional for draft)</option>
@@ -268,12 +320,14 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
                   </option>
                 ))}
               </select>
+              <FieldError message={fieldError('category_id')} />
             </div>
           </div>
 
-          <div className="form-group">
+          <div className={fieldClass('description')}>
             <label>Description (Min 20 chars to submit)</label>
             <textarea rows={3} value={form.description} onChange={(e) => updateForm({ description: e.target.value })} />
+            <FieldError message={fieldError('description')} />
           </div>
 
           <div className="form-row">
@@ -308,12 +362,16 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
                     onChange={(e) => updateForm({ max_capacity: e.target.value })}
                   />
                 </div>
-                <div className="form-group">
-                  <label>Registration Deadline (30-min slots; must be before first session starts)</label>
+                <div className={fieldClass('registration_deadline')}>
+                  <label>Registration Deadline (must be before first session starts)</label>
                   <DateTime30Input
                     value={form.registration_deadline}
+                    min={bounds.registration_deadline.min}
+                    max={bounds.registration_deadline.max}
+                    invalid={Boolean(fieldError('registration_deadline'))}
                     onChange={(val) => updateForm({ registration_deadline: val })}
                   />
+                  <FieldError message={fieldError('registration_deadline')} />
                 </div>
               </>
             )}
@@ -387,19 +445,27 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
           <div className="session-box">
             <strong style={{ fontSize: '0.92rem' }}>Event Setup &amp; Teardown (required, applies to all sessions)</strong>
             <div className="form-row">
-              <div className="form-group">
+              <div className={fieldClass('setup_start_datetime')}>
                 <label>Setup Start * (on or before first session start)</label>
                 <DateTime30Input
                   value={form.setup_start_datetime}
+                  min={bounds.setup_start_datetime.min}
+                  max={bounds.setup_start_datetime.max}
+                  invalid={Boolean(fieldError('setup_start_datetime'))}
                   onChange={(val) => updateForm({ setup_start_datetime: val })}
                 />
+                <FieldError message={fieldError('setup_start_datetime')} />
               </div>
-              <div className="form-group">
+              <div className={fieldClass('teardown_end_datetime')}>
                 <label>Teardown End * (on or after last session end)</label>
                 <DateTime30Input
                   value={form.teardown_end_datetime}
+                  min={bounds.teardown_end_datetime.min}
+                  max={bounds.teardown_end_datetime.max}
+                  invalid={Boolean(fieldError('teardown_end_datetime'))}
                   onChange={(val) => updateForm({ teardown_end_datetime: val })}
                 />
+                <FieldError message={fieldError('teardown_end_datetime')} />
               </div>
             </div>
           </div>
@@ -418,6 +484,7 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
                 + Add Session
               </button>
             </div>
+            <FieldError message={fieldError('schedules')} />
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
               {schedules.map((s, idx) => (
@@ -438,9 +505,10 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
                     )}
                   </div>
                   <div className="form-row">
-                    <div className="form-group">
+                    <div className={fieldClass(`schedules.${idx}.session_title`)}>
                       <label>Session Title</label>
                       <input value={s.session_title} onChange={(e) => updateSession(idx, 'session_title', e.target.value)} />
+                      <FieldError message={fieldError(`schedules.${idx}.session_title`)} />
                     </div>
                     <div className="form-group">
                       <label>Notes</label>
@@ -448,19 +516,27 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
                     </div>
                   </div>
                   <div className="form-row">
-                    <div className="form-group">
+                    <div className={fieldClass(`schedules.${idx}.start_datetime`)}>
                       <label>Start Datetime</label>
                       <DateTime30Input
                         value={s.start_datetime}
+                        min={bounds[`schedules.${idx}.start_datetime`].min}
+                        max={bounds[`schedules.${idx}.start_datetime`].max}
+                        invalid={Boolean(fieldError(`schedules.${idx}.start_datetime`))}
                         onChange={(val) => updateSession(idx, 'start_datetime', val)}
                       />
+                      <FieldError message={fieldError(`schedules.${idx}.start_datetime`)} />
                     </div>
-                    <div className="form-group">
+                    <div className={fieldClass(`schedules.${idx}.end_datetime`)}>
                       <label>End Datetime</label>
                       <DateTime30Input
                         value={s.end_datetime}
+                        min={bounds[`schedules.${idx}.end_datetime`].min}
+                        max={bounds[`schedules.${idx}.end_datetime`].max}
+                        invalid={Boolean(fieldError(`schedules.${idx}.end_datetime`))}
                         onChange={(val) => updateSession(idx, 'end_datetime', val)}
                       />
+                      <FieldError message={fieldError(`schedules.${idx}.end_datetime`)} />
                     </div>
                   </div>
                 </div>
