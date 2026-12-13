@@ -1,18 +1,36 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Dropdown } from 'react-bootstrap'
 import api, { formatDateTime, getErrorMessage } from '../api/client'
 import EventDetailModal from '../components/EventDetailModal'
 import EventFormModal from '../components/EventFormModal'
 import EventImagesModal from '../components/EventImagesModal'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import ResourceBookingModal from '../components/ResourceBookingModal'
 import VenueBookingModal from '../components/VenueBookingModal'
-import StatusBadge from '../components/StatusBadge'
+import EventCover from '../components/EventCover'
+import PageHeader from '../components/PageHeader'
+import VenuePagination from '../components/VenuePagination'
+import { eventStatusNotice } from '../lib/eventStatusNotice'
+import '../styles/venue.css'
+import '../styles/organizer-events.css'
 
 export default function EventPlanningPage({ notify }) {
   const [events, setEvents] = useState([])
   const [categories, setCategories] = useState([])
   const [seriesList, setSeriesList] = useState([])
-  const [statusFilter, setStatusFilter] = useState('')
+  const [filters, setFilters] = useSearchParams()
+  const statusFilter = filters.get('status') ?? ''
+  const search = filters.get('q') ?? ''
+  const phase = filters.get('phase') ?? ''
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+  const [pagination, setPagination] = useState(null)
+  const [refresh, setRefresh] = useState(0)
+
+  function updateFilters(values) {
+    setFilters(Object.fromEntries(Object.entries(values).filter(([, value]) => value)), { replace: true })
+    setPage(1)
+  }
   const [loading, setLoading] = useState(true)
 
   const [detailEvent, setDetailEvent] = useState(null)
@@ -21,38 +39,30 @@ export default function EventPlanningPage({ notify }) {
   const [imagesEvent, setImagesEvent] = useState(null)
   const [venueEvent, setVenueEvent] = useState(null)
 
-  const fetchMyEvents = useCallback(async () => {
-    try {
-      const params = { per_page: 20 }
-      if (statusFilter) params.status = statusFilter
-      const { data } = await api.get('/my-events', { params })
-      setEvents(data.data || [])
-    } catch (err) {
-      notify(getErrorMessage(err, 'Failed to load your events.'), 'error')
-    } finally {
-      setLoading(false)
-    }
-  }, [statusFilter, notify])
+  const fetchMyEvents = () => setRefresh((value) => value + 1)
 
   useEffect(() => {
-    let active = true
-    const params = { per_page: 20 }
-    if (statusFilter) params.status = statusFilter
+    const controller = new AbortController()
+    const params = { per_page: pageSize, page, status: statusFilter, search: search.trim(), phase }
     api
-      .get('/my-events', { params })
+      .get('/my-events', { params, signal: controller.signal })
       .then(({ data }) => {
-        if (active) setEvents(data.data || [])
+        if (data.last_page < page) {
+          setPage(data.last_page)
+          return
+        }
+        setEvents(data.data || [])
+        setPagination(data)
       })
       .catch((err) => {
-        if (active) notify(getErrorMessage(err, 'Failed to load your events.'), 'error')
+        if (!controller.signal.aborted) notify(getErrorMessage(err, 'Failed to load your events.'), 'error')
       })
       .finally(() => {
-        if (active) setLoading(false)
+        if (!controller.signal.aborted) setLoading(false)
       })
-    return () => {
-      active = false
-    }
-  }, [statusFilter, notify])
+    return () => controller.abort()
+  }, [notify, page, pageSize, phase, refresh, search, statusFilter])
+
 
   useEffect(() => {
     api.get('/categories').then(({ data }) => setCategories(data.data || [])).catch(() => {})
@@ -81,23 +91,23 @@ export default function EventPlanningPage({ notify }) {
   }
 
   return (
-    <div>
-      <div className="page-header">
-        <div>
-          <h1 className="page-title">My Events</h1>
-          <p className="page-subtitle">
-            Stage 1: Propose &amp; get event approved. Stage 2: Book &amp; return resources after approval.
-          </p>
-        </div>
-        <button className="btn btn-primary" onClick={() => setFormModal({ event: null })}>
-          + Propose Event
-        </button>
-      </div>
+    <div className="organizer-events-page">
+      <PageHeader title="My Events" subtitle="Plan your events and manage venues, resources, registrations and attendance."
+        actions={<button type="button" className="btn btn-primary" onClick={() => setFormModal({ event: null })}>
+          <i className="bi bi-plus-lg me-2" aria-hidden="true" />Propose Event
+        </button>} />
 
-      <div className="card filter-bar">
-        <div className="form-group" style={{ maxWidth: 240 }}>
-          <label>Filter by Status</label>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+      <div className="venue-module">
+      <section className="directory venue-filter-panel" aria-label="Event Filters">
+        <div className="fields filters admin-category-filter">
+          <label>Event Name<input type="search" value={search} onChange={(e) => updateFilters({ q: e.target.value, status: statusFilter, phase })} /></label>
+          <label>Event Phase<select value={phase} onChange={(e) => updateFilters({ q: search, status: statusFilter, phase: e.target.value })}>
+            <option value="">All Phases</option>
+            <option value="upcoming">Upcoming</option>
+            <option value="live">Happening Now</option>
+            <option value="past">Past</option>
+          </select></label>
+          <label>Status<select value={statusFilter} onChange={(e) => updateFilters({ q: search, status: e.target.value, phase })}>
             <option value="">All Statuses</option>
             <option value="draft">Draft</option>
             <option value="pending_approval">Pending Approval</option>
@@ -107,121 +117,132 @@ export default function EventPlanningPage({ notify }) {
             <option value="completed">Completed</option>
             <option value="suspended">Suspended</option>
             <option value="cancelled">Cancelled</option>
-          </select>
+          </select></label>
+          <button type="button" className="btn btn-secondary" onClick={() => updateFilters({})}>Clear Filters</button>
         </div>
+      </section>
       </div>
 
       {loading ? (
         <div className="card empty-state">Loading your events...</div>
       ) : events.length === 0 ? (
-        <div className="card empty-state">No events found. Click "+ Propose Event" to get started.</div>
+        <div className="card empty-state">No events match these filters.</div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-          {events.map((ev) => {
-            const canEdit = ['draft', 'revision_requested'].includes(ev.status)
-            const canDelete = ev.status === 'draft'
-            const canUnsubmit = ev.status === 'pending_approval'
-            const canPublish = ev.status === 'approved'
-            const canBookResources = ['approved', 'published', 'suspended'].includes(ev.status)
-            const canComplete = ['approved', 'published'].includes(ev.status)
-            const canCancel = ['pending_approval', 'revision_requested', 'approved', 'published'].includes(ev.status)
+        <div className="organizer-event-list">
+          {events.map((event) => {
+            const notice = eventStatusNotice(event)
+            const session = event.schedules?.[0]
+            const status = event.status
+            const editable = ['draft', 'revision_requested'].includes(status)
+            const running = ['approved', 'published'].includes(status)
+            const ticketed = event.requires_registration !== false
+            const name = event.title || 'Untitled Draft'
+            const registrationUrl = '/events/' + event.id
+            const tools = [
+              status !== 'cancelled' && {
+                icon: 'images', label: 'Images', count: (event.banner_images?.length ?? 0) + (event.gallery_images?.length ?? 0),
+                onClick: () => setImagesEvent(event),
+              },
+              running && event.requires_venue !== false && {
+                icon: 'geo-alt', label: 'Venue', count: event.venue_bookings?.length ?? 0, onClick: () => setVenueEvent(event),
+              },
+              (running || status === 'suspended') && {
+                icon: 'boxes', label: 'Resources', count: event.resource_allocations?.length ?? 0, onClick: () => setResourceEvent(event),
+              },
+              (running || status === 'completed') && {
+                icon: 'person-badge', label: 'Staff',
+                count: event.pending_staff_count > 0 ? event.pending_staff_count + ' Pending' : event.staff?.length ?? 0,
+                to: registrationUrl + '/participants?tab=staff',
+              },
+              ticketed && { icon: 'people', label: 'Participants', to: registrationUrl + '/participants' },
+              ticketed && status === 'published' && { icon: 'qr-code-scan', label: 'Check-In', to: registrationUrl + '/check-in' },
+              ticketed && { icon: 'bar-chart', label: 'Attendance Report', to: registrationUrl + '/report' },
+            ].filter(Boolean)
+            const transitions = [
+              editable && { icon: 'pencil', label: 'Edit Event', onClick: () => setFormModal({ event }) },
+              editable && {
+                icon: 'send', label: 'Submit for Approval',
+                onClick: () => runAction('patch', registrationUrl + '/submit', {}, 'Submitted for admin approval.'),
+              },
+              status === 'pending_approval' && {
+                icon: 'arrow-return-left', label: 'Withdraw to Draft',
+                onClick: () => runAction('patch', registrationUrl + '/unsubmit', {}, 'Event withdrawn back to draft.'),
+              },
+              status === 'approved' && {
+                icon: 'broadcast', label: 'Publish Event',
+                onClick: () => runAction('patch', registrationUrl + '/publish', {}, 'Event published!'),
+              },
+              running && {
+                icon: 'check-circle', label: 'Complete Event',
+                onClick: () => runAction('patch', registrationUrl + '/complete', {}, 'Event marked as completed!'),
+              },
+              status === 'draft' && { icon: 'trash', label: 'Delete Draft', danger: true, onClick: () => handleDeleteDraft(event) },
+              (running || ['pending_approval', 'revision_requested'].includes(status)) && {
+                icon: 'x-circle', label: 'Cancel Event', danger: true, onClick: () => handleCancel(event),
+              },
+            ].filter(Boolean)
 
             return (
-              <div key={ev.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
-                  <div>
-                    <div className="actions-row" style={{ marginBottom: '0.3rem' }}>
-                      <StatusBadge status={ev.status} />
-                      {ev.category?.name && <span className="badge badge-indigo">{ev.category.name}</span>}
-                      {ev.series?.name && <span className="badge badge-slate">{ev.series.name}</span>}
-                    </div>
-                    <h3 style={{ margin: 0 }}>{ev.title || '(Untitled Draft)'}</h3>
-                    {ev.schedules?.[0] && (
-                      <div className="muted" style={{ marginTop: '0.2rem' }}>
-                        First session: {formatDateTime(ev.schedules[0].start_datetime)} ({ev.schedules.length} session
-                        {ev.schedules.length > 1 ? 's' : ''})
-                      </div>
-                    )}
+              <article key={event.id} className="organizer-event-card">
+                <EventCover event={event} variant="thumb" />
+                <div className="organizer-event-content">
+                  <div className="organizer-event-meta">
+                    <span className="organizer-event-status" data-status={status}>
+                      {status.replaceAll('_', ' ')}
+                    </span>
+                    {[event.category?.name, event.series?.name].filter(Boolean).join(' · ')}
                   </div>
-
-                  <div className="actions-row">
-                    <button className="btn btn-secondary btn-sm" onClick={() => setDetailEvent(ev)}>
-                      Details
-                    </button>
-                    {ev.status !== 'cancelled' && (
-                      <button className="btn btn-secondary btn-sm" onClick={() => setImagesEvent(ev)}>
-                        Images ({(ev.banner_images?.length || 0) + (ev.gallery_images?.length || 0)})
-                      </button>
-                    )}
-                    {canEdit && (
-                      <>
-                        <button className="btn btn-secondary btn-sm" onClick={() => setFormModal({ event: ev })}>
-                          Edit
-                        </button>
-                        <button
-                          className="btn btn-primary btn-sm"
-                          onClick={() => runAction('patch', `/events/${ev.id}/submit`, {}, 'Submitted for admin approval.')}
-                        >
-                          Submit
-                        </button>
-                      </>
-                    )}
-                    {canUnsubmit && (
-                      <button
-                        className="btn btn-warning btn-sm"
-                        onClick={() => runAction('patch', `/events/${ev.id}/unsubmit`, {}, 'Event withdrawn back to draft.')}
-                      >
-                        Unsubmit
-                      </button>
-                    )}
-                    {canPublish && (
-                      <button
-                        className="btn btn-success btn-sm"
-                        onClick={() => runAction('patch', `/events/${ev.id}/publish`, {}, 'Event published!')}
-                      >
-                        Publish
-                      </button>
-                    )}
-                    {['approved', 'published'].includes(ev.status) && ev.requires_venue !== false && (
-                      <button className="btn btn-primary btn-sm" onClick={() => setVenueEvent(ev)}>
-                        Venue ({ev.venue_bookings?.length || 0})
-                      </button>
-                    )}
-                    {canBookResources && (
-                      <button className="btn btn-primary btn-sm" onClick={() => setResourceEvent(ev)}>
-                        Resources ({ev.resource_allocations?.length || 0})
-                      </button>
-                    )}
-                    {['approved', 'published', 'completed'].includes(ev.status) && (
-                      <Link className="btn btn-secondary btn-sm" to={`/events/${ev.id}/participants?tab=staff`}>
-                        Staff ({ev.staff?.length || 0})
-                      </Link>
-                    )}
-                    {canComplete && (
-                      <button
-                        className="btn btn-success btn-sm"
-                        onClick={() => runAction('patch', `/events/${ev.id}/complete`, {}, 'Event marked as completed!')}
-                      >
-                        Complete Event
-                      </button>
-                    )}
-                    {canDelete && (
-                      <button className="btn btn-danger btn-sm" onClick={() => handleDeleteDraft(ev)}>
-                        Delete Draft
-                      </button>
-                    )}
-                    {canCancel && (
-                      <button className="btn btn-danger btn-sm" onClick={() => handleCancel(ev)}>
-                        Cancel
-                      </button>
-                    )}
-                  </div>
+                  <h2>{name}</h2>
+                  <p className="organizer-event-date">
+                    <i className="bi bi-calendar3" aria-hidden="true" />
+                    {session?.start_datetime ? formatDateTime(session.start_datetime) : 'No date set'}
+                    {event.schedules?.length > 1 && ' · ' + event.schedules.length + ' sessions'}
+                  </p>
+                  {notice && <p className="organizer-event-notice">
+                    <i className="bi bi-info-circle" aria-hidden="true" />{notice.title}
+                  </p>}
+                  {ticketed && <dl className="organizer-event-stats">
+                    <div><dt>Registered</dt><dd>{event.registered_count}{event.max_capacity > 0 && <small> / {event.max_capacity}</small>}</dd></div>
+                    <div><dt>Waitlisted</dt><dd>{event.waitlisted_count}</dd></div>
+                    <div><dt>Checked In</dt><dd>{event.checked_in_count}</dd></div>
+                    <div><dt>Cancelled</dt><dd>{event.cancelled_count}</dd></div>
+                  </dl>}
                 </div>
-              </div>
+                <div className="organizer-event-actions">
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDetailEvent(event)}>
+                    <i className="bi bi-eye" aria-hidden="true" />{notice ? 'View Status Details' : 'View Details'}
+                  </button>
+                  {tools.length + transitions.length > 0 && (
+                    <Dropdown align="end">
+                      <Dropdown.Toggle id={'organizer-event-actions-' + event.id} variant="secondary" size="sm" aria-label={'More actions for ' + name}>
+                        <i className="bi bi-three-dots" aria-hidden="true" />
+                      </Dropdown.Toggle>
+                      <Dropdown.Menu>
+                        {[tools, transitions].map((group, index) => group.length > 0 && (
+                          <div key={index}>
+                            {index === 1 && tools.length > 0 && <Dropdown.Divider />}
+                            {group.map(({ icon, label, count, danger, to, onClick }) => (
+                              <Dropdown.Item key={label} as={to ? Link : 'button'} to={to} onClick={onClick} className={danger ? 'text-danger' : undefined}>
+                                <i className={'bi bi-' + icon} aria-hidden="true" />
+                                {label}{count !== undefined && <small>{count}</small>}
+                              </Dropdown.Item>
+                            ))}
+                          </div>
+                        ))}
+                      </Dropdown.Menu>
+                    </Dropdown>
+                  )}
+                </div>
+              </article>
             )
           })}
         </div>
       )}
+
+      {pagination?.total > 0 && <div className="venue-module organizer-event-pagination"><VenuePagination label="My Events Pagination" page={pagination.current_page}
+        lastPage={pagination.last_page} pageSize={pagination.per_page} firstRecord={(pagination.from ?? 1) - 1}
+        visibleCount={events.length} total={pagination.total}
+        onSizeChange={(size) => { setPageSize(size); setPage(1) }} onPageChange={setPage} /></div>}
 
       {detailEvent && <EventDetailModal event={detailEvent} onClose={() => setDetailEvent(null)} />}
 

@@ -3,6 +3,8 @@
 namespace App\States\Event;
 
 use App\Models\Event;
+use App\Models\EventStatusChange;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -50,6 +52,28 @@ abstract class EventState
         throw new HttpException(422, "Cannot suspend an event while its status is '{$this->event->status}'.");
     }
 
+    protected function transitionTo(string $status, array $attributes = [], ?string $remarks = null, ?int $actorId = null): void
+    {
+        $this->event->getConnection()->transaction(function () use ($status, $attributes, $remarks, $actorId) {
+            $current = $this->event->newQuery()->lockForUpdate()->findOrFail($this->event->getKey());
+            abort_if($current->status !== $this->event->getRawOriginal('status'), 409, 'The event status changed. Refresh and try again.');
+
+            $actorId ??= auth()->id();
+            $actor = $actorId === null ? null : User::find($actorId);
+
+            $this->event->update(['status' => $status] + $attributes);
+            EventStatusChange::create([
+                'event_id' => $current->id,
+                'event_title' => $current->title,
+                'actor_id' => $actor?->id,
+                'actor_name' => $actor?->full_name,
+                'previous_status' => $current->status,
+                'new_status' => $status,
+                'remarks' => $remarks,
+            ]);
+        });
+    }
+
     protected function submitIfEligible(): void
     {
         if (!$this->event->category_id) {
@@ -81,16 +105,13 @@ abstract class EventState
             }
         }
 
-        $this->event->update(['status' => 'pending_approval']);
+        $this->transitionTo('pending_approval');
     }
 
     protected function suspendWithRelease(string $reason): void
     {
         DB::transaction(function () use ($reason) {
-            $this->event->update([
-                'status'            => 'suspended',
-                'suspension_reason' => $reason,
-            ]);
+            $this->transitionTo('suspended', ['suspension_reason' => $reason], $reason);
 
             $this->event->venueBookings()
                 ->whereIn('status', ['pending', 'approved'])
@@ -126,6 +147,6 @@ abstract class EventState
             throw new HttpException(422, 'Cannot complete an event until all allocated resources are returned and confirmed (or confirmed missing).');
         }
 
-        $this->event->update(['status' => 'completed']);
+        $this->transitionTo('completed');
     }
 }

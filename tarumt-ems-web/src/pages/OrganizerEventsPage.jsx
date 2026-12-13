@@ -13,6 +13,8 @@ import AppliedFilters from '../components/AppliedFilters'
 import EmptyState from '../components/EmptyState'
 import EventCover from '../components/EventCover'
 import PageHeader from '../components/PageHeader'
+import EventPlanningWorkspace from '../components/EventPlanningWorkspace'
+import EventPlanningPage from './EventPlanningPage'
 import PageLoading from '../components/PageLoading'
 import { useAuth } from '../context/useAuth'
 import { dateParts, formatDateTime } from '../lib/format'
@@ -40,6 +42,11 @@ function phaseOf(e, now) {
  * most (seats filled, queue, check-ins) and one click to each tool.
  */
 export default function OrganizerEventsPage() {
+  const { user } = useAuth()
+  return roleOf(user) === 'admin' ? <AttendanceEventsPage /> : <EventPlanningWorkspace Page={EventPlanningPage} />
+}
+
+function AttendanceEventsPage() {
   const { user } = useAuth()
   const isAdmin = roleOf(user) === 'admin'
   const [events, setEvents] = useState([])

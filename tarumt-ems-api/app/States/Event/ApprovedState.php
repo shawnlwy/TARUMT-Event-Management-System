@@ -14,18 +14,12 @@ class ApprovedState extends EventState
             abort(422, 'Please book and get an approved venue before publishing this event.');
         }
 
-        $this->event->update([
-            'status'       => 'published',
-            'published_at' => now(),
-        ]);
+        $this->transitionTo('published', ['published_at' => now()]);
     }
 
     public function cancel(string $reason): void
     {
-        $this->event->update([
-            'status'              => 'cancelled',
-            'cancellation_reason' => $reason,
-        ]);
+        $this->transitionTo('cancelled', ['cancellation_reason' => $reason], $reason);
     }
 
     public function complete(): void

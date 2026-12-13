@@ -1,8 +1,11 @@
 import { formatDateTime } from '../api/client'
 import StatusBadge from './StatusBadge'
+import { eventStatusNotice } from '../lib/eventStatusNotice'
 
 export default function EventDetailModal({ event, onClose }) {
   if (!event) return null
+
+  const statusNotice = eventStatusNotice(event)
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -27,17 +30,13 @@ export default function EventDetailModal({ event, onClose }) {
         </div>
 
         <div className="modal-body">
-          {event.cancellation_reason && (
-            <div className="alert alert-error">
-              <strong>Cancellation / Rejection Reason:</strong> {event.cancellation_reason}
+          {statusNotice && (
+            <div className="alert alert-warning" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+              <strong className="d-block">{statusNotice.title}</strong>
+              {statusNotice.reason}
             </div>
           )}
 
-          {event.suspension_reason && (
-            <div className="alert alert-error">
-              <strong>Suspension Reason:</strong> {event.suspension_reason}
-            </div>
-          )}
 
           {event.banner_images?.length > 0 && (
             <div>

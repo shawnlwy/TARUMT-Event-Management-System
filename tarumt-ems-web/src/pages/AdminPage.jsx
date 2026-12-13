@@ -5,6 +5,7 @@ import api, { formatDateTime, getErrorMessage } from '../api/client'
 import EventDetailModal from '../components/EventDetailModal'
 import StatusBadge from '../components/StatusBadge'
 import AdminEventDirectory from '../components/AdminEventDirectory'
+import AdminEventStatusChanges from '../components/AdminEventStatusChanges'
 import PageHeader from '../components/PageHeader'
 import { useUi } from '../context/useUi'
 import '../styles/venue.css'
@@ -16,6 +17,7 @@ const eventSections = [
   ['events', 'All Events'],
   ['pending', 'Pending Proposals'],
   ['venues', 'Venue Bookings'],
+  ['status-changes', 'Event Status Changes'],
 ]
 
 async function loadEvents(unified, signal) {
@@ -235,6 +237,7 @@ export default function AdminPage({ notify, unified = false }) {
         {tab === 'categories' && !initialLoading && <AdminEventCategories categories={categories} onChanged={loadAll} />}
         {tab === 'pending' && !initialLoading && <AdminEventProposals proposals={pendingEvents} onChanged={loadAll} />}
         {tab === 'venues' && !initialLoading && <AdminEventVenueBookings bookings={venueBookings} onChanged={loadAll} />}
+        {tab === 'status-changes' && <AdminEventStatusChanges />}
       </> : <>
       <div className="page-header">
         <div>

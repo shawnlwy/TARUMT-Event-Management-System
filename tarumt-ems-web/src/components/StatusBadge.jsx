@@ -14,7 +14,7 @@ const VARIANTS = {
 }
 
 export default function StatusBadge({ status, position }) {
-  const v = VARIANTS[status] ?? { bg: 'secondary', label: status, icon: 'bi-question-circle' }
+  const v = VARIANTS[status] ?? { bg: 'secondary', label: status?.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()), icon: 'bi-question-circle' }
 
   return (
     <Badge bg={v.bg} pill>

@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\EventCategoryController;
 use App\Http\Controllers\Api\EventController;
 use App\Http\Controllers\Api\EventImageController;
 use App\Http\Controllers\Api\EventSeriesController;
+use App\Http\Controllers\Api\EventStatusChangeController;
 use App\Http\Controllers\Api\ResourceController;
 use App\Http\Controllers\Api\VenueBookingController;
 use Illuminate\Support\Facades\Route;
@@ -46,6 +47,7 @@ Route::middleware(['auth:sanctum', 'account.active', 'admin.mfa'])->group(functi
 
     Route::prefix('admin')->middleware('role:admin')->group(function () {
         Route::get('/events', [EventController::class, 'adminIndex']);
+        Route::get('/events/status-changes', [EventStatusChangeController::class, 'index']);
         Route::get('/events/pending', [EventApprovalController::class, 'pendingList']);
         Route::patch('/events/{id}/review', [EventApprovalController::class, 'review']);
         Route::patch('/events/{id}/suspend', [EventController::class, 'suspend']);

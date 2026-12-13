@@ -54,7 +54,7 @@ class EventController extends Controller
         $query = Event::with([
             'category',
             'series:id,name,status,owner_id',
-            'schedules',
+            'schedules' => fn ($q) => $q->orderBy('start_datetime'),
             'bannerImages',
             'galleryImages',
             'resourceAllocations.resource',
@@ -62,6 +62,13 @@ class EventController extends Controller
             'staff',
             'approvals.admin:id,full_name',
         ])
+            ->withCount([
+                'registrations as registered_count' => fn ($q) => $q->where('status', 'registered'),
+                'registrations as waitlisted_count' => fn ($q) => $q->where('status', 'waitlisted'),
+                'registrations as cancelled_count' => fn ($q) => $q->where('status', 'cancelled'),
+                'registrations as checked_in_count' => fn ($q) => $q->where('status', 'registered')->whereHas('attendanceLogs'),
+                'staff as pending_staff_count' => fn ($q) => $q->where('status', 'pending'),
+            ])
             ->where(function ($q) use ($userId) {
                 $q->where('organizer_id', $userId)
                 ->orWhereHas('series', fn ($sq) => $sq->where('owner_id', $userId));
@@ -70,6 +77,21 @@ class EventController extends Controller
         if ($request->filled('status')) {
             $query->where('status', $request->status);
         }
+
+        $phase = $request->query('phase');
+        $now = now();
+
+        match ($phase) {
+            'upcoming' => $query->where('status', '!=', 'cancelled')
+                ->whereDoesntHave('schedules', fn ($q) => $q->where('start_datetime', '<=', $now)),
+            'live' => $query->where('status', '!=', 'cancelled')
+                ->whereHas('schedules', fn ($q) => $q->where('start_datetime', '<=', $now))
+                ->whereHas('schedules', fn ($q) => $q->where('end_datetime', '>=', $now)),
+            'past' => $query->where(fn ($q) => $q->where('status', 'cancelled')
+                ->orWhere(fn ($q) => $q->has('schedules')
+                    ->whereDoesntHave('schedules', fn ($q) => $q->where('end_datetime', '>=', $now)))),
+            default => null,
+        };
 
         $this->applyFilters($query, $request);
 

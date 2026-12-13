@@ -11,9 +11,6 @@ class RevisionRequestedState extends EventState
 
     public function cancel(string $reason): void
     {
-        $this->event->update([
-            'status'              => 'cancelled',
-            'cancellation_reason' => $reason,
-        ]);
+        $this->transitionTo('cancelled', ['cancellation_reason' => $reason], $reason);
     }
 }
