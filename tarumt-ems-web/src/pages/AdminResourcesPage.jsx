@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import api, { getErrorMessage } from '../api/client'
 import AdminResourceBookings from '../components/AdminResourceBookings'
 import PageHeader from '../components/PageHeader'
+import ResourceFormModal from '../components/ResourceFormModal'
 import VenuePagination from '../components/VenuePagination'
 import { useUi } from '../context/useUi'
 import { BOOKED_STATUSES, approvedQuantity } from '../lib/resourceAllocationFlow'
@@ -26,9 +28,12 @@ async function fetchAllocations(signal) {
   }
 }
 
+const SECTIONS = [
+  ['resources', 'Resources'],
+  ['bookings', 'Bookings & returns'],
+]
 const statuses = { available: 'Available', maintenance: 'Maintenance', retired: 'Retired' }
 const emptyFilters = { name: '', category: '', status: '' }
-const emptyForm = { name: '', category: '', total_quantity: 1, status: 'available' }
 const columns = [
   ['name', 'Resource Name'], ['category', 'Category'], ['total_quantity', 'Total Quantity'], ['status', 'Status'],
 ]
@@ -36,12 +41,15 @@ const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: tr
 
 export default function AdminResourcesPage() {
   const { confirm, notify } = useUi()
+  const [params, setParams] = useSearchParams()
+  const section = SECTIONS.some(([value]) => value === params.get('view')) ? params.get('view') : 'resources'
+  const setSection = (value) => setParams({ view: value }, { replace: true })
+
   const [resources, setResources] = useState(null)
   const [loadError, setLoadError] = useState('')
   const [filters, setFilters] = useState(emptyFilters)
-  const [form, setForm] = useState(emptyForm)
-  const [editingId, setEditingId] = useState(null)
-  const [busy, setBusy] = useState(false)
+  const [formTarget, setFormTarget] = useState(null) // null = closed, 'new' = create, resource = edit
+  const [busyId, setBusyId] = useState(null)
   const [sort, setSort] = useState({ field: 'name', direction: 'ascending' })
   const [pageSize, setPageSize] = useState(10)
   const [requestedPage, setRequestedPage] = useState(1)
@@ -74,7 +82,7 @@ export default function AdminResourcesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Per resource: quantity currently out (approved and not yet closed) and requests waiting for review.
+  // Per resource: quantity currently out and requests waiting for review.
   const usage = useMemo(() => {
     const map = new Map()
     ;(allocations ?? []).forEach((allocation) => {
@@ -86,6 +94,11 @@ export default function AdminResourcesPage() {
     return map
   }, [allocations])
 
+  const categories = useMemo(
+    () => [...new Set((resources ?? []).map((resource) => resource.category).filter(Boolean))].sort(collator.compare),
+    [resources],
+  )
+
   const visibleResources = (resources ?? [])
     .filter((resource) => resource.name.toLowerCase().includes(filters.name.trim().toLowerCase()))
     .filter((resource) => !filters.category || resource.category === filters.category)
@@ -94,7 +107,6 @@ export default function AdminResourcesPage() {
       const order = collator.compare(a[sort.field] ?? '', b[sort.field] ?? '')
       return (sort.direction === 'ascending' ? order : -order) || a.id - b.id
     })
-  const categories = [...new Set((resources ?? []).map((resource) => resource.category).filter(Boolean))].sort(collator.compare)
   const lastPage = Math.max(1, Math.ceil(visibleResources.length / pageSize))
   const page = Math.min(requestedPage, lastPage)
   const firstRecord = (page - 1) * pageSize
@@ -105,60 +117,35 @@ export default function AdminResourcesPage() {
     setRequestedPage(1)
   }
 
-  function changeField(event) {
-    const { name, value } = event.target
-    setForm((current) => ({ ...current, [name]: value }))
-  }
-
-  function resetForm() {
-    setEditingId(null)
-    setForm(emptyForm)
-  }
-
-  async function saveResource(event) {
-    event.preventDefault()
-    if (busy || !form.name.trim()) return
-    setBusy(true)
-    const payload = { ...form, name: form.name.trim(), category: form.category.trim() || null, total_quantity: Number(form.total_quantity) }
-    try {
-      const { data } = editingId
-        ? await api.put(`/admin/resources/${editingId}`, payload)
-        : await api.post('/admin/resources', payload)
-      setResources((current) => [...current.filter((resource) => resource.id !== data.resource.id), data.resource])
-      notify(editingId ? 'Resource updated.' : 'Resource created.')
-      resetForm()
-    } catch (error) {
-      notify(getErrorMessage(error, 'Could not save the resource.'), 'error')
-    } finally {
-      setBusy(false)
-    }
+  const handleSaved = (saved, isEdit) => {
+    setResources((current) => [...(current ?? []).filter((resource) => resource.id !== saved.id), saved])
+    setFormTarget(null)
+    if (isEdit) loadBookings()
   }
 
   async function deleteResource(resource) {
-    if (busy) return
+    if (busyId) return
     const accepted = await confirm({
       title: 'Delete Resource',
-      message: `Delete ${resource.name}?`,
+      message: `Delete ${resource.name}? This is blocked if it has active bookings.`,
       confirmLabel: 'Delete Resource',
       danger: true,
     })
     if (!accepted) return
-    setBusy(true)
+    setBusyId(resource.id)
     try {
       await api.delete(`/admin/resources/${resource.id}`)
       setResources((current) => current.filter((item) => item.id !== resource.id))
-      if (editingId === resource.id) resetForm()
       notify('Resource deleted.')
     } catch (error) {
       notify(getErrorMessage(error, 'Could not delete the resource.'), 'error')
     } finally {
-      setBusy(false)
+      setBusyId(null)
     }
   }
 
-  return (
-    <main className="venue-module admin-resource-page">
-      <PageHeader title="Resources" subtitle="Manage equipment, inventory quantities and resource availability." />
+  const resourceView = (
+    <>
       <section className="directory venue-filter-panel" aria-label="Resource Filters">
         <div className="fields filters admin-resource-grid">
           <label>Resource Name<input type="search" value={filters.name} onChange={(event) => filter('name', event.target.value)} /></label>
@@ -177,24 +164,13 @@ export default function AdminResourcesPage() {
           <button type="button" className="subtle" onClick={() => { setFilters(emptyFilters); setRequestedPage(1) }}>Clear Filters</button>
         </div>
       </section>
-      <section className="directory venue-filter-panel" aria-label={editingId ? 'Edit Resource' : 'Add Resource'}>
-        <form onSubmit={saveResource}>
-          <fieldset className="fields filters admin-resource-form" disabled={busy || resources === null}>
-            <label>Resource Name<input id="resource-name" name="name" value={form.name} maxLength={120} onChange={changeField} required /></label>
-            <label>Category<input name="category" value={form.category} maxLength={80} onChange={changeField} /></label>
-            <label>Total Quantity<input name="total_quantity" type="number" min={editingId ? 0 : 1} step="1" value={form.total_quantity} onChange={changeField} required /></label>
-            <label>Status
-              <select name="status" value={form.status} onChange={changeField}>
-                {Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select>
-            </label>
-            <div className="admin-resource-form-actions">
-              {editingId && <button type="button" onClick={resetForm}>Cancel</button>}
-              <button className="primary" type="submit">{editingId ? 'Save Changes' : 'Add Resource'}</button>
-            </div>
-          </fieldset>
-        </form>
-      </section>
+
+      <div className="resource-inline-row" style={{ justifyContent: 'flex-end', margin: '0.75rem 0' }}>
+        <button type="button" className="primary" onClick={() => setFormTarget('new')} disabled={resources === null}>
+          <i className="bi bi-plus-lg" aria-hidden="true" /> Add resource
+        </button>
+      </div>
+
       <section className="directory" aria-label="Resource List">
         {loadError ? <p className="list-message" role="alert">{loadError}</p>
           : resources === null ? <p className="list-message" role="status">Loading resources…</p> : <>
@@ -224,12 +200,10 @@ export default function AdminResourcesPage() {
                     <td>{allocations === null ? '…' : usage.get(resource.id)?.booked ?? 0}</td>
                     <td>{allocations === null ? '…' : usage.get(resource.id)?.awaiting ?? 0}</td>
                     <td><div className="venue-row-actions">
-                      <button type="button" title="Edit" aria-label={`Edit ${resource.name}`} disabled={busy} onClick={() => {
-                        setEditingId(resource.id)
-                        setForm({ name: resource.name, category: resource.category ?? '', total_quantity: resource.total_quantity, status: resource.status })
-                        document.getElementById('resource-name')?.focus()
-                      }}><i className="bi bi-pencil" aria-hidden="true" /></button>
-                      <button type="button" className="danger" title="Delete" aria-label={`Delete ${resource.name}`} disabled={busy}
+                      <button type="button" title="Edit" aria-label={`Edit ${resource.name}`} disabled={busyId === resource.id} onClick={() => setFormTarget(resource)}>
+                        <i className="bi bi-pencil" aria-hidden="true" />
+                      </button>
+                      <button type="button" className="danger" title="Delete" aria-label={`Delete ${resource.name}`} disabled={busyId === resource.id}
                         onClick={() => deleteResource(resource)}><i className="bi bi-trash" aria-hidden="true" /></button>
                     </div></td>
                   </tr>
@@ -241,21 +215,43 @@ export default function AdminResourcesPage() {
               onSizeChange={setPageSize} onPageChange={setRequestedPage} />}
           </>}
       </section>
-      <section className="directory" aria-label="Resource Bookings">
-        <div className="resource-inline-row" style={{ justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-          <h3 className="resource-section-title">Bookings &amp; returns</h3>
-          <button type="button" className="subtle" onClick={() => loadBookings()}>Refresh</button>
-        </div>
-        {bookingError && <p className="list-message" role="alert">{bookingError}</p>}
-        {allocations === null && !bookingError
-          ? <p className="list-message" role="status">Loading bookings…</p>
-          : allocations && <AdminResourceBookings
-            allocations={allocations}
-            resources={resources ?? []}
-            notify={notify}
-            onChanged={() => loadBookings()}
-          />}
-      </section>
+    </>
+  )
+
+  const bookingsView = (
+    <section className="directory" aria-label="Resource Bookings">
+      {bookingError && <p className="list-message" role="alert">{bookingError}</p>}
+      {allocations === null && !bookingError
+        ? <p className="list-message" role="status">Loading bookings…</p>
+        : allocations && <AdminResourceBookings
+          allocations={allocations}
+          resources={resources ?? []}
+          notify={notify}
+          onChanged={() => loadBookings()}
+        />}
+    </section>
+  )
+
+  return (
+    <main className="venue-module admin-resource-page">
+      <PageHeader title="Resources" subtitle="Manage equipment, inventory quantities, bookings and returns." />
+
+      <nav className="venue-tabs admin-event-tabs" aria-label="Resource Sections">
+        {SECTIONS.map(([value, label]) => (
+          <button key={value} type="button" aria-pressed={section === value} onClick={() => setSection(value)}>{label}</button>
+        ))}
+      </nav>
+
+      {section === 'resources' ? resourceView : bookingsView}
+
+      {formTarget && (
+        <ResourceFormModal
+          resource={formTarget === 'new' ? null : formTarget}
+          categories={categories}
+          onClose={() => setFormTarget(null)}
+          onSaved={handleSaved}
+        />
+      )}
     </main>
   )
 }

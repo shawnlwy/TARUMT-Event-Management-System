@@ -14,6 +14,7 @@ import '../styles/resource-flow.css'
 
 const OPEN_FILTER = 'open'
 const ALL_FILTER = 'all'
+const CONFIRM_FILTER = 'confirm'
 
 // Each row: an allocation plus { event: { id, title, status, organizer } }.
 export default function AdminResourceBookings({ allocations, resources, onChanged, notify }) {
@@ -34,6 +35,7 @@ export default function AdminResourceBookings({ allocations, resources, onChange
       .filter((a) => {
         if (statusFilter === ALL_FILTER) return true
         if (statusFilter === OPEN_FILTER) return ['pending', 'approved', 'collected', 'returned_pending', 'missing_pending', 'missing'].includes(a.status)
+        if (statusFilter === CONFIRM_FILTER) return ['returned_pending', 'missing_pending'].includes(a.status)
         return a.status === statusFilter
       })
       .filter((a) => !term || (a.event?.title ?? '').toLowerCase().includes(term) || (a.resource?.name ?? '').toLowerCase().includes(term))
@@ -155,8 +157,31 @@ export default function AdminResourceBookings({ allocations, resources, onChange
     )
   }
 
+  const stageCounts = useMemo(() => {
+    const count = (...statuses) => allocations.filter((a) => statuses.includes(a.status)).length
+    return [
+      ['pending', 'Needs approval', count('pending')],
+      ['approved', 'To be collected', count('approved')],
+      ['collected', 'With organizer', count('collected')],
+      ['confirm', 'Needs confirmation', count('returned_pending', 'missing_pending')],
+    ]
+  }, [allocations])
+
+  const pickStage = (value) => {
+    setStatusFilter(value)
+    setRequestedPage(1)
+  }
+
   return (
     <div>
+      <div className="resource-summary" aria-label="Booking stages">
+        {stageCounts.map(([value, label, total]) => (
+          <button key={value} type="button" className="resource-summary-chip" aria-pressed={statusFilter === value}
+            onClick={() => pickStage(value)} style={{ cursor: 'pointer' }}>
+            {label}<strong>{total}</strong>
+          </button>
+        ))}
+      </div>
       <div className="resource-inline-row" style={{ marginBottom: '0.75rem' }}>
         <label className="resource-inline-row">
           <span className="muted">Resource</span>
@@ -170,6 +195,7 @@ export default function AdminResourceBookings({ allocations, resources, onChange
           <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setRequestedPage(1) }}>
             <option value={OPEN_FILTER}>Open (needs action or in use)</option>
             <option value={ALL_FILTER}>All statuses</option>
+            <option value={CONFIRM_FILTER}>Needs confirmation</option>
             {STATUS_ORDER.map((status) => <option key={status} value={status}>{ALLOCATION_STATUSES[status].label}</option>)}
           </select>
         </label>

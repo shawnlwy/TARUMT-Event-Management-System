@@ -80,3 +80,15 @@
 .resource-empty {
   padding: 0.75rem 0;
 }
+
+.field-error {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.8rem;
+  color: var(--danger-text, #b42318);
+}
+
+.form-group input[aria-invalid='true'],
+.form-group select[aria-invalid='true'] {
+  border-color: var(--danger-text, #b42318);
+}

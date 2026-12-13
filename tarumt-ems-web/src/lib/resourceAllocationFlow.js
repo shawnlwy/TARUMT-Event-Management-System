@@ -79,10 +79,11 @@ export function clampReturned(allocation, value) {
 }
 
 // Actions an organizer may take on an allocation, per API state.
+// Collecting items is recorded by the admin only, so it is not offered here.
 export function organizerActions(allocation) {
   switch (allocation.status) {
     case 'approved':
-      return ['collect', 'withdraw']
+      return ['withdraw']
     case 'collected':
       return ['return', 'missing']
     case 'missing':
