@@ -12,7 +12,9 @@ use Illuminate\Http\Request;
 
 class VenueBookingController extends Controller
 {
-    public function __construct(protected VenueBookingService $venueService) {}
+    public function __construct(protected VenueBookingService $venueService)
+    {
+    }
 
     public function index(Request $request, int $id)
     {
@@ -22,8 +24,11 @@ class VenueBookingController extends Controller
         $data = $request->validate(['schedule_id' => ['nullable', 'integer']]);
 
         return response()->json([
-            'data' => $this->venueService->availableFor($event, $data['schedule_id'] ?? null)->map(fn ($venue) => $venue->only([
-                'venue_id', 'venue_name', 'max_capacity', 'floor',
+            'data' => $this->venueService->availableFor($event, $data['schedule_id'] ?? null)->map(fn($venue) => $venue->only([
+                'venue_id',
+                'venue_name',
+                'max_capacity',
+                'floor',
             ])),
         ]);
     }
@@ -36,9 +41,9 @@ class VenueBookingController extends Controller
         }
 
         $validated = $request->validate([
-            'schedule_id'    => 'nullable|integer',
-            'venue_id'       => 'required|integer|exists:venues,venue_id',
-            'remarks'        => 'nullable|string|max:500',
+            'schedule_id' => 'nullable|integer',
+            'venue_id' => 'required|integer|exists:venues,venue_id',
+            'remarks' => 'nullable|string|max:500',
         ]);
 
         $booking = $this->venueService->createBooking(
@@ -158,11 +163,13 @@ class VenueBookingController extends Controller
 
         $conflicts = $availability->pendingConflicts($booking)->load(['venue:venue_id,venue_name', 'event:id,title']);
 
-        return response()->json(['data' => $conflicts->map(fn (VenueBooking $conflict) => [
-            'id' => $conflict->id,
-            'venue_name' => $conflict->venue?->venue_name,
-            'event_title' => $conflict->event?->title,
-        ])]);
+        return response()->json([
+            'data' => $conflicts->map(fn(VenueBooking $conflict) => [
+                'id' => $conflict->id,
+                'venue_name' => $conflict->venue?->venue_name,
+                'event_title' => $conflict->event?->title,
+            ])
+        ]);
     }
 
 
@@ -174,12 +181,13 @@ class VenueBookingController extends Controller
     {
         if ($request->user()->role?->name !== 'admin') {
             return response()->json([
-            'auto_rejected_ids' => $rejectedIds,'message' => 'Unauthorized: Admin access required.'], 403);
+                'message' => 'Unauthorized: Admin access required.'
+            ], 403);
         }
 
         $validated = $request->validate([
             'decision' => 'required|in:approved,rejected',
-            'remarks'  => 'nullable|string|max:500',
+            'remarks' => 'nullable|string|max:500',
             'confirmed_conflict_ids' => ['sometimes', 'array', 'list'],
             'confirmed_conflict_ids.*' => ['integer', 'distinct', 'min:1'],
         ]);
