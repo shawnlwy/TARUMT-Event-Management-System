@@ -167,6 +167,28 @@ class ResourceController extends Controller
     }
 
     /**
+     * Organizer: Withdraw a pending or approved resource allocation with a required reason.
+     * PATCH /api/resource-allocations/{allocation}/withdraw
+     */
+    public function withdraw(Request $request, EventResourceAllocation $allocation)
+    {
+        if (!$allocation->event->canBeManagedBy($request->user())) {
+            return response()->json(['message' => 'Unauthorized: You do not own this event.'], 403);
+        }
+
+        $validated = $request->validate([
+            'reason' => 'required|string|min:3|max:500',
+        ]);
+
+        $allocation->state()->withdraw($validated['reason'], $request->user()->id);
+
+        return response()->json([
+            'message'    => 'Resource allocation withdrawn.',
+            'allocation' => $allocation->fresh(['resource', 'event']),
+        ]);
+    }
+
+    /**
      * Admin: Create a new resource.
      * POST /api/admin/resources
      */

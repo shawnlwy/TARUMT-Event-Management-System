@@ -70,4 +70,9 @@ class PendingAllocationState extends ResourceAllocationState
             'quantity_approved' => 0,
         ]);
     }
+
+    public function withdraw(string $reason, ?int $actorId = null): void
+    {
+        $this->performWithdraw($reason, $actorId);
+    }
 }

@@ -17,7 +17,7 @@ class EventResourceAllocation extends Model
     protected $fillable = [
         'event_id', 'resource_id', 'quantity_requested',
         'quantity_approved', 'quantity_returned', 'quantity_missing',
-        'start_datetime', 'end_datetime', 'status'
+        'start_datetime', 'end_datetime', 'status', 'withdraw_reason'
     ];
     protected $casts = [
         'quantity_requested' => 'integer',

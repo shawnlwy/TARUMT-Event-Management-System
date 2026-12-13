@@ -10,4 +10,9 @@ class ApprovedAllocationState extends ResourceAllocationState
             'status' => 'collected',
         ]);
     }
+
+    public function withdraw(string $reason, ?int $actorId = null): void
+    {
+        $this->performWithdraw($reason, $actorId);
+    }
 }

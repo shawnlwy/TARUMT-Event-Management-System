@@ -37,6 +37,7 @@ Route::middleware(['auth:sanctum', 'account.active', 'admin.mfa'])->group(functi
         Route::patch('/resource-allocations/{allocation}/collect', [ResourceController::class, 'collect']);
         Route::patch('/resource-allocations/{allocation}/return', [ResourceController::class, 'submitReturn']);
         Route::patch('/resource-allocations/{allocation}/missing', [ResourceController::class, 'markMissing']);
+        Route::patch('/resource-allocations/{allocation}/withdraw', [ResourceController::class, 'withdraw']);
         Route::post('/events/{id}/venue-bookings', [VenueBookingController::class, 'store']);
         Route::get('/series', [EventSeriesController::class, 'index']);
         Route::post('/series/{series}/co-organizers', [EventSeriesController::class, 'grantCoOrganizer']);

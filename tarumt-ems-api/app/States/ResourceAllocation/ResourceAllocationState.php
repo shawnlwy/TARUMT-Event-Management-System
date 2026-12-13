@@ -3,6 +3,7 @@
 namespace App\States\ResourceAllocation;
 
 use App\Models\EventResourceAllocation;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -38,6 +39,19 @@ abstract class ResourceAllocationState
     public function markMissing(?int $quantityMissing = null): void
     {
         throw new HttpException(422, "Cannot mark a resource allocation as missing while its status is '{$this->allocation->status}'.");
+    }
+
+    public function withdraw(string $reason, ?int $actorId = null): void
+    {
+        throw new HttpException(422, "Cannot withdraw a resource allocation while its status is '{$this->allocation->status}'.");
+    }
+
+    protected function performWithdraw(string $reason, ?int $actorId = null): void
+    {
+        $this->allocation->update([
+            'status'          => 'withdrawn',
+            'withdraw_reason' => $reason,
+        ]);
     }
 
     /**
