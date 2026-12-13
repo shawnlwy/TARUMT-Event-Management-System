@@ -10,6 +10,7 @@ import { useUi } from '../../context/useUi'
 import { profileApi } from '../../api/profileApi'
 import { getApiError } from '../../utils/apiError'
 import EventSummary from '../../components/account/EventSummary'
+import AttendanceHistory from '../../components/account/AttendanceHistory'
 
 function DraftPhotoPreview({ file }) {
   const imageRef = useRef(null)
@@ -431,7 +432,13 @@ function ProfilePage() {
         />
       )}
 
-      {user.role?.name !== 'admin' && <EventSummary key={user.id} />}
+      {user.role?.name !== 'admin' && (
+        <EventSummary key={`summary-${user.id}`} />
+      )}
+
+      {['member', 'organizer'].includes(user.role?.name) && (
+        <AttendanceHistory key={`attendance-${user.id}`} />
+      )}
     </div>
   )
 }
