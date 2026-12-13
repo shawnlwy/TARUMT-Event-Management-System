@@ -1,12 +1,8 @@
 /**
  * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
- * Functions: 5. Response Management, 6. Feedback Analysis, 7. Statistics & Visualization, 8. Evaluation Report
- * Enhancements:
- *   - Sentiment Breakdown (Positive / Neutral / Negative) & Top Keywords Cloud
- *   - Official Printable TAR UMT Evaluation Summary Header & Post-Event Reflection Notes / Action Plan
- *   - Anonymous response privacy badges (identity masked server-side for Organizers)
- *   - 4-Observer live telemetry panel
+ * Description: Shows event feedback analytics, rating charts, observer activity, post-event
+ *              reflection notes, pending-attendee reminders, printable summary, and CSV export.
  */
 
 import { useEffect, useState } from 'react';
@@ -28,16 +24,16 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  // Feature #8: Organizer / Admin Reflection Notes & Action Plan
+  // Post-event reflection notes and action plan
   const [reflectionNotes, setReflectionNotes] = useState('');
   const [savingNotes, setSavingNotes] = useState(false);
   const [notesNotice, setNotesNotice] = useState(null);
 
-  // Observer telemetry show-more toggles (default: show 5)
+  // Show 5 alerts/audit rows by default, with Show More toggles
   const [showAllAlerts, setShowAllAlerts] = useState(false);
   const [showAllAudit, setShowAllAudit] = useState(false);
 
-  // Send Feedback Reminder to Pending Attendees (consumes Module 4 /attendees REST API)
+  // Send reminder emails to checked-in attendees who haven't submitted feedback yet
   const [sendingReminders, setSendingReminders] = useState(false);
   const [reminderNotice, setReminderNotice] = useState(null);
 
@@ -454,7 +450,7 @@ export default function AnalyticsReportPanel({ selectedItem, currentUser, onRefr
               </div>
             )}
 
-            {/* Feature #8: Official Evaluation Summary / Organizer Reflection Notes & Action Plan */}
+            {/* Post-Event Reflection Notes & Action Plan */}
             <div className="card">
               <div className="card-header">
                 <div>

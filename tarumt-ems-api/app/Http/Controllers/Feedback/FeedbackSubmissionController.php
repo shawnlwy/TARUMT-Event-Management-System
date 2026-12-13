@@ -3,12 +3,9 @@
 /**
  * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
- * Functions: 3. Feedback Submission, 4. Event Rating Management, 5. Feedback Response Management
- * Enhancements:
- *   - Supports Anonymous Feedback (is_anonymous) while keeping user_id for QR/duplicate integrity.
- *   - Allows members to edit their own feedback/evaluation while open, notifying all 4 Observers ('updated').
- *   - Wires all 4 Concrete Observers: RatingStatisticsObserver, LowRatingAlertObserver,
- *     EvaluationAuditObserver, and EmailAlertObserver.
+ * Description: Handles submitting, editing, viewing, and deleting event feedback and staff
+ *              organizer evaluations. Supports anonymous submissions and notifies all 4 observers
+ *              whenever a submission is created, updated, or deleted.
  */
 
 namespace App\Http\Controllers\Feedback;
@@ -36,7 +33,7 @@ class FeedbackSubmissionController extends Controller
     }
 
     /**
-     * Create and wire the Observer Pattern Subject with all 4 Concrete Observers.
+     * Set up the observer subject and attach all 4 observers.
      */
     private function createSubmissionSubject(): FeedbackSubmissionSubject
     {

@@ -3,8 +3,8 @@
 /**
  * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
- * Description: Aggregates feedback analytics, Sentiment & Top Keywords analysis, Admin category &
- *              organizer performance overview, observer telemetry, and safe CSV evaluation reports.
+ * Description: Builds event feedback analytics, Admin overview charts, observer activity logs,
+ *              and downloadable CSV evaluation reports.
  */
 
 namespace App\Services\Feedback;
@@ -170,7 +170,7 @@ class FeedbackAnalyticsService
     }
 
     /**
-     * Build analytics, sentiment/keyword insights, reflection notes, & observer telemetry scoped by role.
+     * Build the analytics summary, rating charts, question breakdown, and observer activity for a form.
      *
      * @return array<string, mixed>
      */
@@ -201,8 +201,7 @@ class FeedbackAnalyticsService
 
         $sentimentAnalysis = $this->analyzeSentimentAndKeywords($submissions);
 
-        // Consume Module 4 REST Web Service (GET /api/integration/v1/events/{event}/summary)
-        // for registered & attended turnout counts, with safe local Eloquent fallback.
+        // Ask Module 4's API for registered and attended counts; fall back to local DB if offline
         $remoteSummary = $this->module4Client->getEventSummary((int) $form->event_id);
         if ($remoteSummary !== null) {
             $registeredCount = $remoteSummary['registered'];
@@ -223,8 +222,7 @@ class FeedbackAnalyticsService
             $summarySource = 'local_fallback';
         }
 
-        // Consume Module 4 REST Web Service (GET /api/integration/v1/events/{event}/attendees)
-        // to determine how many checked-in attendees have not yet submitted event feedback.
+        // Ask Module 4's API who checked in so we can count how many attendees haven't given feedback yet
         $submittedParticipantIds = $eventSubs->pluck('user_id')->map(fn ($id) => (int) $id)->unique()->all();
         $remoteAttendees = $this->module4Client->getEventAttendees((int) $form->event_id);
         if ($remoteAttendees !== null) {
@@ -375,8 +373,8 @@ class FeedbackAnalyticsService
     }
 
     /**
-     * Build CSV Evaluation Report with formula-injection neutralization, reflection notes,
-     * sentiment summary, and anonymous identity masking for non-Admin exports.
+     * Export the evaluation report as CSV, escaping cells that could trigger Excel formulas
+     * and hiding reviewer details on anonymous responses for organizers.
      */
     public function buildEvaluationCsv(FeedbackForm $form, bool $includeOrganizerEvaluation = false): string
     {

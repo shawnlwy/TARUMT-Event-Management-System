@@ -1,11 +1,8 @@
 /**
  * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
- * Functions: 1. Feedback Form Management, 2. Feedback Question Management
- * Enhancements:
- *   - Organizer-only Shareable Feedback QR Code (BaconQrCode) & Copy Direct Link
- *   - Live Form Preview Mode (for both Organizer Event Feedback & Admin Organizer Evaluation)
- *   - Locked Fixed 5-Star Rating card, inline question edit, collapsible + Add Question button
+ * Description: Lets organizers manage event feedback forms, questions, QR sharing, and live preview,
+ *              and lets admins edit the default staff organizer evaluation questions.
  */
 
 import { useEffect, useState } from 'react';
@@ -410,7 +407,7 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
         </div>
       )}
 
-      {/* Feature #4: Organizer-Only Shareable Feedback QR Code & Copy Direct Link */}
+      {/* Organizer shareable QR code and direct link */}
       {!isAdmin && form && (
         <div className="card">
           <div className="card-header">
@@ -569,7 +566,7 @@ export default function FormBuilderPanel({ selectedItem, currentUser, onRefresh 
         </div>
       )}
 
-      {/* Questions Card OR Feature #6 Live Form Preview Mode */}
+      {/* Questions list or live form preview */}
       {form && (
         <div className="card">
           <div className="card-header">

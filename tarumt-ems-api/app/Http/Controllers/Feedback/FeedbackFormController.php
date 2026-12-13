@@ -3,8 +3,8 @@
 /**
  * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
- * Function: 1. Feedback Form Management
- * Description: Handles listing events with feedback forms and CRUD / open-close controls for forms.
+ * Description: Manages event feedback forms (list, create, update, open/close, QR link,
+ *              post-event reflection notes, and reminders for pending attendees).
  */
 
 namespace App\Http\Controllers\Feedback;
@@ -489,9 +489,9 @@ class FeedbackFormController extends Controller
     }
 
     /**
-     * Send feedback reminder emails ONLY to QR-checked-in attendees who have not yet submitted feedback.
-     * Consumes Module 4's REST Web Service (GET /api/integration/v1/events/{event}/attendees) with
-     * graceful local Eloquent fallback, enforcing RBAC, open-form check, and a 60s anti-spam cooldown.
+     * Send reminder emails to checked-in attendees who have not submitted feedback yet.
+     * Gets the attendee list from Module 4's API first, or falls back to local database records
+     * if Module 4 is offline. Only the event organizer or admin can run this, with a 1-minute cooldown.
      */
     public function sendReminders(Request $request, int $formId): JsonResponse
     {
@@ -516,7 +516,7 @@ class FeedbackFormController extends Controller
             ], 422);
         }
 
-        // Anti-spam per-form cooldown (60 seconds)
+        // Wait 1 minute between reminder sends on the same form so attendees aren't spammed
         $cooldownKey = "feedback_reminder_cooldown_{$form->id}";
         if (Cache::has($cooldownKey)) {
             return response()->json([
@@ -525,7 +525,7 @@ class FeedbackFormController extends Controller
             ], 429);
         }
 
-        // Step 1: Consume Module 4 REST Web Service to get checked-in attendee IDs (data minimisation)
+        // Get checked-in attendee IDs from Module 4's API (or fall back to local records)
         $remoteAttendees = $this->module4Client->getEventAttendees((int) $form->event_id);
         if ($remoteAttendees !== null) {
             $attendeeIds = $remoteAttendees['attendee_user_ids'];
@@ -543,7 +543,7 @@ class FeedbackFormController extends Controller
             $attendeesSource = 'local_fallback';
         }
 
-        // Step 2: Exclude attendees who have already submitted Event Feedback
+        // Remove attendees who already submitted feedback for this event
         $submittedIds = FeedbackSubmission::query()
             ->where('form_id', $form->id)
             ->where('evaluation_type', 'event')
@@ -569,7 +569,7 @@ class FeedbackFormController extends Controller
             ]);
         }
 
-        // Step 3: Resolve active recipient contact details inside Module 5
+        // Look up names and emails of active pending attendees
         $recipients = User::query()
             ->whereIn('id', $pendingIds)
             ->where('status', 'active')

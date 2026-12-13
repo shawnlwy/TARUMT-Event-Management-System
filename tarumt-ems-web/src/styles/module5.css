@@ -914,7 +914,7 @@
   font-weight: 600;
 }
 
-/* Feature #4: Shareable QR Code box */
+/* Shareable QR code section */
 .m5-qr-share-box {
   display: flex;
   align-items: center;
@@ -1029,7 +1029,7 @@
   min-width: 240px;
 }
 
-/* Feature #5: Anonymous Feedback toggle box */
+/* Anonymous feedback checkbox box */
 .m5-anon-box {
   display: flex;
   align-items: flex-start;
@@ -1046,7 +1046,7 @@
   margin-top: 0.2rem;
 }
 
-/* Feature #6: Live Form Preview box */
+/* Live form preview container */
 .m5-preview-box {
   padding: 0.9rem;
   border: 1px dashed var(--brand, #e3b341);
@@ -1054,7 +1054,7 @@
   background: rgba(227, 179, 65, 0.04);
 }
 
-/* Feature #1: Sentiment bar & Keyword chips */
+/* Sentiment bar and keyword chips */
 .m5-sentiment-bar {
   display: flex;
   height: 16px;
@@ -1100,7 +1100,7 @@
 .m5-kw-positive { border-color: rgba(63, 167, 150, 0.5); color: #67d4c2; }
 .m5-kw-negative { border-color: rgba(217, 104, 78, 0.55); color: #f6a38f; }
 
-/* Feature #8: Print-only Official Header */
+/* Print-only official report header */
 .print-only {
   display: none;
 }

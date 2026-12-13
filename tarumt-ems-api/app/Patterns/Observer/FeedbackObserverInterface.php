@@ -4,7 +4,7 @@
  * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
  * Pattern: Observer Pattern (Observer Interface)
- * Description: Defines the contract for all concrete observers that react to feedback events.
+ * Description: Shared interface that every feedback observer implements.
  */
 
 namespace App\Patterns\Observer;
@@ -12,7 +12,7 @@ namespace App\Patterns\Observer;
 interface FeedbackObserverInterface
 {
     /**
-     * Return a human-readable observer name for audit and telemetry responses.
+     * Return a clear name for this observer so we can log and display what ran.
      */
     public function getName(): string;
 

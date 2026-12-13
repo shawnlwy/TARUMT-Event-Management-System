@@ -3,13 +3,10 @@
 /**
  * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
- * Description: Centralizes RBAC, event visibility, QR attendance verification, and post-event rules:
- *              - Member Participant (event_registrations.status = 'registered'):
- *                  Can submit Event Feedback ('event') ONLY after QR attendance is scanned (attendance_logs exists).
- *              - Member Staff (event_staff.status = 'approved'):
- *                  Can submit Organizer Evaluation ('organizer') ONLY after the event has ended.
- *              - Organizer / Admin:
- *                  Cannot submit feedback/evaluation; can manage forms and review evaluations.
+ * Description: Checks who can view events, manage forms, and submit feedback or evaluations:
+ *              - Registered participants can submit Event Feedback only after scanning their attendance QR.
+ *              - Approved event staff can evaluate the organizer only after the event has ended.
+ *              - Organizers and admins manage forms and review results, rather than submitting feedback.
  */
 
 namespace App\Services\Feedback;
@@ -33,9 +30,8 @@ class FeedbackAuthorizationService
     }
 
     /**
-     * Resolve participant registration & QR attendance status by consuming Module 4's
-     * REST Web Service (GET /api/integration/v1/events/{event}/attendance/{user}) first,
-     * with a safe fallback to local Eloquent queries when Module 4's service is unconfigured/offline.
+     * Check if a student registered and scanned QR attendance using Module 4's API first.
+     * If Module 4 is not configured or offline, fall back to checking the local database.
      *
      * @return array{is_participant: bool, attended: bool, sessions_attended: int, source: string}
      */

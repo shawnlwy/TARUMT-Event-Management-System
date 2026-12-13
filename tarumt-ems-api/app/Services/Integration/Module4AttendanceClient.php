@@ -3,10 +3,8 @@
 /**
  * Author: Liew Je Yi
  * Module: Module 5 - Event Feedback & Evaluation Module
- * Function: Inter-Module REST Web Service Consumption (Module 5 -> Module 4)
- * Purpose:  Consumes Module 4 (Event Registration & Attendance Management) REST Web Services
- *           authenticated with X-Service-Key (M4_SERVICE_KEY_MODULE5) to verify participant
- *           QR attendance, fetch registration/attendance turnout summaries, and list checked-in attendees.
+ * Description: HTTP client that calls Module 4's integration API (with X-Service-Key)
+ *              to verify QR attendance, get turnout counts, and fetch checked-in attendees.
  */
 
 namespace App\Services\Integration;
@@ -17,32 +15,25 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
- * Module 5's outbound REST Web Service client for Module 4 (Registration & Attendance).
+ * Calls Module 4 (Registration & Attendance) over HTTP:
+ *   - GET /api/integration/v1/events/{eventId}/attendance/{userId}
+ *   - GET /api/integration/v1/events/{eventId}/summary
+ *   - GET /api/integration/v1/events/{eventId}/attendees
  *
- * Contracts exposed by Module 4 (AttendanceServiceController):
- *   1. GET {MODULE4_SERVICE_URL}/api/integration/v1/events/{eventId}/attendance/{userId}
- *   2. GET {MODULE4_SERVICE_URL}/api/integration/v1/events/{eventId}/summary
- *   3. GET {MODULE4_SERVICE_URL}/api/integration/v1/events/{eventId}/attendees
- *   Header: X-Service-Key: {M4_SERVICE_KEY_MODULE5}
- *
- * Security & Resilience:
- *   - Sends X-Service-Key + X-Request-ID for module-level authentication & audit traceability.
- *   - Uses withoutRedirecting() + strict connectTimeout/timeout to guard against SSRF/slowloris hangs.
- *   - Never fatal: returns null when unconfigured or unreachable so callers can gracefully fall back.
+ * Returns null if Module 4 is not configured or temporarily unreachable, so callers
+ * can safely fall back to local database queries without breaking the page.
  */
 class Module4AttendanceClient
 {
     /**
-     * In-request cache so multiple checks for the same event/user during one HTTP request
-     * do not issue redundant outbound HTTP calls.
+     * Remember results within the same page request so we don't call Module 4 twice for the same event.
      *
      * @var array<string, array<string, mixed>|null>
      */
     private array $requestCache = [];
 
     /**
-     * Per-request circuit breaker: if Module 4 is unreachable on the first call,
-     * skip further outbound attempts during the same request so lists never lag.
+     * If Module 4 can't be reached on the first call, skip extra HTTP calls during this request so lists stay fast.
      */
     private bool $serviceUnavailable = false;
 
