@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import ProfileAvatar from '../../components/account/ProfileAvatar'
 
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/useAuth'
@@ -307,11 +308,7 @@ function AdminUsersTable() {
                     <td>
                       <div className="table-user">
                         <div className="table-avatar">
-                          {user.profile_photo_url ? (
-                            <img src={user.profile_photo_url} alt="" />
-                          ) : (
-                            user.full_name?.charAt(0).toUpperCase() || 'U'
-                          )}
+                          <ProfileAvatar user={user} admin />
                         </div>
 
                         <div>

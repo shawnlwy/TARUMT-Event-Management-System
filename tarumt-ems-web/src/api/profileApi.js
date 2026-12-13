@@ -9,6 +9,14 @@ export const profileApi = {
     return api.put('/profile', data)
   },
 
+  getPhoto(signal) {
+    return api.get('/profile/photo', { responseType: 'blob', signal })
+  },
+
+  getUserPhoto(id, signal) {
+    return api.get(`/admin/users/${id}/photo`, { responseType: 'blob', signal })
+  },
+
   uploadPhoto(file) {
     const formData = new FormData()
 
