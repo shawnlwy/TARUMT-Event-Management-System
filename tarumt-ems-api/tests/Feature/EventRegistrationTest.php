@@ -37,6 +37,38 @@ class EventRegistrationTest extends TestCase
         ]);
     }
 
+    public function test_the_event_page_returns_uploaded_pictures(): void
+    {
+        $event = Event::factory()->create(['status' => 'published']);
+        $data = 'data:image/png;base64,iVBORw0KGgo=';
+        foreach (['banner', 'gallery'] as $type) {
+            $event->images()->create(['type' => $type, 'image_data' => $data, 'mime_type' => 'image/png', 'file_size' => 8]);
+        }
+
+        // Pages that don't show pictures don't download them.
+        $this->getJson("/api/registration/events/{$event->id}")
+            ->assertOk()
+            ->assertJsonMissingPath('banner_images')
+            ->assertJsonMissingPath('gallery_images');
+
+        // While the event is still on, visitors get the cover but not the photographs.
+        $this->getJson("/api/registration/events/{$event->id}?pictures=1")
+            ->assertOk()
+            ->assertJsonPath('banner_images.0.image_data', $data)
+            ->assertJsonCount(0, 'gallery_images');
+
+        $organizer = User::find($event->organizer_id);
+        $this->actingAs($organizer)->getJson("/api/registration/events/{$event->id}?pictures=1")
+            ->assertJsonPath('gallery_images.0.image_data', $data);
+
+        // Once completed, someone who registered sees the photographs too.
+        $member = User::factory()->role('member')->create();
+        EventRegistration::create(['event_id' => $event->id, 'user_id' => $member->id, 'qr_token' => str_repeat('a', 64), 'status' => 'registered']);
+        $event->update(['status' => 'completed']);
+        $this->actingAs($member)->getJson("/api/registration/events/{$event->id}?pictures=1")
+            ->assertJsonPath('gallery_images.0.image_data', $data);
+    }
+
     public function test_registering_twice_is_rejected(): void
     {
         $student = User::factory()->role('member')->create();

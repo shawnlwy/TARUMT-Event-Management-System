@@ -37,7 +37,7 @@ export default function EventDetailPage() {
 
   function load() {
     return client
-      .get(`/api/registration/events/${eventId}`)
+      .get(`/api/registration/events/${eventId}`, { params: { pictures: 1 } })
       .then((res) => setEvent(res.data))
       .catch((err) =>
         setError(err.response?.status === 404 ? "This event doesn't exist or isn't open to the public." : "This event couldn't be loaded. Refresh to try again."),
@@ -70,6 +70,8 @@ export default function EventDetailPage() {
   const pct = !event.max_capacity ? 0 : Math.min(100, (taken / event.max_capacity) * 100)
   const openToAll = event.requires_registration === false
   const mine = event.my_registration && event.my_registration.status !== 'cancelled' ? event.my_registration : null
+  // Only uploaded image data is rendered, the same rule EventCover applies to the cover.
+  const photos = (event.gallery_images ?? []).filter((photo) => /^data:image\/(jpeg|png|webp);base64,/i.test(photo.image_data ?? ''))
 
   return (
     <>
@@ -172,6 +174,24 @@ export default function EventDetailPage() {
           <div className="panel">
             <Agenda sessions={sessions} />
           </div>
+
+          {photos.length > 0 && (
+            <>
+              <h2 className="h5 mt-4 mb-2">Event photographs</h2>
+              <Row xs={2} md={3} className="g-2">
+                {photos.map((photo) => (
+                  <Col key={photo.id}>
+                    <figure className="mb-0">
+                      <div className="ratio ratio-4x3">
+                        <img src={photo.image_data} alt={photo.caption || 'Event photograph'} loading="lazy" className="rounded object-fit-cover" />
+                      </div>
+                      {photo.caption && <figcaption className="small text-secondary mt-1">{photo.caption}</figcaption>}
+                    </figure>
+                  </Col>
+                ))}
+              </Row>
+            </>
+          )}
         </Col>
 
         <Col lg={5}>

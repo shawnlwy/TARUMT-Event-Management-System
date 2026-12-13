@@ -117,6 +117,21 @@ class EventBrowseController extends Controller
 
         $this->decorate($event);
 
+        // Module 2's uploaded pictures, only for the page that shows them: the
+        // register and participants pages read this endpoint too, and each file
+        // can be 2 MB. Module 2's own rule applies: the cover is as public as
+        // the page; photographs taken during the event show once it is
+        // completed, or to whoever manages it.
+        if ($request->boolean('pictures')) {
+            $columns = ':id,event_id,type,image_data,caption,sort_order';
+            $event->load('bannerImages'.$columns);
+            if ($event->status === 'completed' || ($user && $event->canBeManagedBy($user))) {
+                $event->load('galleryImages'.$columns);
+            } else {
+                $event->setRelation('galleryImages', collect());
+            }
+        }
+
         // The page is public; the organiser's email is for people who have
         // signed in (an attendee who needs to reach them), not for anyone —
         // or any scraper — that opens the link.
