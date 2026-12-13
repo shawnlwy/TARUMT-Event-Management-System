@@ -40,9 +40,19 @@ return [
         'timeout' => (float) env('VENUE_SERVICE_TIMEOUT', 3),
     ],
 
+    // Module 5 (Feedback) — whether an event has an open feedback form, and
+    // its average rating (FeedbackServiceClient).
     'feedback_service' => [
         'base_url' => env('FEEDBACK_SERVICE_URL'),
         'timeout' => (float) env('FEEDBACK_SERVICE_TIMEOUT', 3),
+    ],
+
+    // Module 1 (Account Management) — finds the person behind a university
+    // ID at the walk-in desk (MemberDirectoryClient). The full URL of its
+    // GET /api/members/search; unset, Module 4 looks the ID up itself.
+    'member_service' => [
+        'search_url' => env('MEMBER_SEARCH_URL'), // e.g. http://localhost:8001/api/members/search
+        'timeout' => (float) env('MEMBER_SEARCH_TIMEOUT', 3),
     ],
 
 ];
