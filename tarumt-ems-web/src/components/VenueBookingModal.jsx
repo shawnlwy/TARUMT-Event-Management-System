@@ -1,72 +1,104 @@
 import { useEffect, useState } from 'react'
 import api, { formatDateTime, getErrorMessage } from '../api/client'
+import { useUi } from '../context/useUi'
 import StatusBadge from './StatusBadge'
 
+// Bookings in these states block a new request for the same event.
+const ACTIVE_BOOKING_STATUSES = ['pending', 'approved']
+
+/**
+ * One venue for the whole event. The booking window is the event's setup start to teardown end,
+ * so the organizer only chooses a venue and a remark.
+ */
 export default function VenueBookingModal({ event, onClose, onUpdated, notify }) {
+  const { confirm } = useUi()
   const schedules = event.schedules ?? []
-  const [scheduleId, setScheduleId] = useState(() => String(schedules[0]?.id ?? ''))
-  const [venueResult, setVenueResult] = useState(null)
-  const [refresh, setRefresh] = useState(0)
-  const queryKey = `${scheduleId}:${refresh}`
-  const result = venueResult?.key === queryKey ? venueResult : null
-  const loading = Boolean(scheduleId) && !result
-  const venues = result?.venues ?? []
+  const firstSchedule = schedules[0]
+  const scheduleId = firstSchedule?.id ?? null
+  const windowStart = firstSchedule?.setup_start_datetime ?? null
+  const windowEnd = firstSchedule?.teardown_end_datetime ?? null
+  const hasWindow = Boolean(scheduleId && windowStart && windowEnd)
+
   const [bookings, setBookings] = useState(event.venue_bookings || [])
-  const [selectedVenueId, setSelectedVenueId] = useState('')
+  const activeBooking = bookings.find((b) => ACTIVE_BOOKING_STATUSES.includes(b.status))
+  const hasActiveBooking = Boolean(activeBooking)
+
+  const [venues, setVenues] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [loadError, setLoadError] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
   const [remarks, setRemarks] = useState('')
-  const [submitting, setSubmitting] = useState(false)
+  const [requestingVenueId, setRequestingVenueId] = useState(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
-    if (!scheduleId) return
+    if (!hasWindow || hasActiveBooking) return undefined
     const controller = new AbortController()
+    setLoading(true)
+    setLoadError('')
     api.get(`/events/${event.id}/venue-options`, {
       params: { schedule_id: scheduleId },
       signal: controller.signal,
-    }).then(({ data }) => {
-      setVenueResult({ key: queryKey, venues: data.data })
-    }).catch((failure) => {
-      if (!controller.signal.aborted) {
-        setVenueResult({ key: queryKey, error: getErrorMessage(failure, 'Failed to load venues.') })
-      }
     })
+      .then(({ data }) => setVenues(data.data ?? []))
+      .catch((failure) => {
+        if (controller.signal.aborted) return
+        setVenues([])
+        setLoadError(getErrorMessage(failure, 'Failed to load venues.'))
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false)
+      })
     return () => controller.abort()
-  }, [event.id, queryKey, scheduleId])
+  }, [event.id, scheduleId, hasWindow, hasActiveBooking, reloadKey])
 
-  async function reloadBookings() {
+  async function refreshEvent() {
     const { data } = await api.get(`/events/${event.id}`)
     setBookings(data.event?.venue_bookings ?? [])
-    setSelectedVenueId('')
-    setRefresh((version) => version + 1)
+    setReloadKey((version) => version + 1)
     onUpdated()
   }
-  const submitBooking = async (e) => {
-    e.preventDefault()
-    if (!scheduleId || !venues.some((venue) => String(venue.venue_id) === selectedVenueId)) return
+
+  const requestVenue = async (venue) => {
     setError('')
-    setSubmitting(true)
+    const confirmed = await confirm({
+      title: 'Request Venue',
+      message: `Request ${venue.venue_name} for the whole event, from ${formatDateTime(windowStart)} to ${formatDateTime(windowEnd)}?`,
+      confirmLabel: 'Request Venue',
+    })
+    if (!confirmed) return
+
+    setRequestingVenueId(venue.venue_id)
     try {
       await api.post(`/events/${event.id}/venue-bookings`, {
-        schedule_id: Number(scheduleId),
-        venue_id: Number(selectedVenueId),
+        schedule_id: scheduleId,
+        venue_id: venue.venue_id,
         remarks: remarks.trim() || null,
       })
       notify('Venue booking submitted for admin approval.')
       setRemarks('')
-      await reloadBookings()
+      await refreshEvent()
     } catch (err) {
       setError(getErrorMessage(err, 'Failed to submit venue booking.'))
     } finally {
-      setSubmitting(false)
+      setRequestingVenueId(null)
     }
   }
 
-  const cancelBooking = async (bookingId) => {
+  const cancelBooking = async (booking) => {
     setError('')
+    const confirmed = await confirm({
+      title: 'Cancel Venue Booking',
+      message: `Cancel the venue booking for ${booking.venue?.venue_name || 'this venue'}?`,
+      confirmLabel: 'Cancel Booking',
+      danger: true,
+    })
+    if (!confirmed) return
+
     try {
-      await api.patch(`/venue-bookings/${bookingId}/cancel`)
+      await api.patch(`/venue-bookings/${booking.id}/cancel`)
       notify('Venue booking cancelled.')
-      await reloadBookings()
+      await refreshEvent()
     } catch (err) {
       setError(getErrorMessage(err, 'Failed to cancel booking.'))
     }
@@ -77,60 +109,85 @@ export default function VenueBookingModal({ event, onClose, onUpdated, notify })
       <div className="modal modal-lg" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div>
-            <h3>Venue Booking — {event.title}</h3>
-            <div className="muted">Venue availability includes parent and child bookings.</div>
+            <h3>Venue Booking — {event.title || 'Untitled Draft'}</h3>
+            <div className="muted">One venue covers the whole event, including setup and teardown.</div>
           </div>
-          <button className="btn btn-ghost btn-sm" onClick={onClose}>
+          <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close">
             ✕
           </button>
         </div>
 
         <div className="modal-body">
-          {error && <div className="alert alert-error">{error}</div>}
-          <form className="session-box" onSubmit={submitBooking}>
-            <strong>Request Venue</strong>
-            <div className="form-group">
-              <label htmlFor="booking-session">Session</label>
-              <select id="booking-session" value={scheduleId} onChange={(e) => {
-                setScheduleId(e.target.value)
-                setSelectedVenueId('')
-                setError('')
-              }} disabled={!schedules.length || submitting} required>
-                {!schedules.length && <option value="">No scheduled sessions</option>}
-                {schedules.map((schedule) => <option key={schedule.id} value={schedule.id}>
-                  {schedule.session_title} · {formatDateTime(schedule.start_datetime)}
-                </option>)}
-              </select>
-            </div>
-            {result?.error && <p className="alert alert-error" role="alert">{result.error}</p>}
-            {result && !result.error && !venues.length && (
-              <p className="muted" role="status">No bookable venues are available for this session.</p>
+          {error && <div className="alert alert-error" role="alert">{error}</div>}
+
+          <div className="session-box venue-window">
+            <strong>Booking window (automatic)</strong>
+            {hasWindow ? (
+              <p style={{ margin: 0 }}>
+                {formatDateTime(windowStart)} <span className="muted">→</span> {formatDateTime(windowEnd)}
+              </p>
+            ) : (
+              <p className="alert alert-error" role="alert" style={{ margin: 0 }}>
+                Add the event's setup and teardown times before requesting a venue.
+              </p>
             )}
-            <div className="form-row" style={{ alignItems: 'flex-end' }}>
-              <div className="form-group">
-                <label htmlFor="booking-venue">Venue</label>
-                <select id="booking-venue" value={selectedVenueId} onChange={(e) => setSelectedVenueId(e.target.value)}
-                  disabled={loading || !venues.length || submitting} required>
-                  <option value="">{loading ? 'Loading venues…' : 'Select a venue'}</option>
-                  {venues.map((venue) => <option key={venue.venue_id} value={venue.venue_id}>
-                    {venue.venue_name} (Cap: {venue.max_capacity ?? '—'})
-                  </option>)}
-                </select>
-              </div>
-              <div className="form-group">
-                <label htmlFor="booking-remarks">Remarks (optional)</label>
-                <input id="booking-remarks" value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="Setup notes..." />
-              </div>
-              <div>
-                <button type="submit" className="btn btn-primary btn-sm" disabled={loading || !selectedVenueId || submitting}>
-                  {submitting ? 'Booking...' : 'Request Venue'}
-                </button>
-              </div>
+          </div>
+
+          {hasActiveBooking ? (
+            <div className="session-box">
+              <strong>Venue already requested</strong>
+              <p className="muted" style={{ margin: 0 }}>
+                This event already has a {activeBooking.status} booking for {activeBooking.venue?.venue_name || 'a venue'}.
+                Cancel it below before requesting a different venue.
+              </p>
             </div>
-          </form>
+          ) : hasWindow && (
+            <div className="session-box">
+              <div className="form-group">
+                <label htmlFor="venue-remarks">Remarks for the venue request (optional)</label>
+                <input
+                  id="venue-remarks"
+                  value={remarks}
+                  onChange={(e) => setRemarks(e.target.value)}
+                  placeholder="e.g. Needs stage and sound system"
+                />
+              </div>
+
+              <strong>Available venues for the whole event</strong>
+              {loading && <p className="muted" role="status">Loading available venues…</p>}
+              {loadError && <p className="alert alert-error" role="alert">{loadError}</p>}
+              {!loading && !loadError && venues.length === 0 && (
+                <p className="muted" role="status">
+                  No venue is free for the whole event window. Try changing the setup or teardown times.
+                </p>
+              )}
+
+              <ul className="venue-option-list">
+                {venues.map((venue) => (
+                  <li key={venue.venue_id} className="venue-option">
+                    <div className="venue-option-info">
+                      <strong>{venue.venue_name}</strong>
+                      <span className="muted">
+                        Capacity {venue.max_capacity ?? '—'}
+                        {venue.floor ? ` · Floor ${venue.floor}` : ''}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      disabled={requestingVenueId !== null}
+                      onClick={() => requestVenue(venue)}
+                    >
+                      {requestingVenueId === venue.venue_id ? 'Requesting…' : 'Request this venue'}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div>
-            <h4 style={{ margin: '0 0 0.5rem' }}>Existing Venue Bookings</h4>
+            <h4 style={{ margin: '0 0 0.5rem' }}>Venue Bookings</h4>
             {bookings.length === 0 ? (
               <p className="muted">No venue bookings yet.</p>
             ) : (
@@ -159,8 +216,8 @@ export default function VenueBookingModal({ event, onClose, onUpdated, notify })
                         </td>
                         <td>{b.remarks || '—'}</td>
                         <td>
-                          {['pending', 'approved'].includes(b.status) && (
-                            <button className="btn btn-danger btn-sm" onClick={() => cancelBooking(b.id)}>
+                          {ACTIVE_BOOKING_STATUSES.includes(b.status) && (
+                            <button type="button" className="btn btn-danger btn-sm" onClick={() => cancelBooking(b)}>
                               Cancel
                             </button>
                           )}
