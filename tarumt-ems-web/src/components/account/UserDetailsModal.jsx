@@ -12,7 +12,9 @@ import Skeleton from '../ui/Skeleton'
 import { adminUserApi } from '../../api/adminUserApi'
 import { getApiError } from '../../utils/apiError'
 
-const faculties = ['FOCS', 'FCCI', 'FAFB', 'FOET', 'FOAS', 'FOBE', 'FSSH']
+import { facultyCodes, canSuggestUniversityId, formatUniversityId } from '../../utils/accountUniversityId'
+
+const faculties = Object.keys(facultyCodes)
 const emptyProfile = { full_name: '', university_id: '', email: '', phone: '', faculty: '' }
 
 function profileFields(user) {
@@ -30,11 +32,16 @@ function UserDetailsModal({ userId, onClose, onUpdated }) {
 
   const creating = userId === null
   const [profile, setProfile] = useState(emptyProfile)
+  const [editingId, setEditingId] = useState(false)
+  const [useOriginalId, setUseOriginalId] = useState(false)
   const [editing, setEditing] = useState(creating)
   const [loading, setLoading] = useState(!creating)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+
+  const canSuggestId = creating && canSuggestUniversityId(profile.university_id, profile.faculty)
+  const formattedId = formatUniversityId(profile.university_id, profile.faculty, useOriginalId)
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -168,9 +175,9 @@ function UserDetailsModal({ userId, onClose, onUpdated }) {
     setError('')
     setSuccess('')
     try {
-      const data = { full_name: profile.full_name, phone: profile.phone || null, faculty: profile.faculty || null }
+      const data = { full_name: profile.full_name, phone: profile.phone || null }
       const response = creating
-        ? await adminUserApi.createUser({ ...data, email: profile.email, university_id: profile.university_id })
+        ? await adminUserApi.createUser({ ...data, faculty: profile.faculty || null, email: profile.email, university_id: formattedId.trim().toUpperCase() })
         : await adminUserApi.updateUser(user.id, data)
       setUser(response.data.user)
       setProfile(profileFields(response.data.user))
@@ -257,6 +264,18 @@ function UserDetailsModal({ userId, onClose, onUpdated }) {
         {editing && (
           <form className="user-profile-form" onSubmit={saveProfile}>
             {creating && <p className="account-hint">New accounts are created as Members. An email invitation directs the user to Forgot Password to set their own password.</p>}
+            {!creating && (
+              <>
+                <div className="auth-field">
+                  <label htmlFor="admin-readonly-university-id">University ID</label>
+                  <input id="admin-readonly-university-id" value={profile.university_id} disabled style={{ opacity: 0.7, cursor: 'not-allowed' }} />
+                </div>
+                <div className="auth-field">
+                  <label htmlFor="admin-readonly-email">Email Address</label>
+                  <input id="admin-readonly-email" value={profile.email} disabled style={{ opacity: 0.7, cursor: 'not-allowed' }} />
+                </div>
+              </>
+            )}
             {[
               ['full_name', 'Full Name', 'text', 150],
               ...(creating ? [['university_id', 'University ID', 'text', 11], ['email', 'Email Address', 'email', 150]] : []),
@@ -264,16 +283,46 @@ function UserDetailsModal({ userId, onClose, onUpdated }) {
             ].map(([key, label, type, max]) => (
               <div className="auth-field" key={key}>
                 <label htmlFor={`admin-profile-${key}`}>{label}</label>
-                <input id={`admin-profile-${key}`} type={type} maxLength={max} required={key !== 'phone'} disabled={Boolean(busy)} value={profile[key]} onChange={event => setProfile(old => ({ ...old, [key]: event.target.value }))} />
+                <input
+                  id={`admin-profile-${key}`}
+                  type={type}
+                  maxLength={max}
+                  required={key !== 'phone'}
+                  disabled={Boolean(busy)}
+                  value={key === 'university_id' && !editingId ? formattedId : profile[key]}
+                  placeholder={key === 'university_id' ? 'e.g. 26WMR123456' : undefined}
+                  pattern={key === 'university_id' ? '[A-Za-z0-9]+' : undefined}
+                  onFocus={key === 'university_id' ? () => setEditingId(true) : undefined}
+                  onBlur={key === 'university_id' ? () => setEditingId(false) : undefined}
+                  onChange={event => setProfile(old => ({ ...old, [key]: key === 'university_id' ? event.target.value.toUpperCase() : event.target.value }))}
+                />
+                {key === 'university_id' && <small className="account-hint">Enter your original digits or the full University ID.</small>}
               </div>
             ))}
             <div className="auth-field">
               <label htmlFor="admin-profile-faculty">Faculty</label>
-              <select id="admin-profile-faculty" value={profile.faculty} disabled={Boolean(busy)} onChange={event => setProfile(old => ({ ...old, faculty: event.target.value }))}>
-                <option value="">Not provided</option>
-                {faculties.map(value => <option key={value} value={value}>{value}</option>)}
-              </select>
+              {creating ? (
+                <select id="admin-profile-faculty" value={profile.faculty} disabled={Boolean(busy)} onChange={event => setProfile(old => ({ ...old, faculty: event.target.value }))}>
+                  <option value="">Not provided</option>
+                  {faculties.map(value => <option key={value} value={value}>{value}</option>)}
+                </select>
+              ) : (
+                <>
+                  <input id="admin-profile-faculty" value={profile.faculty || 'Not provided'} disabled style={{ opacity: 0.7, cursor: 'not-allowed' }} />
+                  <small className="account-hint">University ID, email address and faculty are read-only after account creation.</small>
+                </>
+              )}
             </div>
+            {canSuggestId && (
+              <div className="border rounded-3 p-3" style={{ borderColor: 'var(--line)', background: 'var(--surface-raised)', color: 'var(--paper)' }}>
+                <p className="account-hint mb-2">The faculty code is inserted after the first two digits. Confirm the ID matches the university record.</p>
+                <div className="form-check mb-2">
+                  <input className="form-check-input" type="checkbox" id="admin-use-original-id" checked={useOriginalId} disabled={Boolean(busy)} onChange={event => setUseOriginalId(event.target.checked)} />
+                  <label className="form-check-label" htmlFor="admin-use-original-id">Use original ID ({profile.university_id})</label>
+                </div>
+                <p className="mb-0" role="status">University ID: <strong>{formattedId}</strong></p>
+              </div>
+            )}
             <div className="admin-toolbar-actions">
               <button type="submit" className="account-button" disabled={Boolean(busy)}>{busy ? 'Saving...' : creating ? 'Create Member' : 'Save Changes'}</button>
               {!creating && <button type="button" className="account-button secondary" disabled={Boolean(busy)} onClick={() => { setEditing(false); setProfile(profileFields(user)); setError('') }}>Cancel</button>}

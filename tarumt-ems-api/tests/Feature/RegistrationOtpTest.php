@@ -36,7 +36,23 @@ class RegistrationOtpTest extends TestCase
         (require database_path('migrations/0000_12_05_175329_create_roles_table.php'))->up();
         (require database_path('migrations/0001_01_01_000000_create_users_table.php'))->up();
         Role::create(['name' => 'member']);
-        Mail::fake();
+        // Preserve Laravel's mail assertions while simulating a transport receipt.
+        Mail::swap(new class(Mail::getFacadeRoot()) extends \Illuminate\Support\Testing\Fakes\MailFake {
+            public function to($users)
+            {
+                return (new class($this) extends \Illuminate\Support\Testing\Fakes\PendingMailFake {
+                    public function send(\Illuminate\Contracts\Mail\Mailable $mailable)
+                    {
+                        parent::send($mailable);
+
+                        $receipt = \Mockery::mock(\Symfony\Component\Mailer\SentMessage::class);
+                        $receipt->shouldReceive('getMessageId')->andReturn('registration-otp-test');
+
+                        return new \Illuminate\Mail\SentMessage($receipt);
+                    }
+                })->to($users);
+            }
+        });
     }
 
     private function data(array $overrides = []): array

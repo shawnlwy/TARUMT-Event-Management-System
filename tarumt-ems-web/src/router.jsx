@@ -32,6 +32,8 @@ import ChangePasswordPage from './pages/account/ChangePasswordPage'
 import AdminUsersPage from './pages/account/AdminUsersPage'
 import AccountAuditLogsPage from './pages/account/AccountAuditLogsPage'
 import AccessDeniedPage from './pages/account/AccessDeniedPage'
+import NotFoundPage from './pages/account/EmsNotFoundPage'
+import RouteErrorPage from './pages/account/RouteErrorPage'
 import GuestRoute from './routes/GuestRoute'
 import './styles/account.css'
 import MyRegistrationsPage from './pages/MyRegistrationsPage'
@@ -52,6 +54,7 @@ export const router = createBrowserRouter([
   {
     path: '/',
     element: <Layout />,
+    errorElement: <RouteErrorPage />,
     children: [
       { index: true, element: <Navigate to="/events" replace /> },
       {
@@ -145,6 +148,7 @@ export const router = createBrowserRouter([
           { path: 'events/:eventId/feedback', element: <FeedbackEvaluationPage /> },
         ],
       },
+      { path: '*', element: <NotFoundPage /> },
     ],
   },
 ])

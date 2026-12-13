@@ -13,17 +13,9 @@ import { authApi } from '../../api/authApi'
 import { useUi } from '../../context/useUi'
 import { getApiError } from '../../utils/apiError'
 import { validNewPassword } from '../../utils/passwordPolicy'
+import { facultyCodes, canSuggestUniversityId, formatUniversityId } from '../../utils/accountUniversityId'
 import '../../styles/registration.css'
 
-const facultyCodes = {
-  FOCS: 'WMR',
-  FCCI: 'WKR',
-  FAFB: 'WBR',
-  FOET: 'WER',
-  FOAS: 'WLR',
-  FOBE: 'WAR',
-  FSSH: 'WHR',
-}
 const blankForm = {
   university_id: '',
   full_name: '',
@@ -192,12 +184,8 @@ function RegisterPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
-  const canSuggest =
-    /^\d{7,8}$/.test(form.university_id) && Boolean(facultyCodes[form.faculty])
-  const formattedId =
-    canSuggest && !useOriginalId
-      ? `${form.university_id.slice(0, 2)}${facultyCodes[form.faculty]}${form.university_id.slice(2)}`
-      : form.university_id
+  const canSuggest = canSuggestUniversityId(form.university_id, form.faculty)
+  const formattedId = formatUniversityId(form.university_id, form.faculty, useOriginalId)
   const autoFilled = formattedId !== form.university_id
 
   function handleChange(event) {

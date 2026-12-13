@@ -1,0 +1,99 @@
+/* Scoped shared error screens. Existing account and authentication styles are untouched. */
+.ems-error {
+  min-height: 65vh;
+  display: grid;
+  place-items: center;
+  padding: clamp(1rem, 5vw, 3rem);
+  color: var(--paper, var(--bs-body-color, #242521));
+}
+
+.ems-error-card {
+  width: min(100%, 34rem);
+  padding: clamp(1.75rem, 5vw, 3rem);
+  text-align: center;
+  border: 1px solid var(--line, var(--bs-border-color, #ddd9cf));
+  border-radius: 18px;
+  background: var(--surface, var(--bs-body-bg, #fffdf8));
+  box-shadow: 0 10px 32px var(--app-header-shadow, #00000010);
+}
+
+.ems-error-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 1rem;
+  border-radius: 18px;
+  background: var(--app-nav-active, #f6ead0);
+  color: var(--brand, #855900);
+  font-size: 30px;
+}
+
+.ems-error-code {
+  color: var(--brand, #855900);
+  font-size: clamp(4rem, 10vw, 6.5rem);
+  font-weight: 800;
+  letter-spacing: -0.055em;
+  line-height: 1;
+  margin-bottom: 1rem;
+}
+
+.ems-error-card h1 {
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  margin: 0 0 0.75rem;
+  color: inherit;
+}
+
+.ems-error-card p {
+  color: var(--muted, var(--bs-secondary-color, #555d57));
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  margin: 0 0 1.75rem;
+}
+
+.ems-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.65rem;
+}
+
+.ems-error-actions :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0.65rem 1.2rem;
+  border: 1px solid var(--brand, #855900);
+  border-radius: 9px;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ems-error-primary {
+  background: var(--brand, #855900);
+  color: var(--brand-ink, #fffdf5);
+}
+
+.ems-error-secondary {
+  background: transparent;
+  color: var(--brand, #855900);
+}
+
+.ems-error-actions .ems-error-primary:hover {
+  color: var(--brand-ink, #fffdf5);
+  filter: brightness(0.93);
+}
+
+.ems-error-actions .ems-error-secondary:hover {
+  color: var(--brand, #855900);
+  background: var(--app-nav-active, #f6ead0);
+}
+
+.ems-error-actions :is(a, button):focus-visible {
+  outline: 3px solid var(--brand, #855900);
+  outline-offset: 3px;
+}

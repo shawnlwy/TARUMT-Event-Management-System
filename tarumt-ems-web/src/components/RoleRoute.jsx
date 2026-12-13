@@ -5,12 +5,10 @@
  * Purpose:  Only shows a page to the roles allowed to use it.
  */
 
-import { Button } from 'react-bootstrap'
-import { Link, Outlet } from 'react-router-dom'
+import { Outlet } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
-import { homeFor, roleOf } from '../lib/roles'
-import EmptyState from './EmptyState'
-import PageHeader from './PageHeader'
+import { roleOf } from '../lib/roles'
+import AccessDeniedPage from '../pages/account/AccessDeniedPage'
 
 /**
  * Lets only the given roles into the pages below it. Sits inside
@@ -23,13 +21,9 @@ export default function RoleRoute({ roles, area }) {
 
   if (!roles.includes(roleOf(user))) {
     return (
-      <>
-        <PageHeader title="Not available for your account" />
-        <EmptyState action={<Button as={Link} to={homeFor(user)} className="btn-brand">Go to my home page</Button>}>
-          {area} is only for {roles.join(', ').replace(/, ([^,]*)$/, ' and $1')} accounts.
-          You're signed in as {roleOf(user) ?? 'an unknown role'}.
-        </EmptyState>
-      </>
+      <AccessDeniedPage
+        description={`${area} is only for ${roles.join(', ').replace(/, ([^,]*)$/, ' and $1')} accounts. You're signed in as ${roleOf(user) ?? 'an unknown role'}.`}
+      />
     )
   }
 

@@ -3,22 +3,13 @@
  * Module: Module 1 - Account Management
  */
 
-import { Link } from 'react-router-dom'
+import { useAuth } from '../../context/useAuth'
+import { homeFor } from '../../lib/roles'
+import ErrorPage from '../../components/ui/ErrorPage'
 
-function AccessDeniedPage() {
-  return (
-    <main className="error-page">
-      <div className="error-page-code">403</div>
-
-      <h1>Access Denied</h1>
-
-      <p>You do not have permission to access this page.</p>
-
-      <Link to="/profile" className="account-button error-page-link">
-        Back to My Profile
-      </Link>
-    </main>
-  )
+function AccessDeniedPage({ description }) {
+  const { user } = useAuth()
+  return <ErrorPage status={403} description={description} homeHref={homeFor(user)} />
 }
 
 export default AccessDeniedPage

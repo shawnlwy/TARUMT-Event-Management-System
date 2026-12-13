@@ -170,10 +170,11 @@ class AccountManagementService implements AccountManagementInterface
         return DB::transaction(function () use ($actor, $id, $data) {
             [$fresh, $user] = $this->lockedAccounts($actor, $id);
             abort_if($user->archived_at, 409, 'Restore this account first.');
-            $validated = Validator::make($data, $this->profileRules() + [
+            $validated = Validator::make($data, array_replace($this->profileRules(), [
                 'email' => ['prohibited'], 'university_id' => ['prohibited'],
-            ])->validate();
-            $user->fill(array_intersect_key($validated, array_flip(['full_name', 'phone', 'faculty'])));
+                'faculty' => ['missing'],
+            ]))->validate();
+            $user->fill(array_intersect_key($validated, array_flip(['full_name', 'phone'])));
             if ($user->isDirty()) {
                 $user->save();
                 $this->audit->record($fresh->id, $user->id, 'profile_updated');
