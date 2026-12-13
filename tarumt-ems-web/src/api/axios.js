@@ -1,3 +1,7 @@
+/**
+ * Contributors: TAN LI JUN
+ */
+
 import axios from 'axios'
 import { getToken, removeToken, syncSession } from '../utils/authStorage'
 

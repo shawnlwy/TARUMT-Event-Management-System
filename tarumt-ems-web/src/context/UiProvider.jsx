@@ -1,3 +1,9 @@
+/**
+ * Contributors: LIM WEI YANG, TAN LI JUN
+ * Type: Shared / integrated
+ * Related Module Owners (inferred from scope): TAN LI JUN, CHEE CHUUN MUN, LIM WEI YANG, WEE JUN ZE, LIEW JE YI
+ */
+
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { UiContext } from './useUi'
 import ConfirmDialog from '../components/ui/ConfirmDialog'

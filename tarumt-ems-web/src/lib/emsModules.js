@@ -1,3 +1,9 @@
+/**
+ * Contributors: LIM WEI YANG, TAN LI JUN
+ * Type: Shared / integrated
+ * Related Module Owners (inferred from scope): TAN LI JUN, CHEE CHUUN MUN, LIM WEI YANG, WEE JUN ZE, LIEW JE YI
+ */
+
 export const pendingModules = [
   { number: 4, title: 'Registration & Attendance', navLabel: 'Registration & Attendance', path: '/modules/registration-attendance' },
   { number: 2, title: 'Event Planning & Approval', navLabel: 'Event Planning', path: '/modules/event-planning' },

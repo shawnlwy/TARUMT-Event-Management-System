@@ -1,3 +1,9 @@
+/**
+ * Contributors: CHEE CHUUN MUN, LIM WEI YANG, TAN LI JUN, WEE JUN ZE
+ * Type: Shared / integrated
+ * Related Module Owners (inferred from scope): TAN LI JUN, CHEE CHUUN MUN, LIM WEI YANG, WEE JUN ZE, LIEW JE YI
+ */
+
 import 'bootstrap/dist/css/bootstrap.min.css'
 import 'bootstrap-icons/font/bootstrap-icons.css'
 import { StrictMode } from 'react'

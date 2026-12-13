@@ -1,4 +1,9 @@
 <?php
+/**
+ * Contributors: LIM WEI YANG
+ * Related Module Owners (inferred from scope): LIM WEI YANG
+ */
+
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;

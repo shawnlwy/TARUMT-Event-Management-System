@@ -1,4 +1,10 @@
 <?php
+/**
+ * Contributors: CHEE CHUUN MUN, LIM WEI YANG
+ * Type: Shared / integrated
+ * Related Module Owners (inferred from scope): CHEE CHUUN MUN, LIM WEI YANG
+ */
+
 
 /**
  * Contributor: CHEE CHUUN MUN

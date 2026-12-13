@@ -1,3 +1,7 @@
+/**
+ * Contributors: TAN LI JUN
+ */
+
 const fields = {
   email: 'Email address',
   university_id: 'University ID',

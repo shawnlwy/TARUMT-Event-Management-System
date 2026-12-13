@@ -1,3 +1,8 @@
+/**
+ * Contributors: LIM WEI YANG, TAN LI JUN
+ * Type: Shared / integrated
+ */
+
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import { pendingModules } from '../lib/emsModules'

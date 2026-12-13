@@ -1,3 +1,7 @@
+/**
+ * Contributors: CHEE CHUUN MUN
+ */
+
 import { useEffect, useRef, useState } from 'react'
 
 // Type-to-search picker. `search(term)` returns a promise of matching options;

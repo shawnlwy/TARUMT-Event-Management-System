@@ -1,3 +1,9 @@
+/**
+ * Contributors: LIM WEI YANG
+ * Type: Shared / integrated
+ * Related Module Owners (inferred from scope): TAN LI JUN, CHEE CHUUN MUN, LIM WEI YANG, WEE JUN ZE, LIEW JE YI
+ */
+
 import { useSyncExternalStore } from 'react'
 
 const root = document.documentElement

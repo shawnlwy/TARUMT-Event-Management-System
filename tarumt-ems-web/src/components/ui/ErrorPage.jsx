@@ -1,3 +1,7 @@
+/**
+ * Contributors: TAN LI JUN
+ */
+
 import '../../styles/error-pages.css'
 
 const errors = {

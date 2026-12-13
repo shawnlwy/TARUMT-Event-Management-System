@@ -1,3 +1,9 @@
+/**
+ * Contributors: LIM WEI YANG
+ * Type: Shared / integrated
+ * Related Module Owners (inferred from scope): CHEE CHUUN MUN, WEE JUN ZE
+ */
+
 export function eventStatusNotice(event) {
   if (event.status === 'suspended') {
     return {

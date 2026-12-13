@@ -1,3 +1,7 @@
+/**
+ * Contributors: TAN LI JUN
+ */
+
 function Skeleton({ label = 'Loading...', rows = 3 }) {
   return (
     <div className="ui-skeleton" role="status" aria-busy="true">

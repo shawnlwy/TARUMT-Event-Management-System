@@ -1,3 +1,9 @@
+/**
+ * Contributors: LIM WEI YANG
+ * Type: Shared / integrated
+ * Related Module Owners (inferred from scope): TAN LI JUN, CHEE CHUUN MUN, LIM WEI YANG
+ */
+
 .venue-module .admin-resource-form { border: 0; min-width: 0; }
 .admin-resource-form-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .venue-module .admin-event-tabs { overflow-x: auto; }

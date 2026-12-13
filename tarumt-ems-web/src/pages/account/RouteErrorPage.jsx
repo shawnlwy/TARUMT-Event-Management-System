@@ -1,3 +1,7 @@
+/**
+ * Contributors: TAN LI JUN
+ */
+
 import { isRouteErrorResponse, useRouteError } from 'react-router-dom'
 import { useAuth } from '../../context/useAuth'
 import { homeFor } from '../../lib/roles'

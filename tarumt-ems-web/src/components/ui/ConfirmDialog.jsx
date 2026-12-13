@@ -1,3 +1,7 @@
+/**
+ * Contributors: TAN LI JUN
+ */
+
 import { useEffect, useRef } from 'react'
 
 function ConfirmDialog({ options, onAnswer }) {

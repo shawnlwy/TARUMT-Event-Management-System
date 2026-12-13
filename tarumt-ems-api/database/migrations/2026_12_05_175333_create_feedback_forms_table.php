@@ -1,4 +1,9 @@
 <?php
+/**
+ * Contributors: CHEE CHUUN MUN
+ * Related Module Owners (inferred from scope): LIEW JE YI
+ */
+
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;

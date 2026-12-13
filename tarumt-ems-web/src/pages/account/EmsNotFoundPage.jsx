@@ -1,3 +1,7 @@
+/**
+ * Contributors: TAN LI JUN
+ */
+
 import { useAuth } from '../../context/useAuth'
 import { homeFor } from '../../lib/roles'
 import ErrorPage from '../../components/ui/ErrorPage'

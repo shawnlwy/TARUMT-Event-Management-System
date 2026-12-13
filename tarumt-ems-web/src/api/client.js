@@ -1,3 +1,8 @@
+/**
+ * Contributors: CHEE CHUUN MUN, WEE JUN ZE
+ * Type: Shared / integrated
+ */
+
 import api from './axios'
 
 export const API_BASE = ''

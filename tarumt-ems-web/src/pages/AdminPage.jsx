@@ -1,4 +1,10 @@
 /**
+ * Contributors: CHEE CHUUN MUN, LIM WEI YANG
+ * Type: Shared / integrated
+ * Related Module Owners (inferred from scope): TAN LI JUN, CHEE CHUUN MUN, LIM WEI YANG, LIEW JE YI
+ */
+
+/**
  * Contributor: CHEE CHUUN MUN
  * Module: Module 2 - Event Planning and Approval
  * Scope: Original event approval and resource review workflow.

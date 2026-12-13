@@ -1,4 +1,10 @@
 <?php
+/**
+ * Contributors: CHEE CHUUN MUN
+ * Type: Shared / integrated
+ * Related Module Owners (inferred from scope): CHEE CHUUN MUN, LIM WEI YANG, WEE JUN ZE
+ */
+
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;

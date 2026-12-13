@@ -1,3 +1,7 @@
+/**
+ * Contributors: CHEE CHUUN MUN
+ */
+
 import { useCallback, useEffect, useState } from 'react'
 import api, { formatDateTime, getErrorMessage } from '../api/client'
 import EventDetailModal from '../components/EventDetailModal'

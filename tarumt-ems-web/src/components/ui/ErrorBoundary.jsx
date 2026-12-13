@@ -1,3 +1,7 @@
+/**
+ * Contributors: TAN LI JUN
+ */
+
 import { Component } from 'react'
 import ErrorPage from './ErrorPage'
 
