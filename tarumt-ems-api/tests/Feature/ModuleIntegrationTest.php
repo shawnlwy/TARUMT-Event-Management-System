@@ -154,10 +154,19 @@ class ModuleIntegrationTest extends TestCase
         $cameReg = $came->registrations()->first();
         $absentReg = $absent->registrations()->first();
 
+        config(['integration.feedback_service.base_url' => 'https://feedback.test']);
+        $url = "https://feedback.test/api/webservices/events/{$event->id}/rating-summary";
+        $summary = ['has_feedback_form' => false];
+        $status = 200;
+        Http::fake([$url => function () use (&$summary, &$status) {
+            return Http::response(['data' => $summary], $status);
+        }]);
+
         // No form from Module 5 yet: nothing to show.
         $this->actingAs($came)->getJson("/api/registrations/{$cameReg->id}")->assertJsonPath('feedback', null);
 
         $form = FeedbackForm::create(['event_id' => $event->id, 'title' => 'How was it?', 'is_open' => true]);
+        $summary = ['has_feedback_form' => true, 'form_id' => $form->id, 'is_open' => true, 'closes_at' => null];
 
         // A form exists, but the event is still on.
         $this->actingAs($came)->getJson("/api/registrations/{$cameReg->id}")
@@ -175,8 +184,13 @@ class ModuleIntegrationTest extends TestCase
         FeedbackSubmission::create(['form_id' => $form->id, 'user_id' => $came->id, 'overall_rating' => 5]);
         $this->actingAs($came)->getJson("/api/registrations/{$cameReg->id}")->assertJsonPath('feedback.submitted', true);
 
-        $form->update(['is_open' => false]);
+        $summary['is_open'] = false;
         $this->actingAs($came)->getJson("/api/registrations/{$cameReg->id}")->assertJsonPath('feedback.available', false);
+
+        $status = 503;
+        $this->actingAs($came)->getJson("/api/registrations/{$cameReg->id}")
+            ->assertOk()
+            ->assertJsonPath('feedback', null);
     }
 
     // --- Consumption: Module 4 calling Module 3 ----------------------------
