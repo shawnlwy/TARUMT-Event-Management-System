@@ -4,6 +4,7 @@ import api, { getErrorMessage } from '../api/client'
 import PageHeader from '../components/PageHeader'
 import StatusBadge from '../components/StatusBadge'
 import { useAuth } from '../context/useAuth'
+import SeriesManageModal from '../components/SeriesManageModal'
 import { useUi } from '../context/useUi'
 
 export default function SeriesPage({ notify }) {
@@ -13,6 +14,7 @@ export default function SeriesPage({ notify }) {
   const [reload, setReload] = useState(0)
   const [busy, setBusy] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
+  const [managing, setManaging] = useState(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -86,44 +88,9 @@ export default function SeriesPage({ notify }) {
                     </li>)}</ul>
                   </div>
                 )}
-                <details className="organizer-series-tools">
-                  <summary>Manage Series</summary>
-                  <div className="organizer-series-forms">
-                    <form onSubmit={(event) => {
-                      event.preventDefault()
-                      const form = event.currentTarget
-                      const data = new FormData(form)
-                      save('post', '/series/' + item.id + '/co-organizers', { user_id: Number(data.get('user')) }, 'Co-organizer pass granted.', form)
-                    }}>
-                      <label>Co-Organizer User ID<input name="user" type="number" min="1" required /></label>
-                      <button type="submit" disabled={busy}>Grant Pass</button>
-                    </form>
-                    <form onSubmit={async (event) => {
-                      event.preventDefault()
-                      const form = event.currentTarget
-                      const id = Number(new FormData(form).get('owner'))
-                      if (await confirm({ title: 'Transfer Ownership',
-                        message: 'Transfer ' + item.name + ' to Organizer #' + id + '?', confirmLabel: 'Transfer Ownership' })) {
-                        await save('patch', '/series/' + item.id + '/transfer', { new_owner_id: id }, 'Series ownership transferred.', form)
-                      }
-                    }}>
-                      <label>New Owner User ID<input name="owner" type="number" min="1" required /></label>
-                      <button type="submit" disabled={busy}>Transfer Ownership</button>
-                    </form>
-                    <form onSubmit={(event) => {
-                      event.preventDefault()
-                      const form = event.currentTarget
-                      const data = new FormData(form)
-                      save('post', '/series/' + item.id + '/attach-event', {
-                        event_id: Number(data.get('event_id')), edition_label: String(data.get('edition')).trim() || null,
-                      }, 'Past event attached to series.', form)
-                    }}>
-                      <label>Past Event ID<input name="event_id" type="number" min="1" required /></label>
-                      <label>Edition Label <small className="optional">(optional)</small><input name="edition" maxLength="255" /></label>
-                      <button type="submit" disabled={busy}>Attach Event</button>
-                    </form>
-                  </div>
-                </details>
+                <button type="button" className="btn btn-sm btn-outline-light mt-2" onClick={() => setManaging(item.id)}>
+                  Manage series
+                </button>
               </article>
             ))}
           </section>
@@ -141,6 +108,17 @@ export default function SeriesPage({ notify }) {
             </article>)}
           </section>
         </>}
+      {managing && series && (() => {
+        const current = series.find((item) => item.id === managing)
+        return current ? (
+          <SeriesManageModal
+            series={current}
+            notify={notify}
+            onClose={() => setManaging(null)}
+            onChanged={async () => setReload((value) => value + 1)}
+          />
+        ) : null
+      })()}
     </main>
   )
 }

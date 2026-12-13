@@ -41,6 +41,7 @@ Route::middleware(['auth:sanctum', 'account.active', 'admin.mfa'])->group(functi
         Route::patch('/resource-allocations/{allocation}/withdraw', [ResourceController::class, 'withdraw']);
         Route::post('/events/{id}/venue-bookings', [VenueBookingController::class, 'store']);
         Route::get('/series', [EventSeriesController::class, 'index']);
+        Route::get('/series/organizer-search', [EventSeriesController::class, 'searchOrganizers']);
         Route::post('/series/{series}/co-organizers', [EventSeriesController::class, 'grantCoOrganizer']);
         Route::delete('/series/{series}/co-organizers/{user}', [EventSeriesController::class, 'revokeCoOrganizer']);
         Route::patch('/series/{series}/transfer', [EventSeriesController::class, 'transferOwnership']);
