@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import api, { getErrorMessage, toInputDateTime } from '../api/client'
 import { readImageFilesAsBase64 } from '../api/imageUtils'
 import DateTime30Input from './DateTime30Input'
@@ -34,30 +34,6 @@ function sharedWindow(schedules = []) {
   const setup = schedules.map((s) => s.setup_start_datetime).find(Boolean)
   const teardown = schedules.map((s) => s.teardown_end_datetime).find(Boolean)
   return { setup: toInputDateTime(setup), teardown: toInputDateTime(teardown) }
-}
-
-function hasMeaningfulInput(form, schedules, bannerImages) {
-  if (
-    form.setup_start_datetime ||
-    form.teardown_end_datetime ||
-    form.title.trim() ||
-    form.description.trim() ||
-    form.category_id ||
-    form.banner_url.trim() ||
-    form.edition_label.trim() ||
-    form.new_series_name.trim() ||
-    form.series_id
-  ) {
-    return true
-  }
-  if (bannerImages.length > 0) return true
-  return schedules.some(
-    (s) =>
-      s.session_title.trim() ||
-      s.start_datetime ||
-      s.end_datetime ||
-      s.notes.trim()
-  )
 }
 
 function buildPayload(form, schedules, bannerImages, isNew, submitNow) {
@@ -104,9 +80,8 @@ function buildPayload(form, schedules, bannerImages, isNew, submitNow) {
 }
 
 export default function EventFormModal({ event, categories, seriesList, onClose, onSaved, notify }) {
-  const [draftEventId, setDraftEventId] = useState(event?.id || null)
+  const draftEventId = event?.id || null
   const isEdit = Boolean(draftEventId)
-  const canAutoSave = !event || event.status === 'draft'
 
   const [form, setForm] = useState(() =>
     event
@@ -158,7 +133,7 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
   )
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [autoSaveNote, setAutoSaveNote] = useState('')
+  const [confirmingClose, setConfirmingClose] = useState(false)
   const [serverErrors, setServerErrors] = useState({})
   const [submitAttempted, setSubmitAttempted] = useState(false)
   const bodyRef = useRef(null)
@@ -171,12 +146,8 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
   const fieldError = (key) => fieldErrors[key]
   const fieldClass = (key) => 'form-group' + (fieldErrors[key] ? ' has-error' : '')
 
+  // Set on any edit, cleared only once the form is saved. Closing with this set asks what to do.
   const dirtyRef = useRef(false)
-  const autoSavedRef = useRef(false)
-  const draftIdRef = useRef(draftEventId)
-  useEffect(() => {
-    draftIdRef.current = draftEventId
-  }, [draftEventId])
 
   const markDirty = () => {
     dirtyRef.current = true
@@ -207,40 +178,13 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
     }
   }
 
-  useEffect(() => {
-    if (!canAutoSave || !dirtyRef.current || saving) return
-    if (!hasMeaningfulInput(form, schedules, bannerImages)) return
-    if (Object.keys(validateSchedule(form, schedules, { submit: false, now: nowKey() })).length) return
-
-    const timer = setTimeout(() => {
-      const currentId = draftIdRef.current
-      const payload = buildPayload(form, schedules, bannerImages, !currentId, false)
-      setAutoSaveNote('Auto-saving draft...')
-
-      const req = currentId ? api.put(`/events/${currentId}`, payload) : api.post('/events', payload)
-      req
-        .then(({ data }) => {
-          if (!currentId && data?.event?.id) {
-            setDraftEventId(data.event.id)
-          }
-          autoSavedRef.current = true
-          dirtyRef.current = false
-          setAutoSaveNote(`Draft auto-saved at ${new Date().toLocaleTimeString()}`)
-        })
-        .catch((err) => {
-          setAutoSaveNote(`Auto-save paused: ${getErrorMessage(err, 'check inputs')}`)
-        })
-    }, 1200)
-
-    return () => clearTimeout(timer)
-  }, [form, schedules, bannerImages, canAutoSave, saving])
-
+  // Closing with unsaved changes asks whether to save them as a draft, discard them, or keep editing.
   const handleClose = () => {
-    if (autoSavedRef.current) {
-      onSaved()
-    } else {
-      onClose()
+    if (dirtyRef.current && !saving) {
+      setConfirmingClose(true)
+      return
     }
+    onClose()
   }
 
   const focusFirstError = () => {
@@ -260,8 +204,9 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
     }
 
     setSaving(true)
+    dirtyRef.current = false
     try {
-      const currentId = draftIdRef.current
+      const currentId = draftEventId
       const payload = buildPayload(form, schedules, bannerImages, !currentId, submitNow)
 
       if (!currentId) {
@@ -278,6 +223,7 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
       }
       onSaved()
     } catch (err) {
+      dirtyRef.current = true
       const { fields, general } = splitServerErrors(err?.response?.data)
       setServerErrors(fields)
       if (general.length) setError(general.join(' '))
@@ -294,7 +240,6 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
         <div className="modal-header">
           <div>
             <h3>{event ? `Edit Event: ${event.title || '(Untitled Draft)'}` : 'Propose New Event'}</h3>
-            {autoSaveNote && <div className="muted">{autoSaveNote}</div>}
           </div>
           <button className="btn btn-ghost btn-sm" onClick={handleClose}>
             ✕
@@ -561,6 +506,23 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
           )}
         </div>
       </div>
+      {confirmingClose && (
+        <div className="modal-backdrop" style={{ zIndex: 70 }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal modal-sm" role="alertdialog" aria-modal="true" aria-labelledby="unsaved-changes-title">
+            <div className="modal-header">
+              <h3 id="unsaved-changes-title">Save changes?</h3>
+            </div>
+            <div className="modal-body">
+              <p className="mb-0">You have unsaved changes to this event. Save them as a draft before closing?</p>
+            </div>
+            <div className="modal-footer">
+              <button type="button" className="btn btn-ghost" onClick={() => setConfirmingClose(false)}>Keep editing</button>
+              <button type="button" className="btn btn-secondary" onClick={() => { dirtyRef.current = false; onClose() }}>Discard</button>
+              <button type="button" className="btn btn-primary" disabled={saving} onClick={() => { setConfirmingClose(false); handleSubmit(false) }}>Save draft</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
