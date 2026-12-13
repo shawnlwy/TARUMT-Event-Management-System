@@ -118,7 +118,14 @@ export default function EventAnalyticsPage() {
                 <tbody>
                   {data.events.map((row) => (
                     <tr key={row.id}>
-                      <td className="cell-primary"><Link className="link-light" to={`/events/${row.id}/report`}>{row.title}</Link></td>
+                      <td className="cell-primary">
+                        <Link
+                          className="link-body-emphasis link-offset-2 link-underline-opacity-25 link-underline-opacity-100-hover fw-medium"
+                          to={`/events/${row.id}/report`}
+                        >
+                          {row.title}
+                        </Link>
+                      </td>
                       <td data-label="Category">{row.category}</td>
                       <td data-label="Confirmed">{row.registered}</td>
                       <td data-label="Waiting">{row.waitlisted}</td>
