@@ -16,6 +16,13 @@ import { formatDateTime } from '../lib/format'
 import '../styles/venue.css'
 import '../styles/organizer-events.css'
 
+// The backend only completes an event once every session's teardown (or end) time has passed.
+function hasEnded(event) {
+  const ends = (event.schedules || []).map((s) => new Date(s.teardown_end_datetime || s.end_datetime).getTime())
+  const last = Math.max(0, ...ends.filter((t) => !Number.isNaN(t)))
+  return last > 0 && last <= Date.now()
+}
+
 export default function EventPlanningPage({ notify }) {
   const { confirm } = useUi()
   const { search: filterQuery } = useLocation()
@@ -144,6 +151,7 @@ export default function EventPlanningPage({ notify }) {
             const status = event.status
             const editable = ['draft', 'revision_requested'].includes(status)
             const running = ['approved', 'published'].includes(status)
+            const ended = hasEnded(event)
             const ticketed = event.requires_registration !== false
             const name = event.title || 'Untitled Draft'
             const registrationUrl = '/events/' + event.id
@@ -179,12 +187,14 @@ export default function EventPlanningPage({ notify }) {
                 icon: 'broadcast', label: 'Publish Event',
                 onClick: () => runAction(event, 'publish', 'Publish Event', 'Publish this event so it can appear in the campus events directory?'),
               },
-              running && {
+              running && ended && {
                 icon: 'check-circle', label: 'Complete Event',
                 onClick: () => runAction(event, 'complete', 'Complete Event', 'Mark this event as Completed? Any required bookings and resource returns must already be complete.'),
               },
               status === 'draft' && { icon: 'trash', label: 'Delete Draft', danger: true, onClick: () => runAction(event, 'delete', 'Delete Draft', 'Permanently delete this draft event?') },
-              (running || ['pending_approval', 'revision_requested'].includes(status)) && {
+              // Backend allows cancel from approved, published and revision_requested only.
+              // A proposal under review must be withdrawn to Draft first.
+              (running || status === 'revision_requested') && {
                 icon: 'x-circle', label: 'Cancel Event', danger: true, onClick: () => setCancelling(event),
               },
             ].filter(Boolean)

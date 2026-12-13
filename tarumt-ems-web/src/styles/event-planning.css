@@ -382,6 +382,7 @@ th {
 }
 
 .modal-header {
+  flex-shrink: 0;
   padding: 1rem 1.25rem;
   border-bottom: 1px solid var(--border);
   display: flex;
@@ -397,13 +398,18 @@ th {
 
 .modal-body {
   padding: 1.25rem;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 1rem;
 }
 
 .modal-footer {
+  flex-shrink: 0;
   padding: 0.9rem 1.25rem;
   border-top: 1px solid var(--border);
   display: flex;
@@ -471,6 +477,4 @@ th {
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
-}
-  .modal { display: block; position: relative; inset: auto; height: auto; }
 }
