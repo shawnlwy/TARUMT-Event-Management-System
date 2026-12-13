@@ -22,6 +22,8 @@
  * recorded with markSeen() at that moment so it never comes back as news.
  */
 
+import { feedbackUrl } from './feedback'
+
 const keyFor = (userId) => `m4-seen:${userId}`
 
 function load(userId) {
@@ -60,8 +62,9 @@ export function diffStatuses(userId, registrations = [], staffApplications = [])
   for (const r of registrations) {
     // Not a change but a next step: feedback is open for an event they
     // attended. Shown until they open it or dismiss it, first visit included.
+    // Links straight to Module 5's feedback form, like the ticket's button.
     if (r.feedback?.available && !r.feedback.submitted && !seen.fb[r.id]) {
-      notices.push({ key: `fb:${r.id}`, kind: 'fb', id: r.id, state: true, variant: 'info', icon: 'bi-chat-square-text', text: `${r.event?.title ?? 'Your event'} is over. Tell the organiser how it went.`, link: `/my/registrations/${r.id}`, linkLabel: 'Give feedback' })
+      notices.push({ key: `fb:${r.id}`, kind: 'fb', id: r.id, state: true, variant: 'info', icon: 'bi-chat-square-text', text: `${r.event?.title ?? 'Your event'} is over. Tell the organiser how it went.`, link: feedbackUrl(r.event_id), linkLabel: 'Give feedback' })
     }
 
     const before = seen.reg[r.id]

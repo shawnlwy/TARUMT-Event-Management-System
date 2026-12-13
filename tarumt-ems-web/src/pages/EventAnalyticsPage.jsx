@@ -55,6 +55,8 @@ export default function EventAnalyticsPage() {
   }
 
   const rate = (value) => (value === null ? '—' : `${value}%`)
+  // Ratings come from Module 5's rating-summary web service.
+  const stars = (value) => (value === null || value === undefined ? '—' : `${value} ★`)
 
   return (
     <>
@@ -96,6 +98,7 @@ export default function EventAnalyticsPage() {
             <Stat icon="bi-check2-circle" label="Attendance rate" value={rate(data.attendance_rate)} />
             <Stat icon="bi-person-x" label="No-show rate" value={rate(data.no_show_rate)} />
             <Stat icon="bi-person-dash" label="No-shows" value={data.no_show} />
+            <Stat icon="bi-star" label={`Average rating${data.rating_responses ? ` (${data.rating_responses})` : ''}`} value={stars(data.average_rating)} />
           </div>
 
           <div className="row g-3 mb-4">
@@ -110,7 +113,7 @@ export default function EventAnalyticsPage() {
             ) : (
               <Table responsive hover className="mb-0 table-stack">
                 <thead>
-                  <tr><th>Event</th><th>Category</th><th>Confirmed</th><th>Waiting</th><th>Attended</th><th>No-show</th></tr>
+                  <tr><th>Event</th><th>Category</th><th>Confirmed</th><th>Waiting</th><th>Attended</th><th>No-show</th><th>Rating</th></tr>
                 </thead>
                 <tbody>
                   {data.events.map((row) => (
@@ -121,6 +124,11 @@ export default function EventAnalyticsPage() {
                       <td data-label="Waiting">{row.waitlisted}</td>
                       <td data-label="Attended">{row.attended}</td>
                       <td data-label="No-show">{row.no_show ?? <span className="text-secondary">not ended</span>}</td>
+                      <td data-label="Rating">
+                        {row.rating === null
+                          ? <span className="text-secondary">—</span>
+                          : <>{stars(row.rating)} <span className="text-secondary small">({row.rating_responses})</span></>}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

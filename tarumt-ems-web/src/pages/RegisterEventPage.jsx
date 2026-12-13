@@ -178,7 +178,7 @@ function EventSummary({ event, preview }) {
           <p className="fw-semibold mb-1">{event.title}</p>
           <p className="text-secondary small mb-0">
             {event.next_session_at ? `${formatDate(event.next_session_at)}, ${formatTime(event.next_session_at)}` : 'Date to be announced'}
-            {event.venue && <><br />{event.venue.name}</>}
+            {event.venue && <><br />{event.venue.venue_name ?? event.venue.name}</>}
           </p>
         </div>
       </div>

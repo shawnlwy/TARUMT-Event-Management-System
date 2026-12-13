@@ -22,7 +22,8 @@ function compact(iso) {
 
 function entry(event, session, ticketUrl) {
   const multi = (event.schedules?.length ?? 0) > 1
-  const location = event.venue ? [event.venue.name, event.venue.block_location].filter(Boolean).join(', ') : ''
+  // Module 3 names a venue `venue_name` (older data: `name`).
+  const location = event.venue ? (event.venue.venue_name ?? event.venue.name ?? '') : ''
   const description = (event.description ?? '').slice(0, 600)
   return {
     title: multi ? `${event.title}: ${session.session_title}` : event.title,
