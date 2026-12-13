@@ -1018,6 +1018,10 @@ div.event-action { display: flex; flex-direction: column; align-items: center; g
   overflow: hidden;
 }
 .bar-track-scaled { background: transparent; }
+.bar-track-capacity {
+  background: var(--surface-raised);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
 .bar-outline {
   display: flex;
   height: 100%;
@@ -1029,6 +1033,7 @@ div.event-action { display: flex; flex-direction: column; align-items: center; g
 .bar-fill { display: block; height: 100%; }
 .bar-fill.on-time { background: var(--teal); }
 .bar-fill.late { background: var(--amber); }
+.bar-fill.no-show { background: var(--bs-danger, #dc3545); }
 
 .chart-legend { display: flex; flex-wrap: wrap; gap: 0.35rem 1.25rem; }
 .legend-swatch {
@@ -1041,7 +1046,9 @@ div.event-action { display: flex; flex-direction: column; align-items: center; g
 }
 .legend-swatch.on-time { background: var(--teal); }
 .legend-swatch.late { background: var(--amber); }
-.legend-swatch.empty { background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.legend-swatch.no-show { background: var(--bs-danger, #dc3545); }
+.legend-swatch.empty,
+.legend-swatch.empty-seats { background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--line-strong); }
 
 .late-badge {
   display: inline-flex;

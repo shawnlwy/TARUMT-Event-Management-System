@@ -53,13 +53,14 @@ class EventAnalyticsController extends Controller
         $rated = $rows->whereNotNull('rating');
         $responses = $rated->sum('rating_responses');
 
-        // Per month / category: seats in ended events and how many of those
-        // came (so an event still to come never reads as all no-shows), plus
-        // the seats in events still to come, shown separately.
+        // Per month / category: total seats, attended, no-show, and seats left
+        // in ended events, plus upcoming seats shown separately.
         $group = fn (Collection $events) => [
             'registered' => $events->sum('registered'),
+            'ended_capacity' => $events->where('finished', true)->sum('max_capacity'),
             'ended_registered' => $events->where('finished', true)->sum('registered'),
             'attended' => $events->where('finished', true)->sum('attended'),
+            'ended_no_show' => max(0, $events->where('finished', true)->sum('registered') - $events->where('finished', true)->sum('attended')),
             'upcoming_registered' => $events->where('finished', false)->sum('registered'),
             'waitlisted' => $events->sum('waitlisted'),
         ];
@@ -142,6 +143,7 @@ class EventAnalyticsController extends Controller
                     'start' => $start,
                     'month' => $start?->copy()->timezone(self::TZ)->format('Y-m') ?? 'Unscheduled',
                     'finished' => $finished,
+                    'max_capacity' => (int) ($event->max_capacity ?? 0),
                     'registered' => (int) $event->registered,
                     'waitlisted' => (int) $event->waitlisted,
                     'cancelled' => (int) $event->cancelled,
