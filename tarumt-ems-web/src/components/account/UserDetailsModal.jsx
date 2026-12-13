@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import ProfileAvatar from './ProfileAvatar'
 import { useNavigate } from 'react-router-dom'
 import { useUi } from '../../context/useUi'
 import Skeleton from '../ui/Skeleton'
@@ -278,11 +279,7 @@ function UserDetailsModal({ userId, onClose, onUpdated }) {
           <>
             <div className="profile-overview">
               <div className="profile-avatar">
-                {user.profile_photo_url ? (
-                  <img src={user.profile_photo_url} alt="Profile" />
-                ) : (
-                  user.full_name?.charAt(0).toUpperCase() || 'U'
-                )}
+                <ProfileAvatar user={user} admin alt="Profile" />
               </div>
 
               <div className="profile-identity">

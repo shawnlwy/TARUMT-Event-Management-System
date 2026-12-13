@@ -118,7 +118,7 @@ function ProfilePhotoDialog({ source, onClose, onUpload }) {
     >
       <p className="profile-dialog-description">
         {file
-          ? 'Check your photo before uploading.'
+          ? 'Check your photo before using it. Save Changes to upload.'
           : 'Allow camera access, then take a photo when you are ready.'}
       </p>
       {error && (
@@ -178,7 +178,7 @@ function ProfilePhotoDialog({ source, onClose, onUpload }) {
             disabled={Boolean(busy)}
             onClick={upload}
           >
-            {busy === 'upload' ? 'Uploading...' : 'Confirm Upload'}
+            {busy === 'upload' ? 'Preparing...' : 'Use Photo'}
           </button>
         ) : (
           <button

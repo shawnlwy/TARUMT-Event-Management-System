@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import ProfileAvatar from '../components/account/ProfileAvatar'
 
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { dashboardSections, pendingModules } from '../lib/emsModules'
@@ -147,11 +148,7 @@ function AccountLayout() {
               disabled={signingOut}
             >
               <span className="account-header-avatar">
-                {user.profile_photo_url ? (
-                  <img src={user.profile_photo_url} alt="" />
-                ) : (
-                  user.full_name?.charAt(0).toUpperCase() || 'U'
-                )}
+                <ProfileAvatar user={user} />
               </span>
               <span className="account-header-identity">
                 <strong>{user.full_name}</strong>

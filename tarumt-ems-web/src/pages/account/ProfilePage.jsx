@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import ProfileAvatar from '../../components/account/ProfileAvatar'
 import ProfileDialog from '../../components/account/ProfileDialog'
 import ProfilePhotoDialog from '../../components/account/ProfilePhotoDialog'
 import { useNavigate } from 'react-router-dom'
@@ -8,6 +9,18 @@ import { useUi } from '../../context/useUi'
 import { profileApi } from '../../api/profileApi'
 import { getApiError } from '../../utils/apiError'
 import EventSummary from '../../components/account/EventSummary'
+
+function DraftPhotoPreview({ file }) {
+  const imageRef = useRef(null)
+
+  useEffect(() => {
+    const url = URL.createObjectURL(file)
+    if (imageRef.current) imageRef.current.src = url
+    return () => URL.revokeObjectURL(url)
+  }, [file])
+
+  return <img ref={imageRef} alt="Unsaved profile photo" />
+}
 
 function ProfilePage() {
   const { user, setUser } = useAuth()
@@ -23,6 +36,7 @@ function ProfilePage() {
   const [editing, setEditing] = useState(false)
   const [review, setReview] = useState(null)
   const [photoSource, setPhotoSource] = useState(null)
+  const [photoDraft, setPhotoDraft] = useState(null)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
 
@@ -48,6 +62,7 @@ function ProfilePage() {
 
   function startEdit() {
     setForm({ full_name: user.full_name || '', phone: user.phone || '' })
+    setPhotoDraft(null)
     setError('')
     setEditing(true)
   }
@@ -55,6 +70,8 @@ function ProfilePage() {
   function cancelEdit() {
     setEditing(false)
     setReview(null)
+    setPhotoSource(null)
+    setPhotoDraft(null)
     setError('')
   }
 
@@ -63,11 +80,23 @@ function ProfilePage() {
     phone: form.phone.trim() || null,
   }
 
-  const changes = [
+  const detailChanges = [
     { label: 'Full Name', before: user.full_name, after: payload.full_name },
     { label: 'Phone Number', before: user.phone || null, after: payload.phone },
   ].filter(({ before, after }) => before !== after)
 
+  const changes = [...detailChanges]
+  if (photoDraft) {
+    changes.push({
+      label: 'Profile Photo',
+      before: user.profile_photo_url ? 'Current photo' : 'Default avatar',
+      after: photoDraft.type === 'remove' ? 'Default avatar' : 'New photo',
+    })
+  }
+
+  const hasPhoto = photoDraft
+    ? photoDraft.type === 'upload'
+    : Boolean(user.profile_photo_url)
   const dirty = editing && changes.length > 0
 
   useEffect(() => {
@@ -88,22 +117,41 @@ function ProfilePage() {
       setError('Please enter your full name.')
       return
     }
-    setReview({ payload, changes })
+    setReview({ payload, changes, saveDetails: detailChanges.length > 0, photoDraft })
   }
 
   async function handleSave() {
     if (!review || busy) return
-    const data = review.payload
+    const pending = review
     setReview(null)
     setBusy('save')
     setError('')
+    let detailsSaved = false
     try {
-      const response = await profileApi.updateProfile(data)
-      setUser(response.data.user)
+      if (pending.saveDetails) {
+        const response = await profileApi.updateProfile(pending.payload)
+        setUser(response.data.user)
+        setForm({
+          full_name: response.data.user.full_name || '',
+          phone: response.data.user.phone || '',
+        })
+        detailsSaved = true
+      }
+      if (pending.photoDraft) {
+        const response = pending.photoDraft.type === 'remove'
+          ? await profileApi.removePhoto()
+          : await profileApi.uploadPhoto(pending.photoDraft.file)
+        setUser(response.data.user)
+        setPhotoDraft(null)
+      }
       setEditing(false)
       notify('Profile updated successfully.')
     } catch (error) {
-      handleError(error)
+      if (detailsSaved && error.response?.status !== 401) {
+        setError(`Personal information was saved, but the photo was not confirmed. ${getApiError(error)} Please try saving the photo again.`)
+      } else {
+        handleError(error)
+      }
     } finally {
       setBusy('')
     }
@@ -125,16 +173,10 @@ function ProfilePage() {
     setPhotoSource(file)
   }
 
-  async function handlePhotoUpload(file) {
-    try {
-      const response = await profileApi.uploadPhoto(file)
-      setUser(response.data.user)
-      setPhotoSource(null)
-      notify('Profile photo updated successfully.')
-    } catch (error) {
-      if ([401, 403].includes(error.response?.status)) handleError(error)
-      throw error
-    }
+  function handlePhotoUpload(file) {
+    setPhotoDraft({ type: 'upload', file })
+    setPhotoSource(null)
+    setError('')
   }
 
   async function handleRemovePhoto() {
@@ -143,7 +185,7 @@ function ProfilePage() {
     if (
       !(await confirm({
         title: 'Remove profile photo?',
-        message: 'Your account will use the default avatar instead.',
+        message: 'The default avatar will be used after you save your changes.',
         confirmLabel: 'Remove Photo',
         danger: true,
       }))
@@ -151,19 +193,8 @@ function ProfilePage() {
       return
     }
 
-    setBusy('remove')
+    setPhotoDraft(user.profile_photo_url ? { type: 'remove' } : null)
     setError('')
-
-    try {
-      const response = await profileApi.removePhoto()
-      setUser(response.data.user)
-
-      notify('Profile photo removed successfully.')
-    } catch (error) {
-      handleError(error)
-    } finally {
-      setBusy('')
-    }
   }
 
   const details = [
@@ -202,27 +233,41 @@ function ProfilePage() {
       )}
 
       <section className="account-card">
-        <div className="profile-overview">
-          <div className="profile-avatar">
-            {user.profile_photo_url ? (
-              <img src={user.profile_photo_url} alt="Profile photo" />
-            ) : (
-              user.full_name?.charAt(0).toUpperCase() || 'U'
-            )}
-          </div>
+        <div className="profile-card-heading">
+          <div className="profile-overview">
+            <div className="profile-avatar">
+              {photoDraft?.type === 'upload' ? (
+                <DraftPhotoPreview file={photoDraft.file} />
+              ) : photoDraft?.type === 'remove' ? (
+                user.full_name?.charAt(0).toUpperCase() || 'U'
+              ) : (
+                <ProfileAvatar user={user} alt="Profile photo" />
+              )}
+            </div>
 
-          <div className="profile-identity">
-            <h2>{user.full_name}</h2>
-            <p>{user.university_id}</p>
+            <div className="profile-identity">
+              <h2>{user.full_name}</h2>
+              <p>{user.university_id}</p>
 
-            <div className="profile-badges">
-              <span className="role-badge">{user.role?.name}</span>
+              <div className="profile-badges">
+                <span className="role-badge">{user.role?.name}</span>
 
-              <span className={`status-badge ${user.status}`}>
-                {user.status}
-              </span>
+                <span className={`status-badge ${user.status}`}>
+                  {user.status}
+                </span>
+              </div>
             </div>
           </div>
+          {!editing && (
+            <button
+              type="button"
+              className="account-button secondary"
+              disabled={Boolean(busy)}
+              onClick={startEdit}
+            >
+              Edit Profile
+            </button>
+          )}
         </div>
 
         {editing && (
@@ -242,7 +287,7 @@ function ProfilePage() {
                 onClick={() => photoInput.current?.click()}
                 disabled={Boolean(busy)}
               >
-                {user.profile_photo_url ? 'Change Photo' : 'Upload Photo'}
+                {hasPhoto ? 'Change Photo' : 'Upload Photo'}
               </button>
 
               <button
@@ -254,21 +299,21 @@ function ProfilePage() {
                 Take Photo
               </button>
 
-              {user.profile_photo_url && (
+              {hasPhoto && (
                 <button
                   type="button"
                   className="account-button danger"
                   onClick={handleRemovePhoto}
                   disabled={Boolean(busy)}
                 >
-                  {busy === 'remove' ? 'Removing...' : 'Remove Photo'}
+                  Remove Photo
                 </button>
               )}
             </div>
 
             <p className="account-hint">
               JPG, PNG or WEBP. Maximum file size: 2 MB. Photo changes are saved
-              separately.
+              when you select Save Changes and Confirm Save.
             </p>
           </>
         )}
@@ -284,16 +329,6 @@ function ProfilePage() {
                 : 'View your personal details.'}
             </p>
           </div>
-          {!editing && (
-            <button
-              type="button"
-              className="account-button secondary"
-              disabled={Boolean(busy)}
-              onClick={startEdit}
-            >
-              Edit Profile
-            </button>
-          )}
         </div>
 
         {editing ? (

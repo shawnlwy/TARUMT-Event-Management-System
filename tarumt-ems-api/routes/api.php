@@ -67,6 +67,8 @@ Route::middleware('auth:sanctum')->group(function () {
             'update',
         ]);
 
+        Route::get('/profile/photo', [ProfileController::class, 'showPhoto']);
+
         Route::post('/profile/photo', [
             ProfileController::class,
             'uploadPhoto',
@@ -118,6 +120,9 @@ Route::middleware('auth:sanctum')->group(function () {
                 AdminUserController::class,
                 'show',
             ])->whereNumber('id');
+
+            Route::get('/users/{id}/photo', [ProfileController::class, 'showUserPhoto'])
+                ->whereNumber('id');
 
             Route::patch('/users/{id}/role', [
                 AdminUserController::class,
