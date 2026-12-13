@@ -3,11 +3,14 @@
 namespace App\Http\Requests;
 
 use Carbon\Carbon;
+use App\Http\Requests\Concerns\ValidatesEventSchedule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
 class UpdateEventRequest extends FormRequest
 {
+    use ValidatesEventSchedule;
+
     public function authorize(): bool
     {
         return true;
@@ -72,22 +75,7 @@ class UpdateEventRequest extends FormRequest
                 }
             }
 
-            // Setup and teardown apply to the whole event: one value each, checked against all sessions.
-            $setup    = $this->input('setup_start_datetime');
-            $teardown = $this->input('teardown_end_datetime');
-            foreach (['setup_start_datetime' => $setup, 'teardown_end_datetime' => $teardown] as $field => $val) {
-                if ($val && Carbon::parse($val)->minute % 30 !== 0) {
-                    $validator->errors()->add($field, 'Time must be on a 30-minute interval (e.g., :00 or :30).');
-                }
-            }
-            $starts = collect($this->input('schedules', []))->pluck('start_datetime')->filter()->map(fn ($v) => strtotime($v));
-            $ends   = collect($this->input('schedules', []))->pluck('end_datetime')->filter()->map(fn ($v) => strtotime($v));
-            if ($setup && $starts->isNotEmpty() && strtotime($setup) > $starts->min()) {
-                $validator->errors()->add('setup_start_datetime', 'Setup start must be before or equal to the first session start.');
-            }
-            if ($teardown && $ends->isNotEmpty() && strtotime($teardown) < $ends->max()) {
-                $validator->errors()->add('teardown_end_datetime', 'Teardown end must be after or equal to the last session end.');
-            }
+            $this->validateEventSchedule($validator);
 
             if (!$this->boolean('submit_now') && !$this->hasAnyMeaningfulInput()) {
                 $validator->errors()->add('title', 'Please fill in at least one field before saving as draft.');

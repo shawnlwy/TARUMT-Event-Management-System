@@ -35,7 +35,7 @@ export default function OrganizerEventDetailsPage() {
         {[event.category?.name, event.series?.name, event.edition_label].filter(Boolean).join(' · ')}
       </div>}
     </PageHeader>
-    {event ? <EventDetailContent event={event} className="organizer-detail-content" />
+    {event ? <EventDetailContent event={event} className="organizer-detail-content" organizerView />
       : <p className="list-message" role={error ? 'alert' : 'status'}>{error || 'Loading event details…'}</p>}
     {showError && <FeedbackDialog variant="error" messages={[error]} onClose={() => setShowError(false)} />}
   </main>

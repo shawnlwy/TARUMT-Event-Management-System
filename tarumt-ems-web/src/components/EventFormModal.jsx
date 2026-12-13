@@ -309,7 +309,7 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
                   />
                 </div>
                 <div className="form-group">
-                  <label>Registration Deadline (30-min slots)</label>
+                  <label>Registration Deadline (30-min slots; must be before first session starts)</label>
                   <DateTime30Input
                     value={form.registration_deadline}
                     onChange={(val) => updateForm({ registration_deadline: val })}
@@ -385,17 +385,17 @@ export default function EventFormModal({ event, categories, seriesList, onClose,
           </div>
 
           <div className="session-box">
-            <strong style={{ fontSize: '0.92rem' }}>Event Setup &amp; Teardown (applies to all sessions)</strong>
+            <strong style={{ fontSize: '0.92rem' }}>Event Setup &amp; Teardown (required, applies to all sessions)</strong>
             <div className="form-row">
               <div className="form-group">
-                <label>Setup Start (≤ first session start)</label>
+                <label>Setup Start * (on or before first session start)</label>
                 <DateTime30Input
                   value={form.setup_start_datetime}
                   onChange={(val) => updateForm({ setup_start_datetime: val })}
                 />
               </div>
               <div className="form-group">
-                <label>Teardown End (≥ last session end)</label>
+                <label>Teardown End * (on or after last session end)</label>
                 <DateTime30Input
                   value={form.teardown_end_datetime}
                   onChange={(val) => updateForm({ teardown_end_datetime: val })}

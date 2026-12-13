@@ -39,7 +39,7 @@ export default function EventDetailModal({ event, onClose }) {
   )
 }
 
-export function EventDetailContent({ event, className = 'modal-body' }) {
+export function EventDetailContent({ event, className = 'modal-body', organizerView = false }) {
   const statusNotice = eventStatusNotice(event)
 
   return (
@@ -77,35 +77,44 @@ export function EventDetailContent({ event, className = 'modal-body' }) {
       </div>
 
       <div className="event-detail-schedules">
-        <h4 style={{ margin: '0 0 0.5rem' }}>Schedules &amp; Setup/Teardown Windows</h4>
+        <h4 style={{ margin: '0 0 0.5rem' }}>{organizerView ? 'Sessions & Setup/Teardown' : 'Schedules & Setup/Teardown Windows'}</h4>
         {event.schedules?.length ? (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Session</th>
-                  <th>Setup Start</th>
-                  <th>Event Start</th>
-                  <th>Event End</th>
-                  <th>Teardown End</th>
-                </tr>
-              </thead>
-              <tbody>
-                {event.schedules.map((s) => (
-                  <tr key={s.id}>
-                    <td>
-                      <strong>{s.session_title}</strong>
-                      {s.notes && <div className="muted">{s.notes}</div>}
-                    </td>
-                    <td>{formatDateTime(s.setup_start_datetime)}</td>
-                    <td>{formatDateTime(s.start_datetime)}</td>
-                    <td>{formatDateTime(s.end_datetime)}</td>
-                    <td>{formatDateTime(s.teardown_end_datetime)}</td>
+          <>
+            {organizerView && (
+              <p className="event-detail-window">
+                <strong>Setup start:</strong> {formatDateTime(event.schedules[0].setup_start_datetime)}
+                {' · '}
+                <strong>Teardown end:</strong> {formatDateTime(event.schedules[0].teardown_end_datetime)}
+              </p>
+            )}
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Session</th>
+                    {!organizerView && <th>Setup Start</th>}
+                    <th>Event Start</th>
+                    <th>Event End</th>
+                    {!organizerView && <th>Teardown End</th>}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {event.schedules.map((s) => (
+                    <tr key={s.id}>
+                      <td>
+                        <strong>{s.session_title}</strong>
+                        {s.notes && <div className="muted">{s.notes}</div>}
+                      </td>
+                      {!organizerView && <td>{formatDateTime(s.setup_start_datetime)}</td>}
+                      <td>{formatDateTime(s.start_datetime)}</td>
+                      <td>{formatDateTime(s.end_datetime)}</td>
+                      {!organizerView && <td>{formatDateTime(s.teardown_end_datetime)}</td>}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         ) : (
           <p className="muted">No schedules recorded.</p>
         )}
