@@ -44,6 +44,38 @@ class PendingApprovalState extends EventState
             if ($decision === 'approved' && $this->event->series && $this->event->series->status === 'pending') {
                 $this->event->series->update(['status' => 'approved']);
             }
+
+            // A rejected event must not leave its new series stuck as 'pending' forever:
+            // nothing could ever approve it, and its name would stay taken.
+            if ($decision === 'rejected') {
+                $this->closePendingSeries();
+            }
         });
+    }
+
+    /**
+     * Called when this event is rejected. If its series is still pending:
+     *  - and this was its only event, remove the empty series so the organizer can start again;
+     *  - otherwise mark the series rejected.
+     */
+    private function closePendingSeries(): void
+    {
+        $series = $this->event->series;
+
+        if (!$series || $series->status !== 'pending') {
+            return;
+        }
+
+        $otherEvents = $series->events()->where('id', '!=', $this->event->id)->exists();
+
+        if ($otherEvents) {
+            $series->update(['status' => 'rejected']);
+
+            return;
+        }
+
+        // Keep the cancelled event (and its history), just detach it from the series being removed.
+        $this->event->update(['series_id' => null]);
+        $series->delete();
     }
 }

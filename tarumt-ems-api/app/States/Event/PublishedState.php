@@ -13,7 +13,7 @@ class PublishedState extends EventState
 {
     public function cancel(string $reason): void
     {
-        $this->transitionTo('cancelled', ['cancellation_reason' => $reason], $reason);
+        $this->cancelWithRelease($reason);
     }
 
     public function complete(): void

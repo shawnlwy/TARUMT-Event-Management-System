@@ -18,7 +18,8 @@ return new class extends Migration
      *
      * Existing rows without a setup or teardown time are backfilled from the
      * session's own start and end. If a row has neither, the migration stops
-     * before changing anything so the data can be fixed first.
+     * before the column change, so the data can be fixed first. The backfill
+     * itself has already run by then, which is safe to repeat on the next run.
      */
     public function up(): void
     {

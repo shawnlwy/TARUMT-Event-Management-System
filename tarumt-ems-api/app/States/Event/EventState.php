@@ -117,25 +117,46 @@ abstract class EventState
     {
         DB::transaction(function () use ($reason) {
             $this->transitionTo('suspended', ['suspension_reason' => $reason], $reason);
-
-            $bookings = $this->event->venueBookings()
-                ->whereIn('status', ['pending', 'approved'])
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get();
-
-            foreach ($bookings as $booking) {
-                $booking->state()->cancel("Released due to event suspension: {$reason}");
-            }
-
-
-            $this->event->resourceAllocations()
-                ->where('status', 'pending')
-                ->update([
-                    'status'            => 'rejected',
-                    'quantity_approved' => 0,
-                ]);
+            $this->releaseVenuesAndPendingResources("Released due to event suspension: {$reason}");
         });
+    }
+
+    /**
+     * Cancel an event and release what it was holding, the same way suspending does.
+     * Without this the venue stays blocked: venue availability only looks at the booking's own status.
+     */
+    protected function cancelWithRelease(string $reason): void
+    {
+        DB::transaction(function () use ($reason) {
+            $this->transitionTo('cancelled', ['cancellation_reason' => $reason], $reason);
+            $this->releaseVenuesAndPendingResources("Released due to event cancellation: {$reason}");
+        });
+    }
+
+    /**
+     * Cancel the event's pending/approved venue bookings and reject its still-pending resource requests.
+     * Items already collected stay on the normal return flow.
+     */
+    private function releaseVenuesAndPendingResources(string $note): void
+    {
+        $note = mb_substr($note, 0, 500); // venue booking remarks are limited to 500 characters
+
+        $bookings = $this->event->venueBookings()
+            ->whereIn('status', ['pending', 'approved'])
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($bookings as $booking) {
+            $booking->state()->cancel($note);
+        }
+
+        $this->event->resourceAllocations()
+            ->where('status', 'pending')
+            ->update([
+                'status'            => 'rejected',
+                'quantity_approved' => 0,
+            ]);
     }
 
     protected function completeIfEligible(): void

@@ -27,6 +27,12 @@ class PendingAllocationState extends ResourceAllocationState
 
             $qtyApproved = $quantityApproved ?? $this->allocation->quantity_requested;
 
+            if ($qtyApproved < 1) {
+                throw ValidationException::withMessages([
+                    'quantity_approved' => ['Approved quantity must be at least 1. Reject the request instead.'],
+                ]);
+            }
+
             if ($qtyApproved > $this->allocation->quantity_requested) {
                 throw ValidationException::withMessages([
                     'quantity_approved' => [

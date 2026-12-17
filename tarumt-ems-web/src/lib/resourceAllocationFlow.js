@@ -75,6 +75,12 @@ export function approvedQuantity(allocation) {
   return allocation.quantity_approved ?? allocation.quantity_requested
 }
 
+// For an allocation in `missing`: how many items are already back (recorded when the shortfall was confirmed).
+// A new return replaces this total, so the organizer starts from it and raises it as items are found.
+export function returnedSoFar(allocation) {
+  return Math.max(0, Number(allocation.quantity_returned) || 0)
+}
+
 // Clamp a typed "returned" quantity into 0..approved.
 export function clampReturned(allocation, value) {
   const approved = approvedQuantity(allocation)

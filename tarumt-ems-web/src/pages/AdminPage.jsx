@@ -86,10 +86,14 @@ export default function AdminPage({ notify, unified = false }) {
     const initInputs = {}
     evs.forEach((ev) => {
       ;(ev.resource_allocations || []).forEach((a) => {
+        const approved = a.quantity_approved ?? a.quantity_requested
+        // Only start from the organizer's report when there is one. For a collected allocation the API
+        // stores 0 returned (not null), so using it would record every item as missing.
+        const reported = ['returned_pending', 'missing_pending'].includes(a.status)
         initInputs[a.id] = {
-          quantity_approved: a.quantity_approved ?? a.quantity_requested,
-          quantity_returned: a.quantity_returned ?? (a.quantity_approved ?? a.quantity_requested),
-          quantity_missing: a.quantity_missing ?? 0,
+          quantity_approved: approved,
+          quantity_returned: reported ? (a.quantity_returned ?? approved) : approved,
+          quantity_missing: reported ? (a.quantity_missing ?? 0) : 0,
         }
       })
     })
@@ -377,7 +381,7 @@ export default function AdminPage({ notify, unified = false }) {
                                 )}
                               </td>
                               <td>
-                                {a.status === 'returned_pending' ? (
+                                {['collected', 'returned_pending', 'missing_pending'].includes(a.status) ? (
                                   <div>
                                     <div className="actions-row">
                                       <input

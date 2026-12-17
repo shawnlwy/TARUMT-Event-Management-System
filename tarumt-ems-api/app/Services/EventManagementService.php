@@ -27,33 +27,6 @@ class EventManagementService
             $requiresReg = $data['requires_registration'] ?? true;
             $seriesId    = $data['series_id'] ?? null;
 
-            if (!empty($data['previous_event_id'])) {
-                if (!$seriesId) {
-                    abort(422, 'You must select or create a series to link a previous event.');
-                }
-
-                $series = $series ?? EventSeries::findOrFail($seriesId);
-
-                if ($series->owner_id !== $user->id) {
-                    abort(403, 'Only the Series Owner can attach past events to this series.');
-                }
-
-                $pastEvent = Event::findOrFail($data['previous_event_id']);
-
-                if ($pastEvent->organizer_id !== $user->id) {
-                    abort(403, 'You can only attach past events that you organized.');
-                }
-
-                if ($pastEvent->series_id !== null) {
-                    abort(422, 'That event already belongs to a series.');
-                }
-
-                $pastEvent->update([
-                    'series_id'     => $seriesId,
-                    'edition_label' => $data['previous_edition_label'] ?? $pastEvent->edition_label,
-                ]);
-            }
-
             // Case A: First-time creation — create new Series (pending) + first Event together
             if (!empty($data['new_series_name'])) {
                 $series = EventSeries::create([
@@ -73,13 +46,42 @@ class EventManagementService
                 }
 
                 if (!$series->isApproved()) {
-                    abort(422, 'This series is still pending Admin approval.');
+                    abort(422, $series->status === 'rejected'
+                        ? 'This series was rejected by the Admin.'
+                        : 'This series is still pending Admin approval.');
                 }
 
                 // Consume the single-event pass if created by a Co-Organizer (not the Series Owner)
                 if ($user->id !== $series->owner_id) {
                     $series->coOrganizers()->detach($user->id);
                 }
+            }
+
+            // Link a past event to the series. This runs after the series exists, so it also works
+            // together with "create a new series" (Case A above).
+            if (!empty($data['previous_event_id'])) {
+                if (!$seriesId) {
+                    abort(422, 'You must select or create a series to link a previous event.');
+                }
+
+                if ($series->owner_id !== $user->id) {
+                    abort(403, 'Only the Series Owner can attach past events to this series.');
+                }
+
+                $pastEvent = Event::findOrFail($data['previous_event_id']);
+
+                if ($pastEvent->organizer_id !== $user->id) {
+                    abort(403, 'You can only attach past events that you organized.');
+                }
+
+                if ($pastEvent->series_id !== null) {
+                    abort(422, 'That event already belongs to a series.');
+                }
+
+                $pastEvent->update([
+                    'series_id'     => $seriesId,
+                    'edition_label' => $data['previous_edition_label'] ?? $pastEvent->edition_label,
+                ]);
             }
 
             $event = Event::create([
@@ -117,11 +119,22 @@ class EventManagementService
         }
 
         return DB::transaction(function () use ($event, $data) {
-            $event->update(collect($data)->except(['schedules', 'banner_images', 'setup_start_datetime', 'teardown_end_datetime'])->toArray());
+            $attributes = collect($data)->except(['schedules', 'banner_images', 'setup_start_datetime', 'teardown_end_datetime'])->toArray();
+
+            // Same rule as createEvent(): capacity and deadline only make sense when registration is required.
+            if (array_key_exists('requires_registration', $attributes) && !$attributes['requires_registration']) {
+                $attributes['max_capacity']          = null;
+                $attributes['registration_deadline'] = null;
+            }
+
+            $event->update($attributes);
 
             if (array_key_exists('schedules', $data)) {
                 $event->schedules()->delete();
                 $this->persistSchedules($event, $data['schedules'] ?? [], $data);
+            } else {
+                // Setup/teardown are event-wide. If only they changed, apply them to the existing sessions.
+                $this->updateSetupAndTeardown($event, $data);
             }
 
             if (array_key_exists('banner_images', $data)) {
@@ -160,6 +173,26 @@ class EventManagementService
                 'teardown_end_datetime' => ($teardown ?? $session['teardown_end_datetime'] ?? null) ? Carbon::parse($teardown ?? $session['teardown_end_datetime'], 'Asia/Kuala_Lumpur')->utc() : null,
                 'notes'                 => $session['notes'] ?? null,
             ]);
+        }
+    }
+
+    /**
+     * Apply new event-wide setup start / teardown end to existing schedule rows.
+     */
+    protected function updateSetupAndTeardown(Event $event, array $data): void
+    {
+        $changes = [];
+
+        if (!empty($data['setup_start_datetime'])) {
+            $changes['setup_start_datetime'] = Carbon::parse($data['setup_start_datetime'], 'Asia/Kuala_Lumpur')->utc();
+        }
+
+        if (!empty($data['teardown_end_datetime'])) {
+            $changes['teardown_end_datetime'] = Carbon::parse($data['teardown_end_datetime'], 'Asia/Kuala_Lumpur')->utc();
+        }
+
+        if ($changes) {
+            $event->schedules()->update($changes);
         }
     }
 
@@ -221,8 +254,13 @@ class EventManagementService
                     ]);
                 }
 
-                $start = !empty($item['start_datetime']) ? Carbon::parse($item['start_datetime']) : Carbon::parse($defaultStart);
-                $end   = !empty($item['end_datetime']) ? Carbon::parse($item['end_datetime']) : Carbon::parse($defaultEnd);
+                // Times without an offset are campus (Kuala Lumpur) time; the database and the schedules use UTC.
+                $start = !empty($item['start_datetime'])
+                    ? Carbon::parse($item['start_datetime'], 'Asia/Kuala_Lumpur')->utc()
+                    : Carbon::parse($defaultStart)->utc();
+                $end = !empty($item['end_datetime'])
+                    ? Carbon::parse($item['end_datetime'], 'Asia/Kuala_Lumpur')->utc()
+                    : Carbon::parse($defaultEnd)->utc();
 
                 if ($end->lte($start)) {
                     throw ValidationException::withMessages([

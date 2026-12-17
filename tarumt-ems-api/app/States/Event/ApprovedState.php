@@ -24,12 +24,7 @@ class ApprovedState extends EventState
 
     public function cancel(string $reason): void
     {
-        $this->transitionTo('cancelled', ['cancellation_reason' => $reason], $reason);
-    }
-
-    public function complete(): void
-    {
-        $this->completeIfEligible();
+        $this->cancelWithRelease($reason);
     }
 
     public function suspend(string $reason): void

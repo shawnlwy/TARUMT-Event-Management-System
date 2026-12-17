@@ -11,6 +11,7 @@ import {
   approvedQuantity,
   clampReturned,
   organizerActions,
+  returnedSoFar,
 } from '../lib/resourceAllocationFlow'
 import ResourceStatusBadge from './ResourceStatusBadge'
 import '../styles/resource-flow.css'
@@ -45,7 +46,9 @@ export default function ResourceBookingModal({ event, onClose, onUpdated, notify
       setAllocations(loaded)
       const inputs = {}
       loaded.forEach((a) => {
-        if (a.status === 'collected' || a.status === 'missing') inputs[a.id] = approvedQuantity(a)
+        if (a.status === 'collected') inputs[a.id] = approvedQuantity(a)
+        // A missing allocation already has some items back: start from that total, not from "everything returned".
+        if (a.status === 'missing') inputs[a.id] = returnedSoFar(a)
       })
       setReturnInputs(inputs)
       setError('')
@@ -136,9 +139,16 @@ export default function ResourceBookingModal({ event, onClose, onUpdated, notify
     }
   }
 
+  // Where the return box starts: everything for a collected allocation, the items already back for a missing one.
+  const startingReturned = (allocation) =>
+    allocation.status === 'missing' ? returnedSoFar(allocation) : approvedQuantity(allocation)
+
   const submitReturn = (allocation) => {
     const approved = approvedQuantity(allocation)
-    const returned = clampReturned(allocation, returnInputs[allocation.id] ?? approved)
+    const returned = clampReturned(allocation, returnInputs[allocation.id] ?? startingReturned(allocation))
+    if (allocation.status === 'missing' && returned <= returnedSoFar(allocation)) {
+      return setError(`${returnedSoFar(allocation)} item(s) are already back. Enter the new total returned, which must be higher.`)
+    }
     const message = returned === approved
       ? 'Return submitted for admin confirmation.'
       : `Return submitted: ${returned} returned, ${approved - returned} missing. Awaiting admin confirmation.`
@@ -205,9 +215,15 @@ export default function ResourceBookingModal({ event, onClose, onUpdated, notify
     const approved = approvedQuantity(allocation)
     const returnable = allocation.status === 'collected' || allocation.status === 'missing'
     if (returnable) {
-      const returned = clampReturned(allocation, returnInputs[allocation.id] ?? approved)
+      const returned = clampReturned(allocation, returnInputs[allocation.id] ?? startingReturned(allocation))
+      const alreadyBack = allocation.status === 'missing'
       return (
         <div>
+          {alreadyBack && (
+            <span className="muted resource-hint">
+              Already returned: <strong>{returnedSoFar(allocation)}</strong> of {approved}. Enter the new <strong>total</strong> returned.
+            </span>
+          )}
           <div className="resource-inline-row">
             <input
               type="number"
@@ -238,7 +254,11 @@ export default function ResourceBookingModal({ event, onClose, onUpdated, notify
     return (
       <div className="resource-action-stack">
         {actions.includes('return') && (
-          <button className="btn btn-success btn-sm" disabled={busy} onClick={() => submitReturn(allocation)}>
+          <button
+            className="btn btn-success btn-sm"
+            disabled={busy || (allocation.status === 'missing' && clampReturned(allocation, returnInputs[allocation.id] ?? startingReturned(allocation)) <= returnedSoFar(allocation))}
+            onClick={() => submitReturn(allocation)}
+          >
             {RETURN_LABELS[allocation.status]}
           </button>
         )}

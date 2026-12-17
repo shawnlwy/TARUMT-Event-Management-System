@@ -147,6 +147,10 @@ class EventSeriesController extends Controller
             return response()->json(['message' => 'Only the Series Owner can attach events to this series.'], 403);
         }
 
+        if (!$series->isApproved()) {
+            return response()->json(['message' => 'This series has not been approved yet, so events cannot be attached to it.'], 422);
+        }
+
         $validated = $request->validate([
             'event_id'      => 'required|exists:events,id',
             'edition_label' => 'nullable|string|max:50',

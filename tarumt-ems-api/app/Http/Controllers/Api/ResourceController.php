@@ -106,24 +106,6 @@ class ResourceController extends Controller
     }
 
     /**
-     * Organizer: Mark an approved resource allocation as collected.
-     * PATCH /api/resource-allocations/{allocation}/collect
-     */
-    public function collect(Request $request, EventResourceAllocation $allocation)
-    {
-        if (!$allocation->event->canBeManagedBy($request->user())) {
-            return response()->json(['message' => 'Unauthorized: You do not own this event.'], 403);
-        }
-
-        $allocation->state()->collect();
-
-        return response()->json([
-            'message'    => 'Resource allocation marked as collected.',
-            'allocation' => $allocation->fresh(['resource', 'event']),
-        ]);
-    }
-
-    /**
      * Organizer: Mark a collected (or previously missing) resource allocation as returned (pending admin confirmation).
      * PATCH /api/resource-allocations/{allocation}/return
      */

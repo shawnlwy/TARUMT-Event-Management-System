@@ -46,7 +46,6 @@ Route::middleware(['auth:sanctum', 'account.active', 'admin.mfa'])->group(functi
         Route::patch('/events/{id}/publish', [EventController::class, 'publish']);
         Route::patch('/events/{id}/complete', [EventController::class, 'complete']);
         Route::patch('/events/{id}/cancel', [EventController::class, 'cancel']);
-        Route::patch('/resource-allocations/{allocation}/collect', [ResourceController::class, 'collect']);
         Route::patch('/resource-allocations/{allocation}/return', [ResourceController::class, 'submitReturn']);
         Route::patch('/resource-allocations/{allocation}/missing', [ResourceController::class, 'markMissing']);
         Route::patch('/resource-allocations/{allocation}/withdraw', [ResourceController::class, 'withdraw']);

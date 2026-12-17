@@ -191,7 +191,8 @@ export default function EventPlanningPage({ notify }) {
         icon: 'broadcast', label: 'Publish Event',
         onClick: () => runAction(event, 'publish', 'Publish Event', 'Publish this event so it can appear in the campus events directory?'),
       },
-      running && ended && {
+      // Only a published event can be completed. An approved event was never published, so it can only be cancelled.
+      status === 'published' && ended && {
         icon: 'check-circle', label: 'Complete Event',
         onClick: () => runAction(event, 'complete', 'Complete Event', 'Mark this event as Completed? Any required bookings and resource returns must already be complete.'),
       },
